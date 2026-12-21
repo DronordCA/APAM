@@ -33,6 +33,15 @@ function binary(base64,mime,name){const bytes=Uint8Array.from(atob(base64),c=>c.
 function validBase64(v,max,mime){if(typeof v!=='string'||v.length>max||v.length%4||!/^[A-Za-z0-9+/]+={0,2}$/.test(v))fail(400,'Fichier invalide ou trop volumineux.');let s;try{s=atob(v.slice(0,24))}catch{fail(400,'Fichier invalide.')}if(mime==='application/pdf'&&!s.startsWith('%PDF-'))fail(400,'PDF requis.');if(mime==='image/jpeg'&&!(s.charCodeAt(0)===255&&s.charCodeAt(1)===216))fail(400,'JPEG invalide.');if(mime==='image/png'&&!s.startsWith('\x89PNG\r\n\x1a\n'))fail(400,'PNG invalide.');if(mime==='image/webp'&&!(s.startsWith('RIFF')&&s.slice(8,12)==='WEBP'))fail(400,'WebP invalide.');return v}
 export async function onRequest({request:req,env}){try{
  const db=env.APAM_DB;if(!db)fail(503,'Base de données non configurée.');const url=new URL(req.url);const path=url.pathname.replace(/^\/api\/v4\/?/,'').replace(/\/$/,'');const method=req.method;
+ // Refuse all API access when the staging domain is bound to an unmarked DB.
+ // A label is not a substitute for a dedicated database and a verified key.
+ const host=url.hostname,previewHost=host==='apam-v4-preview.pages.dev'||host.endsWith('.apam-v4-preview.pages.dev');
+ if(previewHost||env.APAM_ENV==='preview'){
+  if(!previewHost||env.APAM_ENV!=='preview'||env.FIREBASE_PROJECT_ID!=='apam-v4-preproduction'||!env.FIREBASE_API_KEY)fail(503,'Configuration de préproduction incorrecte.');
+  const marker=await first(db,"SELECT value FROM settings WHERE key='environment'");
+  if(marker?.value!=='preview')fail(503,'Base de préproduction non validée.');
+ }
+
  if(!['GET','POST'].includes(method))fail(405,'Méthode non autorisée.');
  if(method==='POST'&&(req.headers.get('Origin')!==url.origin||req.headers.get('Sec-Fetch-Site')==='cross-site'))fail(403,'Origine non autorisée.');
  if(path==='health'&&method==='GET'){await first(db,'SELECT id FROM tank WHERE id=1');return json({ok:true,version:'4.0.0'})}

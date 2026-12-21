@@ -8,6 +8,8 @@
     "release": "node scripts/release.js",
     "preview": "python3 -m http.server 8765",
     "build": "node scripts/build-public.js",
-    "demo": "node scripts/preview.js"
+    "demo": "node scripts/preview.js",
+    "build:checked": "npm test && npm run build",
+    "build:preview": "node scripts/build-preview.js"
   }
 }

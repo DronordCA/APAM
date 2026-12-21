@@ -43,4 +43,8 @@ Menu ⋯ pour l’auteur ou les responsables uniquement, modification et suppres
 
 ## Reprise des comptes historiques
 
-Une liste privée et explicitement approuvée de membres ordinaires actifs permet une activation unique après vérification de l’e-mail. Aucun secret, PIN ni rôle privilégié n'est migré. Les autres comptes restent en attente ; les décisions manuelles du bureau priment. Voir `scripts/prepare-roster.js`, `db/002-legacy-roster.sql` et la procédure de migration. 26 tests locaux passent ; l’intégration réelle Cloudflare / Firebase reste à valider avant fusion.
+Une liste privée et explicitement approuvée de membres ordinaires actifs permet une activation unique après vérification de l’e-mail. Aucun secret, PIN ni rôle privilégié n'est migré. Les autres comptes restent en attente ; les décisions manuelles du bureau priment. Voir `scripts/prepare-roster.js`, `db/002-legacy-roster.sql` et la procédure de migration. 29 tests locaux passent ; l’intégration réelle Cloudflare / Firebase reste à valider avant fusion.
+
+## Déploiement de test automatisé
+
+Le nouveau projet Cloudflare Pages de préproduction peut être relié nativement à GitHub, sans jeton Cloudflare stocké dans le dépôt. Utiliser uniquement la procédure `docs/05-integration-cloudflare.md`. `npm run build:preview` vérifie les cibles de déploiement et le rattachement de la clé Firebase, exécute les tests puis construit le dossier statique de test non indexable. La fonction API du test refuse une base non marquée. L'intégration Cloudflare reste à réaliser ; aucun domaine ni aucune donnée de production ne change.
