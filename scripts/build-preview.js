@@ -2,6 +2,12 @@ import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import {readdirSync,appendFileSync} from 'node:fs';
 
+// The Firebase Console identifies this one isolated test project by both values.
+// Identity Toolkit's legacy public config endpoint can return the project number
+// in its projectId field. Keep the number pinned here, not user-configurable.
+const PREVIEW_FIREBASE_PROJECT_ID='apam-v4-preproduction';
+const PREVIEW_FIREBASE_PROJECT_NUMBER='21627040273';
+
 // Deliberately fail closed if the Cloudflare Git integration is pointed at the
 // wrong project or branch. Production is deployed via a separate procedure.
 export function validatePreviewEnvironment(env) {
@@ -13,7 +19,7 @@ export function validatePreviewEnvironment(env) {
  if(url.protocol!=='https:'||url.username||url.password||url.port||url.pathname!=='/'||url.search||url.hash||
    !(url.hostname===suffix||url.hostname.endsWith('.'+suffix)))throw Error('Projet de préproduction incorrect.');
  if(!env.FIREBASE_API_KEY?.trim())throw Error('Configuration Firebase de test absente.');
- if(env.FIREBASE_PROJECT_ID!=='apam-v4-preproduction')throw Error('Identifiant Firebase de test incorrect.');
+ if(env.FIREBASE_PROJECT_ID!==PREVIEW_FIREBASE_PROJECT_ID)throw Error('Identifiant Firebase de test incorrect.');
  if(env.APAM_ENV!=='preview')throw Error('Environnement APAM de test incorrect.');
 }
 
@@ -28,7 +34,7 @@ export async function verifyFirebaseProject(env,fetcher=fetch){
   if(!result.ok)throw Error();
   info=await result.json();
  }catch{throw Error('Vérification Firebase indisponible : aucun déploiement.');}
- if(info?.projectId!==env.FIREBASE_PROJECT_ID)throw Error('La clé Firebase correspond à un autre projet.');
+ if(info?.projectId!==PREVIEW_FIREBASE_PROJECT_ID&&info?.projectId!==PREVIEW_FIREBASE_PROJECT_NUMBER)throw Error('La clé Firebase correspond à un autre projet ou son identité ne peut pas être confirmée.');
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){

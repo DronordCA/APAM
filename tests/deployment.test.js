@@ -17,8 +17,20 @@ test('Déploiement test : branche, projet Pages et projet Firebase attendus',()=
 test('La clé Firebase doit être rattachée au projet de test avant compilation',async()=>{
  const fetcher=async(url,opts)=>{assert.equal(url.hostname,'identitytoolkit.googleapis.com');assert.equal(url.searchParams.get('key'),testEnv.FIREBASE_API_KEY);assert.equal(opts.redirect,'error');return Response.json({projectId:testEnv.FIREBASE_PROJECT_ID});};
  await assert.doesNotReject(verifyFirebaseProject(testEnv,fetcher));
- await assert.rejects(verifyFirebaseProject(testEnv,async()=>Response.json({projectId:'another-project'})),/autre projet/);
  await assert.rejects(verifyFirebaseProject(testEnv,async()=>{throw Error('connexion impossible');}),/indisponible/);
+});
+
+test('Identity Toolkit : le numéro officiel du projet de test est accepté',async()=>{
+ await assert.doesNotReject(verifyFirebaseProject(testEnv,async()=>Response.json({projectId:'21627040273'})));
+});
+
+test('Identity Toolkit : tout autre identifiant ou réponse sans identité est refusé',async()=>{
+ for(const info of [
+  {projectId:'another-project'}, {projectId:'apam-81abb'}, {projectId:'21627040274'},
+  {projectId:''}, {projectId:21627040273}, {projectId:['21627040273']},
+  {authorizedDomains:['apam-v4-preproduction.firebaseapp.com']}, null
+ ])await assert.rejects(verifyFirebaseProject(testEnv,async()=>Response.json(info)),/autre projet/);
+ await assert.rejects(verifyFirebaseProject(testEnv,async()=>new Response('indisponible',{status:503})),/indisponible/);
 });
 
 import fs from 'node:fs';

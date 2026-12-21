@@ -31,6 +31,8 @@ Variables du nouvel environnement principal dans **Settings → Variables and Se
 
 Ne jamais utiliser la clé du projet Firebase historique, enregistrer un mot de passe dans ces variables, ni envoyer de secret par messagerie. Le build vérifie le projet auquel la clé Firebase est réellement rattachée via l'API publique de configuration Auth, avant même d'exécuter les tests. En cas de mauvais projet, de problème d'accès à Firebase ou d'échec des tests, il refuse le déploiement. Un premier build peut échouer sans variables : compléter le paramétrage et redéployer ensuite.
 
+Le numéro officiel du projet de test, vérifié dans les paramètres généraux de la console Firebase, est `21627040273`. L'API Identity Toolkit peut retourner ce numéro sous forme de chaîne dans son champ `projectId`, plutôt que l'identifiant `apam-v4-preproduction`. Le script accepte uniquement ces deux identifiants du même projet, sans variable supplémentaire ; toute autre valeur ou identité absente bloque le build. Dans Cloudflare, conserver `FIREBASE_PROJECT_ID=apam-v4-preproduction`.
+
 Le build de test ajoute un en-tête `X-Robots-Tag: noindex, nofollow` aux fichiers statiques. Ce n'est pas un contrôle d'accès : ne jamais y charger de données personnelles réelles.
 
 ## 2. Créer et initialiser la base D1 de test
