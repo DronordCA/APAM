@@ -4,7 +4,7 @@
 
 - 15 scénarios API sur le vrai handler JS et le schéma SQL, via un adaptateur D1 simulé sur SQLite en mémoire. Voir `tests/api.test.js`. Pas de données réelles ni de réseau Firebase. Tests : authentification par session, droits, CSRF, stock non initialisé, initialisation, décimales, idempotence, stock négatif, achats et confidentialité, registre immuable, flotte, séparation public/privé, likes/commentaires, PDF, révocation des droits et absence de cache.
 - Tests Chromium d’une révision intermédiaire de la démonstration autonome générée depuis les mêmes fichiers UI : accueil, lien OpenFlyers, avitaillement, likes/commentaires, administration, modification flotte, masquage des droits pour membre, mode sombre. Le navigateur de travail bloquait la navigation locale par politique ; les tests ont chargé le HTML autonome en mémoire. Cela ne teste ni le réseau ni le service worker réel. Certains clics de navigation ont été déclenchés via DOM pour contourner les limites du banc de test.
-- 3 scénarios service worker simulés (préchargement, activation, exclusion API du cache). Contrôles de syntaxe JS et génération déterministe de release. Le build public exige le clone historique complet, non disponible localement ; l'adaptateur public a été écrit à partir des sections du code GitHub inspectées, pas validé sur toutes les pages rendues.
+- 3 scénarios service worker simulés (préchargement, activation, exclusion API du cache). Contrôles de syntaxe JS et génération déterministe de release. Le build public a été validé avec les fichiers et assets historiques récupérés depuis GitHub et vérifiés par SHA. La navigation et les ressources statiques ont été contrôlées par analyse HTML ; le rendu visuel des pages publiques en production reste à valider.
 
 ## Portes de sortie obligatoires avant production
 
@@ -35,4 +35,6 @@
 
 ## Révision finale : permissions des publications
 
-20 tests Node passent (API, SQLite local, service worker simulé). Ajout des parcours navigateur auteur, menu, édition et suppression ; leur exécution est à refaire sur un poste avec Chromium installé : le binaire du workspace actuel est absent. Les droits sont vérifiés indépendamment des tests d’interface. Aucun test Cloudflare/Firebase réel ni migration de données n’a été exécuté.
+22 tests Node passent (API, SQLite local, service worker simulé). Ajout des parcours navigateur auteur, menu, édition et suppression ; leur exécution est à refaire sur un poste avec Chromium installé : le binaire du workspace actuel est absent. Les droits sont vérifiés indépendamment des tests d’interface. Aucun test Cloudflare/Firebase réel ni migration de données n’a été exécuté.
+
+Build public : vérifié à partir des ressources historiques exactes, dossier dist généré sans les deux scripts de verrouillage legacy non référencés ; lien QR réparé vers l’image présente dans le dépôt (scan physique à vérifier). Les liens historiques /cdn-cgi/ sont fournis par Cloudflare et devront être testés sur le domaine réel.
