@@ -1,0 +1,11 @@
+/mon-compte.html
+  Cache-Control: no-cache, must-revalidate
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-5qv1DfiPnGGZzkmXtkmPUNRaE9QNFcT2GaUBe9hrGFo='; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; worker-src 'self'; manifest-src 'self'
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+/sw.js
+  Cache-Control: no-cache, must-revalidate
+/release.json
+  Cache-Control: no-store
+/assets/apam-v4/*
+  Cache-Control: no-cache, must-revalidate

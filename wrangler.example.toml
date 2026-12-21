@@ -1,0 +1,9 @@
+# Copier en wrangler.toml UNIQUEMENT après création de la base de test.
+name = "apam-v4-preview"
+pages_build_output_dir = "./dist"
+compatibility_date = "2026-12-01"
+[[d1_databases]]
+binding = "APAM_DB"
+database_name = "apam-v4-preview"
+database_id = "REMPLACER_PAR_ID_D1_DE_TEST"
+# FIREBASE_API_KEY : variable d'environnement du projet Pages, pas de secret dans Git.

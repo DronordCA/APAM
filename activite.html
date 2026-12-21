@@ -593,6 +593,10 @@ body:has(a:hover) .cur-ring,body:has(button:hover) .cur-ring{width:44px;height:4
 @media(max-width:600px){.news-grid{grid-template-columns:1fr}.news-card.featured{grid-column:span 1}}
 
 </style>
+<style id="apam-v4-public-accessibility">
+:focus-visible{outline:2px solid #76a9ff;outline-offset:4px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}[data-r],[data-sweep]{opacity:1!important;transform:none!important}}
+</style>
 </head>
 <body>
 <div class="grain" aria-hidden="true"></div>
@@ -610,14 +614,14 @@ body:has(a:hover) .cur-ring,body:has(button:hover) .cur-ring{width:44px;height:4
     <li><a href="activite.html" class="on">Le Club</a></li>
     <li><a href="devenir-pilote.html">Devenir pilote</a></li>
     <li><a href="contact.html">Contact</a></li>
-    <li><a href="boutique.html">Boutique</a></li>
+    
     <li><a href="https://openflyers.com/apam/" target="_blank">OpenFlyer</a></li>
   </ul>
   <div class="nav-icons">
     <a class="nav-icon" href="https://www.instagram.com/apam_lfol" target="_blank"><svg viewBox="0 0 24 24"><path d="M7 2C4.2 2 2 4.2 2 7v10c0 2.8 2.2 5 5 5h10c2.8 0 5-2.2 5-5V7c0-2.8-2.2-5-5-5H7zm0 2h10c1.7 0 3 1.3 3 3v10c0 1.7-1.3 3-3 3H7c-1.7 0-3-1.3-3-3V7c0-1.7 1.3-3 3-3zm5 3.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 2a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zm4.8-2.9a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2z"/></svg></a>
     <a class="nav-icon" href="/cdn-cgi/l/email-protection#4a2b2f382529263f282b3a2b270a2d272b232664292527"><svg viewBox="0 0 24 24"><path d="M4 4h16a2 2 0 0 1 2 2v1L12 13 2 7V6a2 2 0 0 1 2-2zm18 5v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9l10 6 10-6z"/></svg></a>
   </div>
-  <a class="nav-cta" href="connexion-membres-password.html?next=mon-compte.html">Mon compte</a>
+  <a class="nav-cta" href="mon-compte.html">Mon compte</a>
   <button class="nav-burger" id="burger"><b></b><b></b><b></b></button>
 </nav>
 <!-- DRAWER -->
@@ -633,7 +637,7 @@ body:has(a:hover) .cur-ring,body:has(button:hover) .cur-ring{width:44px;height:4
     <a href="contact.html">Contact <span class="arr">→</span></a>
     <a href="https://openflyers.com/apam/" target="_blank">OpenFlyer <span class="arr">↗</span></a>
   </nav>
-  <div class="m-cta-wrap"><a class="btn btn--fill" href="connexion-membres-password.html?next=mon-compte.html">Mon compte</a></div>
+  <div class="m-cta-wrap"><a class="btn btn--fill" href="mon-compte.html">Mon compte</a></div>
 </div>
 <!-- HERO -->
 <section class="hero">
@@ -1163,7 +1167,7 @@ const SPANS=['s-5-3','s-4-2','s-3-2','s-4-2','s-3-3','s-5-2','s-4-2'];
 function getPhotos(){try{return JSON.parse(localStorage.getItem(PHOTO_KEY)||'[]');}catch{return[];}}
 function renderGallery(){
   const grid=document.getElementById('gallery-grid');
-  const custom=getPhotos();
+  const custom=[];
   const photos=[...custom,...DEFAULT_PHOTOS].slice(0,10);
   grid.innerHTML=photos.map((ph,i)=>{
     const span=ph.span||SPANS[i%SPANS.length];
@@ -1177,7 +1181,7 @@ function renderGallery(){
 renderGallery();
 
 /* ══ BACKEND APAM — Actualités & Galerie ══ */
-const APAM_API='https://script.google.com/macros/s/AKfycbxae9y3NHqDyAkbEI5rDVRappI-aAWoA0jcHqR8NBUgm3t5SCB1Hq8nebY5t23cV1Je/exec';
+const APAM_API='/api/v4/public/posts';
 function _esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function _fmtFR(iso){if(!iso)return '';const[y,m,d]=iso.split('-');const mo=['jan.','fév.','mars','avr.','mai','juin','juil.','août','sep.','oct.','nov.','déc.'];return `${+d} ${mo[+m-1]} ${y}`;}
 function renderActualites(news){
@@ -1195,8 +1199,8 @@ function renderGalleryFromAPI(photos){
   grid.innerHTML=photos.slice(0,10).map((ph,i)=>{const span=SPANS[i%SPANS.length],cap=_esc(ph.description||ph.nom||'');return `<div class="gc ${span}"><img src="${_esc(ph.thumbnail||ph.url)}" alt="${cap}" loading="lazy" onerror="this.style.display='none'"><div class="gc-overlay"><span class="gc-caption">${cap}</span></div></div>`;}).join('');
 }
 async function chargerContenuAPAM(){
-  try{const data=await(await fetch(`${APAM_API}?action=all`)).json();if(data.news)renderActualites(data.news);if(data.photos)renderGalleryFromAPI(data.photos);}
-  catch(e){const g=document.getElementById('news-grid');if(g)g.innerHTML='<div class="news-empty">Actualités temporairement indisponibles.</div>';}
+  try{const response=await fetch(APAM_API,{cache:'no-store'});if(!response.ok)throw Error('Service indisponible');const data=await response.json();if(!Array.isArray(data.posts))throw Error('Réponse invalide');renderActualites(data.posts.map(p=>({titre:p.title,texte:p.body,date:String(p.created_at).slice(0,10),categorie:p.event_at?'Événement':'Vie du club',auteur:'APAM',image:p.has_photo?'/api/v4/public/photo/'+encodeURIComponent(p.id):''})));}
+  catch(e){const g=document.getElementById('news-grid');if(g)g.textContent='Actualités temporairement indisponibles.';}
 }
 chargerContenuAPAM();
 

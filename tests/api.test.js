@@ -1,0 +1,64 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {DatabaseSync} from 'node:sqlite';import fs from 'node:fs';import {onRequest} from '../functions/api/v4/[[route]].js';
+const sql=fs.readFileSync(new URL('../db/001.sql',import.meta.url),'utf8');const db=new DatabaseSync(':memory:');db.exec(sql);
+const adapter={prepare(s){return {bind(...a){return {s,a,async first(){return db.prepare(s).get(...a)||null},async all(){return {results:db.prepare(s).all(...a)}},async run(){return db.prepare(s).run(...a)}}}}},async batch(stmts){db.exec('BEGIN');try{const r=stmts.map(x=>db.prepare(x.s).run(...x.a));db.exec('COMMIT');return r}catch(e){db.exec('ROLLBACK');throw e}}};
+const env={APAM_DB:adapter};const origin='https://test.example';const token={admin:'a'.repeat(64),member:'b'.repeat(64),admin2:'c'.repeat(64),instructor:'d'.repeat(64),pending:'e'.repeat(64),other:'f'.repeat(64)};for(const [u,t] of Object.entries(token)){const role=u==='pending'||u==='other'?'member':u;db.prepare('INSERT INTO members(uid,email,name,role,state) VALUES(?,?,?,?,?)').run(u,u+'@example.invalid',u,role,u==='pending'?'pending':'active');const h=Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t))).toString('hex');db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(h,u,Math.floor(Date.now()/1000)+3600)}
+const call=async(path,user,b,opts={})=>{const headers={...(user?{Cookie:'__Host-apam_session='+token[user]}:{}),...(b!==undefined?{'Content-Type':'application/json',Origin:origin}:{}),...opts.headers};const r=await onRequest({request:new Request(origin+'/api/v4/'+path,{method:b===undefined?'GET':'POST',headers,body:b===undefined?undefined:JSON.stringify(b)}),env});return {status:r.status,body:await r.json()}};const uuid=()=>crypto.randomUUID();const stock=()=>db.prepare('SELECT stock_ml FROM tank').get().stock_ml;
+let post,privatePost,movement,doc;
+test('API refuse accès anonyme et compte non validé',async()=>{assert.equal((await call('data')).status,401);assert.equal((await call('data','pending')).status,403);assert.equal((await call('me','pending')).body.user.state,'pending')});
+test('CSRF et rôle : membre ne peut pas changer flotte ni publier',async()=>{assert.equal((await call('fleet','member',{reg:'F-GHKE',status:'clear'})).status,403);assert.equal((await call('post','member',{id:uuid()})).status,403);assert.equal((await call('profile','member',{name:'X'},{headers:{Origin:'https://other.example'}})).status,403)});
+test('Stock non initialisé refuse avitaillement',async()=>{assert.equal((await call('fuel','member',{id:uuid(),kind:'flight',reg:'F-GHKE',litres:10})).status,409);assert.equal(stock(),null)});
+test('Initialisation réservée au responsable',async()=>{const b={id:uuid(),kind:'adjustment',litres:1420,note:'Inventaire initial'};assert.equal((await call('fuel','member',b)).status,403);assert.equal((await call('fuel','admin',b)).status,200);assert.equal(stock(),1420000)});
+test('Avitaillement décimal et répétition idempotente',async()=>{movement={id:uuid(),kind:'flight',reg:'F-GYJL',litres:35.5};assert.equal((await call('fuel','member',movement)).status,200);assert.equal(stock(),1384500);assert.equal((await call('fuel','member',movement)).body.replayed,true);assert.equal(stock(),1384500);assert.equal((await call('fuel','member',{...movement,litres:40})).status,409);assert.equal((await call('fuel','other',movement)).status,409)});
+test('Refus stock négatif et avion inconnu, aucune mutation',async()=>{assert.equal((await call('fuel','member',{id:uuid(),kind:'flight',reg:'F-GYJL',litres:2000})).status,409);assert.notEqual((await call('fuel','member',{id:uuid(),kind:'flight',reg:'F-XXXX',litres:2})).status,200);assert.equal(stock(),1384500)});
+test('Achat exceptionnel : accès, stock, règlement et confidentialité',async()=>{const b={id:uuid(),kind:'purchase',reg:'F-XXXX',litres:10,buyer:'Acheteur test',price_cents:2500};assert.equal((await call('fuel','member',b)).status,403);assert.equal((await call('fuel','admin2',b)).status,200);assert.equal(stock(),1374500);const r=(await call('data','member')).body.fuel.find(x=>x.id===b.id);assert.equal(r.buyer,undefined);assert.equal(r.price_cents,undefined);assert.equal((await call('fuel/settle','admin2',{id:b.id})).status,200);assert.equal(stock(),1374500);assert.equal(db.prepare('SELECT payment FROM fuel WHERE id=?').get(b.id).payment,'settled')});
+test('Registre non effaçable et non modifiable',()=>{assert.throws(()=>db.prepare('DELETE FROM fuel WHERE id=?').run(movement.id),/ledger_immutable/);assert.throws(()=>db.prepare('UPDATE fuel SET delta_ml=0 WHERE id=?').run(movement.id));assert.equal(stock(),1374500)});
+test('Flotte inconnue par défaut, modification admin2 auditée',async()=>{assert.equal((await call('data','member')).body.aircraft[0].status,'unknown');assert.equal((await call('fleet','admin2',{reg:'F-GHKE',status:'unavailable',note:'Maintenance'})).status,200);assert.equal(db.prepare("SELECT status FROM aircraft WHERE reg='F-GHKE'").get().status,'unavailable')});
+test('Publications privées non exposées au site public',async()=>{post=uuid();privatePost=uuid();for(const [id,visibility] of [[post,'public'],[privatePost,'members']])assert.equal((await call('post','admin',{id,title:'Titre',body:'Texte',visibility})).status,200);const p=(await call('public/posts')).body.posts;assert.equal(p.length,1);assert.equal(p[0].id,post);assert.equal(p[0].author,undefined)});
+test('Like unique et commentaire idempotent; modération',async()=>{await call('like','member',{post,liked:true});await call('like','member',{post,liked:true});assert.equal(db.prepare('SELECT count(*) n FROM likes').get().n,1);const b={id:uuid(),post,body:'Merci'};await call('comment','member',b);await call('comment','member',b);assert.equal((await call('comments?post='+post,'member')).body.comments.length,1);assert.equal((await call('comment/hide','other',{id:b.id})).status,403);assert.equal((await call('comment/hide','admin2',{id:b.id})).status,200);assert.equal((await call('comments?post='+post,'member')).body.comments.length,0)});
+test('Documents : refus membre, upload instructeur, téléchargement protégé',async()=>{doc=uuid();const b={id:doc,title:'Checklist',category:'Interne',content:Buffer.from('%PDF-1.4\nTest').toString('base64')};assert.equal((await call('document','member',b)).status,403);assert.equal((await call('document','instructor',b)).status,200);assert.equal((await call('data','member')).body.docs.length,0);assert.equal((await call('data','instructor')).body.docs.length,1);assert.equal((await call('document/'+doc,'member')).status,403);const r=await onRequest({request:new Request(origin+'/api/v4/document/'+doc,{headers:{Cookie:'__Host-apam_session='+token.instructor}}),env});assert.equal(r.status,200);assert.equal(r.headers.get('Content-Type'),'application/pdf');assert.match(r.headers.get('Cache-Control'),/no-store/)});
+test('Admin2 ne peut pas s’élever ni modifier un admin; révocation session',async()=>{assert.equal((await call('member','admin2',{uid:'member',role:'admin',state:'active'})).status,403);assert.equal((await call('member','admin2',{uid:'admin',role:'member',state:'suspended'})).status,403);assert.equal((await call('member','admin2',{uid:'other',role:'member',state:'suspended'})).status,200);assert.equal((await call('data','other')).status,401);assert.throws(()=>db.prepare("UPDATE members SET state='suspended' WHERE uid='admin'").run(),/last_admin/)});
+test('Aucun secret ni cache dans réponse API',async()=>{const r=await onRequest({request:new Request(origin+'/api/v4/data',{headers:{Cookie:'__Host-apam_session='+token.member}}),env});assert.equal(r.headers.get('Cache-Control'),'no-store');assert.equal((await r.text()).includes(token.member),false)});
+
+test('Publication : répétition idempotente, contenu différent refusé et audit unique',async()=>{const b={id:uuid(),title:'Nouvelle',body:'Message',visibility:'members'};assert.equal((await call('post','admin2',b)).status,200);assert.equal((await call('post','admin2',b)).body.replayed,true);assert.equal((await call('post','admin2',{...b,body:'Autre'})).status,409);assert.equal((await call('post','admin',b)).status,409);assert.equal(db.prepare('SELECT count(*) n FROM audit WHERE target=? AND action=\'post.create\'').get(b.id).n,1)});
+
+test('Publications : auteur démobilisé, refus des autres membres et modération par les responsables',async()=>{
+ const key=uuid(),payload={id:key,title:'Réunion',body:'Ancien texte',visibility:'members',event_at:'2027-01-16T17:00:00.000Z',event_place:'Club',photo:Buffer.from([255,216,255,224,0,0]).toString('base64'),photo_mime:'image/jpeg'};
+ assert.equal((await call('post','admin2',payload)).status,200);
+ assert.equal((await call('data','admin2')).body.posts.find(p=>p.id===key).is_author,1);
+ assert.equal((await call('data','member')).body.posts.find(p=>p.id===key).is_author,0);
+ const update={id:key,title:'Réunion corrigée',body:'Nouveau texte',visibility:'members',event_at:null,event_place:''};
+ assert.equal((await call('post/update','member',{...update,author:'member',is_author:1,role:'admin'})).status,403);
+ assert.equal((await call('post/hide','member',{id:key})).status,403);
+ assert.equal((await call('post/update','pending',update)).status,403);
+ assert.equal((await call('post/update','admin',{...update,title:''})).status,400);
+ assert.equal((await call('like','member',{post:key,liked:true})).status,200);
+ assert.equal((await call('comment','member',{post:key,id:uuid(),body:'Merci !'})).status,200);
+ db.prepare("UPDATE members SET role='member' WHERE uid='admin2'").run();
+ try{
+  assert.equal((await call('post','admin2',payload)).status,403);
+  assert.equal((await call('post/update','admin2',{...update,visibility:'public'})).status,403);
+  assert.equal((await call('post/update','admin2',update)).status,200);
+  const p=(await call('data','member')).body.posts.find(p=>p.id===key);
+  assert.equal(p.title,update.title);assert.equal(p.likes,1);assert.equal(p.comments,1);assert.equal(p.has_photo,1);assert.equal(p.event_at,null);
+  assert.equal((await call('post/update','admin',{...update,remove_photo:true,photo:payload.photo,photo_mime:payload.photo_mime})).status,400);
+  assert.equal((await call('post/update','admin',{...update,visibility:'public',remove_photo:true})).status,200);
+  assert.equal((await call('public/posts')).body.posts.find(p=>p.id===key).has_photo,0);
+  assert.equal((await call('public/posts')).body.posts.find(p=>p.id===key).is_author,undefined);
+  assert.equal((await call('post/hide','admin2',{id:key})).status,200);
+  assert.equal((await call('post/update','admin',update)).status,404);
+  assert.equal((await call('public/posts')).body.posts.some(p=>p.id===key),false);
+  assert.equal((await call('comments?post='+key,'member')).status,404);
+  assert.equal(db.prepare("SELECT count(*) n FROM audit WHERE target=? AND action='post.update'").get(key).n,2);
+  assert.equal(db.prepare("SELECT count(*) n FROM audit WHERE target=? AND action='post.hide'").get(key).n,1);
+ }finally{db.prepare("UPDATE members SET role='admin2' WHERE uid='admin2'").run()}
+});
+test('Modération président et admin 2 sur les publications d’autrui',async()=>{
+ const k=uuid(),b={id:k,title:'Original',body:'Contenu',visibility:'public'};
+ assert.equal((await call('post','admin',b)).status,200);
+ db.prepare("UPDATE members SET role='president' WHERE uid='instructor'").run();
+ try{assert.equal((await call('post/update','instructor',{...b,title:'Corrigé'})).status,200);
+ assert.equal((await call('post/hide','admin2',{id:k})).status,200);
+ assert.equal((await call('public/posts')).body.posts.some(p=>p.id===k),false);
+ assert.equal((await call('post/hide','admin',{id:uuid()})).status,404);
+ }finally{db.prepare("UPDATE members SET role='instructor' WHERE uid='instructor'").run()}
+});

@@ -339,6 +339,10 @@ body:has(a:hover) .cur-ring,body:has(button:hover) .cur-ring{width:48px;height:4
 @keyframes fadeUp{to{opacity:1;transform:none}}
 @keyframes fadeIn{to{opacity:1}}
 </style>
+<style id="apam-v4-public-accessibility">
+:focus-visible{outline:2px solid #76a9ff;outline-offset:4px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}[data-r],[data-sweep]{opacity:1!important;transform:none!important}}
+</style>
 </head>
 <body>
 <div class="grain" aria-hidden="true"></div>
@@ -361,7 +365,7 @@ body:has(a:hover) .cur-ring,body:has(button:hover) .cur-ring{width:48px;height:4
     <li><a href="activite.html">Le Club</a></li>
     <li><a href="devenir-pilote.html">Devenir pilote</a></li>
     <li><a href="contact.html">Contact</a></li>
-    <li><a href="boutique.html">Boutique</a></li>
+    
     <li><a href="https://openflyers.com/apam/" target="_blank">OpenFlyer</a></li>
   </ul>
   <div class="nav-icons">
@@ -372,7 +376,7 @@ body:has(a:hover) .cur-ring,body:has(button:hover) .cur-ring{width:48px;height:4
       <svg viewBox="0 0 24 24"><path d="M4 4h16a2 2 0 0 1 2 2v1L12 13 2 7V6a2 2 0 0 1 2-2zm18 5v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9l10 6 10-6z"/></svg>
     </a>
   </div>
-  <a class="nav-cta" href="connexion-membres-password.html?next=mon-compte.html">Mon compte</a>
+  <a class="nav-cta" href="mon-compte.html">Mon compte</a>
   <button class="nav-burger" id="burger" aria-expanded="false"><b></b><b></b><b></b></button>
 </nav>
 
@@ -383,10 +387,10 @@ body:has(a:hover) .cur-ring,body:has(button:hover) .cur-ring{width:48px;height:4
     <a href="activite.html">Le Club <span class="arr">→</span></a>
     <a href="devenir-pilote.html">Devenir pilote <span class="arr">→</span></a>
     <a href="contact.html">Contact <span class="arr">→</span></a>
-    <a href="boutique.html">Boutique <span class="arr">→</span></a>
+    
     <a href="https://openflyers.com/apam/" target="_blank">OpenFlyer <span class="arr">↗</span></a>
   </nav>
-  <div class="m-cta-wrap"><a class="btn btn--fill" href="connexion-membres-password.html?next=mon-compte.html">Mon compte</a></div>
+  <div class="m-cta-wrap"><a class="btn btn--fill" href="mon-compte.html">Mon compte</a></div>
 </div>
 
 <!-- HERO -->
@@ -419,7 +423,7 @@ body:has(a:hover) .cur-ring,body:has(button:hover) .cur-ring{width:48px;height:4
       <div class="cp-body" id="cp-body"></div>
     </div>
     <div class="hero-chips">
-      <button class="chip" data-chip="terrain"><span class="chip-dot" id="terrain-dot"></span>Terrain actif<span class="chip-plus">+</span></button>
+      <button class="chip" data-chip="terrain">Informations terrain<span class="chip-plus">+</span></button>
       <button class="chip" data-chip="piste">Piste 07/25<span class="chip-plus">+</span></button>
       <button class="chip" data-chip="ppl">Formation PPL<span class="chip-plus">+</span></button>
       <button class="chip" data-chip="lapl">Formation LAPL<span class="chip-plus">+</span></button>
@@ -686,7 +690,7 @@ if(destScroll){
 
 /* Chip panels */
 const CHIPS={
-  terrain:{label:'Terrain actif',get body(){return window._terrainPanel||`<div class="cp-rows"><div class="cp-row"><span class="cp-rl">Identifiant</span><span class="cp-rv">LFOL</span></div><div class="cp-row"><span class="cp-rl">Fréquence</span><span class="cp-rv">126.855 MHz</span></div><div class="cp-row"><span class="cp-rl">Altitude</span><span class="cp-rv">597 ft · 182 m</span></div><div class="cp-row"><span class="cp-rl">Type</span><span class="cp-rv">VFR · Non contrôlé</span></div></div>`}},
+  terrain:{label:'Informations terrain',get body(){return window._terrainPanel||`<div class="cp-rows"><div class="cp-row"><span class="cp-rl">Identifiant</span><span class="cp-rv">LFOL</span></div><div class="cp-row"><span class="cp-rl">Fréquence</span><span class="cp-rv">126.855 MHz</span></div><div class="cp-row"><span class="cp-rl">Altitude</span><span class="cp-rv">597 ft · 182 m</span></div><div class="cp-row"><span class="cp-rl">Type</span><span class="cp-rv">VFR · Non contrôlé</span></div></div>`}},
   piste:{label:'Piste 07/25',body:`<div class="cp-val">07/25</div><div class="cp-sub">Piste principale en béton</div><div class="cp-rows"><div class="cp-row"><span class="cp-rl">Longueur</span><span class="cp-rv">800 m</span></div><div class="cp-row"><span class="cp-rl">Largeur</span><span class="cp-rv">30 m</span></div><div class="cp-row"><span class="cp-rl">QFU</span><span class="cp-rv">072° / 252°</span></div><div class="cp-row"><span class="cp-rl">Surface</span><span class="cp-rv">Béton · En dur</span></div></div>`},
   ppl:{label:'Formation PPL',body:`<div class="cp-val">PPL</div><div class="cp-sub">Brevet pilote privé EASA</div><div class="cp-rows"><div class="cp-row"><span class="cp-rl">Durée minimale</span><span class="cp-rv">45 h de vol</span></div><div class="cp-row"><span class="cp-rl">Âge minimum</span><span class="cp-rv">17 ans</span></div><div class="cp-row"><span class="cp-rl">Vol de nuit</span><span class="cp-rv">Possible</span></div><div class="cp-row"><span class="cp-rl">Validité</span><span class="cp-rv">Europe · EASA</span></div></div>`},
   lapl:{label:'Formation LAPL',body:`<div class="cp-val">LAPL</div><div class="cp-sub">Licence de pilote loisir</div><div class="cp-rows"><div class="cp-row"><span class="cp-rl">Durée minimale</span><span class="cp-rv">30 h de vol</span></div><div class="cp-row"><span class="cp-rl">Âge minimum</span><span class="cp-rv">16 ans</span></div><div class="cp-row"><span class="cp-rl">Financement</span><span class="cp-rv">CPF éligible</span></div><div class="cp-row"><span class="cp-rl">Zone de vol</span><span class="cp-rv">VFR de jour</span></div></div>`},
@@ -722,101 +726,10 @@ document.querySelectorAll('a[href^="#"]').forEach(a=>{
 
 
 /* ── METAR — async, completely isolated ────────────── */
-(async function metar(){
+(function terrainInfo(){
   const track=document.getElementById('ticker-track');
-  const dot=document.getElementById('terrain-dot');
-  const STA='LFOE';
-  const CCOL={VFR:'#22d77a',MVFR:'#5b8cff',IFR:'#ef4444',LIFR:'#a855f7'};
-  const CLBL={VFR:'Conditions visuelles',MVFR:'VFR marginal — Prudence',IFR:'Instrument Flight Rules',LIFR:'IFR sévère'};
-
-  function getCond(raw){
-    let ceil=Infinity;
-    (raw.match(/(BKN|OVC)(\d{3})/g)||[]).forEach(c=>{const a=parseInt(c.slice(-3))*100;if(a<ceil)ceil=a;});
-    const vm=raw.match(/\b(\d{4})\b/);const visSm=vm?parseInt(vm[1])/1609:6;
-    if(ceil<500||visSm<1)return 'LIFR';if(ceil<1000||visSm<3)return 'IFR';
-    if(ceil<3000||visSm<5)return 'MVFR';return 'VFR';
-  }
-
-  function buildPanel(d){
-    const c=CCOL[d.cond],cl=CLBL[d.cond];
-    const row=(l,v)=>v?`<div class="cp-row"><span class="cp-rl">${l}</span><span class="cp-rv">${v}</span></div>`:'';
-    return `
-      <div style="text-align:center;padding:10px 0 14px;border-bottom:1px solid var(--border)">
-        <div style="font-family:'Barlow Condensed',sans-serif;font-weight:900;font-style:italic;font-size:60px;line-height:1;letter-spacing:-.02em;color:${c}">${d.cond}</div>
-        <div style="font-size:8.5px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:${c};opacity:.75;margin-top:5px">${cl}</div>
-      </div>
-      <div style="font-family:monospace;font-size:9px;color:rgba(255,255,255,.28);padding:9px 0;border-bottom:1px solid var(--border);word-break:break-all;line-height:1.7">${d.raw}</div>
-      <div class="cp-rows" style="margin-top:0">
-        ${row('Vent',d.wind)}${row('Visibilité',d.vis)}${row('Nuages',d.clouds)}
-        ${row('T / Td',d.temp)}${row('QNH',d.qnh)}${row('Tendance',d.trend)}
-        ${row('Fréquence','126.855 MHz')}${row('Altitude','597 ft · 182 m')}
-      </div>
-      ${d.obs?`<div style="font-size:8.5px;color:var(--muted);letter-spacing:.14em;text-transform:uppercase;text-align:right;margin-top:6px">Obs. ${d.obs} UTC</div>`:''}`;
-  }
-
-  function setDot(cond){if(dot){dot.setAttribute('data-cond',cond);}}
-  function setTicker(text,dur){
-    track.innerHTML='';track.style.animationDuration=dur+'s';
-    [text,text].forEach(t=>{const s=document.createElement('span');s.className='ticker-item';s.style.fontWeight='700';s.style.letterSpacing='.15em';s.textContent=t;track.appendChild(s);});
-  }
-
-  /* Placeholder */
-  setTicker('METAR · '+STA+' · Chargement…',60);
-
-  const base=`https://aviationweather.gov/api/data/metar?ids=${STA}&format=json&taf=false`;
-  const proxies=[
-    `https://corsproxy.io/?${encodeURIComponent(base)}`,
-    `https://api.allorigins.win/raw?url=${encodeURIComponent(base)}`,
-    base
-  ];
-
-  let m=null;
-  for(const u of proxies){
-    try{
-      const j=await Promise.race([fetch(u).then(r=>r.json()),new Promise((_,rj)=>setTimeout(()=>rj(),6000))]);
-      const arr=Array.isArray(j)?j:(j.rawOb?[j]:null);
-      if(arr&&arr[0]&&arr[0].rawOb){m=arr[0];break;}
-    }catch(e){}
-  }
-
-  if(!m){
-    setDot('VFR');
-    setTicker('LFOE · Météo indisponible · APAM · LFOL · L\'Aigle · 126.855 MHz · Piste 07/25 · En dur 800 m',30);
-    return;
-  }
-
-  const raw=m.rawOb.trim();
-  const wm=raw.match(/(\d{3}|VRB)(\d{2,3})(G(\d{2,3}))?KT/);
-  const wind=wm?(wm[1]==='VRB'?'Variable':wm[1]+'°')+' / '+parseInt(wm[2])+' kt'+(wm[4]?' rafales '+parseInt(wm[4])+' kt':''):null;
-  const cavok=/\bCAVOK\b/.test(raw);
-  const vm2=!cavok&&raw.match(/\b(\d{4})\b/);
-  const vis=cavok?'CAVOK':(vm2?(parseInt(vm2[1])>=9999?'≥ 10 km':vm2[1]+' m'):null);
-  const cls=raw.match(/(FEW|SCT|BKN|OVC)\d{3}/g)||[];
-  const clouds=cls.length?cls.map(c=>c.slice(0,3)+' '+(parseInt(c.slice(-3))*100)+' ft').join(' · '):null;
-  const tm=raw.match(/(M?\d{2})\/(M?\d{2})/);
-  const temp=tm?tm[1].replace('M','−')+'°C / Td '+tm[2].replace('M','−')+'°C':null;
-  const qm=raw.match(/Q(\d{4})/);const qnh=qm?qm[1]+' hPa':null;
-  const trend=['NOSIG','BECMG','TEMPO'].find(k=>raw.includes(k))||null;
-  let obs=null;
-  if(m.reportTime){const dt=new Date(m.reportTime);obs=dt.getUTCHours().toString().padStart(2,'0')+'h'+dt.getUTCMinutes().toString().padStart(2,'0');}
-
-  const cond=getCond(raw);
-  const d={raw,cond,wind,vis,clouds,temp,qnh,trend,obs,cavok};
-
-  window._terrainPanel=buildPanel(d);
-  setDot(cond);
-
-  const parts=[STA,cond];
-  if(wind)parts.push('VENT '+wind.toUpperCase());
-  if(vis)parts.push('VIS '+vis.toUpperCase());
-  if(clouds)parts.push(clouds.toUpperCase());else if(cavok)parts.push('CAVOK');
-  if(temp)parts.push(temp.toUpperCase());
-  if(qnh)parts.push('QNH '+qnh.toUpperCase());
-  if(trend)parts.push(trend);
-  if(obs)parts.push('OBS. '+obs+' UTC');
-  setTicker(parts.join('  ·  '),44);
-
-})(); /* END METAR */
+  if(track){track.replaceChildren();for(let i=0;i<2;i++){const s=document.createElement('span');s.className='ticker-item';s.textContent="APAM · LFOL · L’AIGle Saint-Michel · Consultez les sources aéronautiques officielles avant vol";track.appendChild(s);}}
+})(); /* APAM V4 : aucun indicateur météo automatique */
 </script>
 
 <script>window.COOKIE_CONSENT_CONFIG=window.COOKIE_CONSENT_CONFIG||{gaMeasurementId:"G-VYNBMK1WPC"};</script>

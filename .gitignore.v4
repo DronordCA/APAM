@@ -1,0 +1,10 @@
+# Ajouter au .gitignore historique
+node_modules/
+dist/
+.wrangler/
+.dev.vars*
+.env*
+wrangler.toml
+backups/
+exports/
+*.sqlite*
