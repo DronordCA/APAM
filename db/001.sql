@@ -1,5 +1,7 @@
 PRAGMA foreign_keys=ON;
 CREATE TABLE IF NOT EXISTS members(uid TEXT PRIMARY KEY,email TEXT NOT NULL UNIQUE,name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 100),role TEXT NOT NULL DEFAULT 'member' CHECK(role IN ('member','instructor','staff','admin2','president','admin')),state TEXT NOT NULL DEFAULT 'pending' CHECK(state IN ('pending','active','suspended')),created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+-- Optional, reviewed roster of ordinary active members only. Never store legacy credentials.
+CREATE TABLE IF NOT EXISTS legacy_roster(email TEXT PRIMARY KEY COLLATE NOCASE,name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 100),claimed_uid TEXT REFERENCES members(uid),claimed_at TEXT);
 CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,uid TEXT NOT NULL REFERENCES members(uid) ON DELETE CASCADE,expires INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS sessions_uid ON sessions(uid);
 CREATE TABLE IF NOT EXISTS rate_limits(key TEXT PRIMARY KEY,bucket INTEGER NOT NULL,count INTEGER NOT NULL);

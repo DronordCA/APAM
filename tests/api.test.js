@@ -62,3 +62,46 @@ test('Modération président et admin 2 sur les publications d’autrui',async()
  assert.equal((await call('post/hide','admin',{id:uuid()})).status,404);
  }finally{db.prepare("UPDATE members SET role='instructor' WHERE uid='instructor'").run()}
 });
+
+test('Migration: seul un e-mail vérifié et approuvé active une fois le compte membre',async(t)=>{
+ const oldKey=env.FIREBASE_API_KEY; env.FIREBASE_API_KEY='test-not-a-real-key';
+ const email='legacy@example.invalid',uid='legacy-user';
+ db.prepare('INSERT INTO legacy_roster(email,name) VALUES(?,?)').run(email,'Nom vérifié');
+ db.prepare("INSERT INTO members(uid,email,name) VALUES(?,?,?)").run(uid,email,'Nom saisi');
+ let account={localId:uid,email,emailVerified:false};
+ const mock=t.mock.method(globalThis,'fetch',async(url,options)=>{
+  const body=JSON.parse(options.body);const reply=String(url).includes('signInWithPassword')?{localId:uid,idToken:'test-id-token'}:{users:[account]};
+  return new Response(JSON.stringify(reply),{status:200});
+ });
+ try{
+  const payload={email,password:'not-a-real-password'};
+  assert.equal((await call('login',null,payload)).status,403);
+  assert.equal(db.prepare('SELECT claimed_uid FROM legacy_roster WHERE email=?').get(email).claimed_uid,null);
+  account={...account,emailVerified:true,email:'wrong@example.invalid'};
+  assert.equal((await call('login',null,payload)).status,401);
+  account={...account,email};
+  const login=await call('login',null,payload);
+  assert.equal(login.status,200); assert.equal(login.body.user.state,'active'); assert.equal(login.body.user.role,'member');assert.equal(login.body.user.name,'Nom vérifié');
+  assert.equal(db.prepare('SELECT claimed_uid FROM legacy_roster WHERE email=?').get(email).claimed_uid,uid);
+  await call('login',null,payload);
+  assert.equal(db.prepare("SELECT count(*) n FROM audit WHERE action='member.migration' AND target=?").get(uid).n,1);
+  assert.equal((await call('member','admin',{uid,role:'member',state:'suspended'})).status,200);
+  assert.equal((await call('login',null,payload)).status,403);
+ }finally{mock.mock.restore();env.FIREBASE_API_KEY=oldKey}
+});
+
+test('Migration: décision du bureau prévaut, privilèges jamais attribués automatiquement',async(t)=>{
+ const oldKey=env.FIREBASE_API_KEY;env.FIREBASE_API_KEY='test-not-a-real-key';
+ let account;
+ const mock=t.mock.method(globalThis,'fetch',async(url)=>new Response(JSON.stringify(String(url).includes('signInWithPassword')?{localId:account.localId,idToken:'test'}:{users:[account]}),{status:200}));
+ try{
+  for(const [uid,role,approved] of [['manual-pending','member',true],['privileged-pending','instructor',true],['stranger-pending','member',false]]){
+   const email=uid+'@example.invalid';account={localId:uid,email,emailVerified:true};
+   db.prepare('INSERT INTO members(uid,email,name,role) VALUES(?,?,?,?)').run(uid,email,uid,role);
+   if(approved)db.prepare('INSERT INTO legacy_roster(email,name) VALUES(?,?)').run(email,uid);
+   if(uid==='manual-pending')assert.equal((await call('member','admin',{uid,role:'member',state:'pending'})).status,200);
+   const r=await call('login',null,{email,password:'not-a-real-password'});
+   assert.equal(r.status,200);assert.equal(r.body.user.state,'pending');assert.equal(r.body.user.role,role);
+  }
+ }finally{mock.mock.restore();env.FIREBASE_API_KEY=oldKey}
+});

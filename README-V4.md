@@ -40,3 +40,7 @@ Accueil sans bandeau supérieur ; véritable icône historique sur connexion et 
 ## Derniers ajustements validés visuellement dans le brief
 
 Menu ⋯ pour l’auteur ou les responsables uniquement, modification et suppression confirmée avec contrôle serveur et audit. Les membres n’ont que les réactions et commentaires sur les publications d’autrui. Icônes de compte différenciées (apparence, sécurité, mise à jour, administration), accueil neutre inchangé. Voir la matrice des accès et les tests dédiés dans `tests/api.test.js`.
+
+## Reprise des comptes historiques
+
+Une liste privée et explicitement approuvée de membres ordinaires actifs permet une activation unique après vérification de l’e-mail. Aucun secret, PIN ni rôle privilégié n'est migré. Les autres comptes restent en attente ; les décisions manuelles du bureau priment. Voir `scripts/prepare-roster.js`, `db/002-legacy-roster.sql` et la procédure de migration. 26 tests locaux passent ; l’intégration réelle Cloudflare / Firebase reste à valider avant fusion.

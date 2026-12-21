@@ -25,22 +25,45 @@ Le script adapte uniquement les cinq pages publiques connues : navigation sans b
 
 ## 2. Environnement de préproduction
 
-- Créer un projet Firebase Auth de test, activer e-mail/mot de passe et vérifier les modèles d'e-mails, domaine autorisé, protection contre abus. Ne pas réutiliser les comptes anonymes V3. Configurer la clé API du projet en variable `FIREBASE_API_KEY` dans Pages Functions. La clé identifie le projet ; aucun compte de service n'est requis pour ce prototype. Ne pas stocker de secret dans le dépôt.
+- Utiliser un projet Firebase Auth de préproduction isolé, sur Spark, connexion e-mail/mot de passe, politique minimale 12 caractères (max. 128), sans connexion anonyme. Vérifier les modèles d'e-mails, domaine autorisé, protection contre abus. Ne pas réutiliser les comptes anonymes V3. Configurer la clé API du projet en variable `FIREBASE_API_KEY` dans Pages Functions. La clé identifie le projet ; aucun compte de service n'est requis pour ce prototype. Ne pas stocker de secret dans le dépôt.
 - Créer une base D1 de test et lier `APAM_DB` dans les réglages de la préproduction. Appliquer `db/001.sql` sur cette base vide. Exemple CLI après authentification Wrangler : `npx wrangler d1 execute NOM_BASE_TEST --remote --file=db/001.sql`. Vérifier le nom de la base avant exécution. Configurer Pages : commande `npm run build`, sortie `dist`, Functions depuis le dossier `functions` à la racine. Le fichier `wrangler.example.toml` est un exemple, pas une configuration active.
 - Déployer sur une URL de préproduction, pas sur le domaine des membres. Tester `/api/v4/health`. Créer un compte par l'interface, vérifier l'e-mail puis le promouvoir **une seule fois** dans la console D1 avec l'UID vérifié : `UPDATE members SET role='admin', state='active' WHERE uid='UID_VERIFIE';` Vérifier qu'une seule ligne a été modifiée. Ajouter un deuxième administrateur technique de secours. Ne jamais faire cette opération avec une adresse inconnue ou non vérifiée.
 - Tester les droits, l'inscription, la réinitialisation, les sessions, les limites de fichiers, la sauvegarde et la restauration, les appareils réels. Vérifier le comportement des en-têtes Cloudflare, des cookies et du service worker sur HTTPS. Tester aussi les achats et le rapprochement de stock avec deux appareils simultanés.
 
-## 3. Migration de données (manuelle contrôlée, aucun script sur données réelles)
+## 3. Migration de données (contrôlée, aucun transfert automatique des sources)
 
 | Source | Destination / méthode |
 |---|---|
-| Membres Sheet | Réinscription e-mail vérifiée, activation manuelle et attribution des droits ; rapprocher nom/identité avec liste bureau. Aucun PIN importé. |
+| Membres Sheet | Réinscription e-mail vérifiée. Les membres ordinaires actifs d'une liste approuvée par le bureau peuvent être activés automatiquement une seule fois ; les autres restent en attente de validation. Rôles habilités uniquement après contrôle manuel. Aucun PIN, hachage ou mot de passe importé. |
 | Carburant Firestore + éventuel Sheet | Export d'archive, rapprochement et gel ; ouvrir V4 par une régularisation positive égale au stock physique vérifié, motif « inventaire de bascule ». Historique V3 conservé séparément, pas réimporté dans le stock. |
 | Actualités publiques et membres | Relecture et republication des contenus utiles par admin, avec visibilité vérifiée. Préserver les dates originales dans le texte si nécessaire. |
 | Commentaires / réactions | Archive seulement, pas de réimport automatique sans mapping d'identité fiable. |
 | Documents Drive | Sélection des PDF encore valides, upload dans V4 par habilité, vérification de version. Révoquer les liens publics anciens après validation. |
 | Flotte | Vérifier immatriculations et modèles ; chaque statut initial est non renseigné, responsable renseigne après vérification. |
 | Contacts / tarifs | Renseigner contacts utiles ; valider le mapping des tarifs et contact public avant raccordement. |
+
+### Reprise des membres existants
+
+Le fichier de transition **ne contient que** les colonnes `email` et `name`. Préparer une liste JSON privée (tableau d'objets) à partir des adresses existantes, après contrôle des doublons, de l'identité et du statut actif par le bureau. Ne retenir que les membres ordinaires dont l'adresse est validée ; exclure les comptes anciens inactifs, partagés, incertains, instructeurs, personnel et gestionnaires. Aucun accès aux documents, aucune permission de publication ni administration n'est hérité automatiquement. Les membres non listés restent en attente ; le bureau peut les activer comme auparavant.
+
+Exemple **fictif** :
+
+```json
+[{"email":"pilote@example.invalid","name":"Pilote de test"}]
+```
+
+```sh
+# Depuis la racine, avec le fichier privé sous exports/ :
+node scripts/prepare-roster.js exports/liste-validee.json
+# Après contrôle, produire un SQL privé : ne jamais l'ajouter au dépôt.
+node scripts/prepare-roster.js exports/liste-validee.json --write exports/roster.sql
+# Confirmer la cible de test avec des données fictives AVANT tout import.
+npx wrangler d1 execute NOM_BASE_TEST --remote --file=exports/roster.sql
+```
+
+Sur une base V4 existante, appliquer d'abord `db/002-legacy-roster.sql` (idempotent). Sur une base neuve, `db/001.sql` inclut déjà la table. Puis vérifier les nombres d'entrées, tester vérification d'e-mail et accès membre, refus des adresses non listées, suspension et validation manuelle. Le script n'accède à aucun service distant et ne modifie aucune base : son premier mode est une simulation, le second produit uniquement un fichier SQL; la commande D1 explicite est l'étape d'import. Ne jamais utiliser des données de membres réels en préproduction.
+
+La première connexion V4 avec un nouveau mot de passe nécessite la vérification de l'e-mail. Un rapprochement exact et non encore utilisé active un compte ordinaire, journalisé ; une décision manuelle du bureau prévaut et consomme l'éligibilité. Un compte suspendu n'est jamais réactivé. Le fichier de migration et la table temporaire doivent être soumis à la rétention décidée par le club ; retirer les entrées non utilisées après la période de transition. La liste ne donne aucun droit avant la vérification de l'adresse.
 
 ## 4. Bascule et sécurité
 
