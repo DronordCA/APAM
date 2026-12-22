@@ -1,6 +1,6 @@
 import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
-import {readdirSync,appendFileSync,readFileSync,writeFileSync} from 'node:fs';
+import {readdirSync,appendFileSync} from 'node:fs';
 
 // The Firebase Console identifies this one isolated test project by both values.
 // Identity Toolkit's legacy public config endpoint can return the project number
@@ -44,7 +44,6 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const files=readdirSync('tests').filter(f=>f.endsWith('.test.js')).map(f=>'tests/'+f);
   execFileSync(process.execPath,['--test',...files],{stdio:'inherit'});
   execFileSync(process.execPath,['scripts/build-public.js'],{stdio:'inherit'});
-  writeFileSync('dist/controle-format.html',readFileSync('tests/public-layout.html','utf8').replace("show('install')","show('index')").replace('.hero-actions,.install-copy','.hero-actions,.field-radio,.install-copy'));
   appendFileSync('dist/_headers','\n/*\n  X-Robots-Tag: noindex, nofollow\n');
  }catch(e){console.error('Préproduction refusée : '+(e.status?'tests ou compilation en échec.':e.message));process.exitCode=1}
 }
