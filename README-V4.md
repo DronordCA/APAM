@@ -21,7 +21,8 @@
 | `functions/api/v4/[[route]].js` | API Cloudflare Pages Functions, authentification, rôles, opérations |
 | `db/001.sql` | Schéma D1, contraintes, triggers de stock et protection du dernier admin |
 | `sw.template.js`, `sw.js`, `release.json` | Mise à jour PWA et cache shell uniquement |
-| `scripts/adapter-site.py` | Adaptation ciblée des pages publiques historiques (diff avant écriture) |
+| `assets/public-v4.css`, `assets/public-v4.js` | Design et interactions du site public refondu |
+| `docs/07-site-public.md` | Navigation, contenus, services, validation du site public |
 | `scripts/build-public.js` | Build avec liste de fichiers publics ; sources serveur et docs exclues |
 | `tests/api.test.js` | Tests locaux API et SQLite, adaptateur D1 simulé |
 | `tests/browser.py` | Tests de la démo via Chromium/Playwright |

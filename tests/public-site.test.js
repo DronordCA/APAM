@@ -1,0 +1,79 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+const pages=['index.html','activite.html','devenir-pilote.html','tarifs.html','contact.html','mentions-legales.html','confidentialite.html','cgu.html','cookies.html'];
+const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
+test('Site public : navigation et ressources locales valides, titres et structure cohérents',()=>{
+ for(const name of pages){
+  const html=read(name);
+  assert.match(html,/<html lang="fr">/);
+  assert.equal((html.match(/<h1\b/g)||[]).length,1,name);
+  assert.match(html,/<main id="main">/);
+  assert.match(html,/assets\/public-v4\.css/);
+  assert.match(html,/assets\/public-v4\.js/);
+  assert.match(html,/href="mon-compte\.html"/);
+  assert.match(html,/https:\/\/openflyers\.com\/apam\//);
+  assert.match(html,/href="confidentialite\.html"/);
+  assert.doesNotMatch(html,/loremflickr|access-config\.js|prelaunch-lock\.js|boutique\.html|cdn-cgi\/l\/email-protection/);
+  const allIDs=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);assert.equal(new Set(allIDs).size,allIDs.length,name);
+  for(const [,link] of html.matchAll(/\b(?:href|src)="([^"]+)"/g)){
+   if(/^(https?:|mailto:|tel:)/.test(link))continue;
+   const [base,hash]=link.split('#'),file=base.split('?')[0].replace(/^\//,'')||name;
+   assert.ok(fs.existsSync(new URL('../'+file,import.meta.url)),name+' → '+link);
+   if(hash&&file.endsWith('.html'))assert.ok(read(file).includes('id="'+hash+'"'),name+' → '+link);
+  }
+ }
+});
+test('Site public : flux unique public, aucune requête à une API de membres',()=>{
+ assert.match(read('index.html'),/data-posts-url="\/api\/v4\/public\/posts" data-limit="3"/);
+ assert.match(read('activite.html'),/data-posts-url="\/api\/v4\/public\/posts" data-limit="50"/);
+ const js=read('assets/public-v4.js');
+ assert.doesNotMatch(js,/innerHTML|insertAdjacentHTML|\/api\/v4\/(?:admin|data|me|posts)/);
+ assert.match(js,/fetch\("\/api\/v4\/public\/posts"/);
+});
+function harness(){
+ class Element {
+  constructor(tag){this.tag=tag;this.children=[];this.dataset={};this.attrs={};this.textContent=''}
+  append(...children){this.children.push(...children)}
+  replaceChildren(...children){this.children=children}
+  setAttribute(k,v){this.attrs[k]=v}
+  addEventListener(k,v){this[k]=v}
+ }
+ const feed=new Element('div'); feed.dataset.limit='3';
+ const ctx=vm.createContext({document:{documentElement:{classList:{add(){}}},querySelector(){return null},querySelectorAll(){return []},addEventListener(){},createElement:t=>new Element(t)},Intl,Date,URLSearchParams,AbortController,setTimeout,clearTimeout,fetch:null,feed,console});
+ vm.runInContext(read('assets/public-v4.js'),ctx);
+ return {ctx,feed,run:code=>vm.runInContext(code,ctx)};
+}
+test('Flux public : contenu hostile traité comme du texte, photo limitée au chemin public',()=>{
+ const h=harness();
+ const post=h.run('renderPost({id:"x/y",title:"<script>alert(1)</script>",body:"<img src=x onerror=alert(1)>",has_photo:1,created_at:"2026-12-20T12:00:00Z"})');
+ assert.equal(post.children[0].src,'/api/v4/public/photo/x%2Fy');
+ assert.equal(post.children[1].children[1].textContent,'<script>alert(1)</script>');
+ assert.equal(post.children[1].children[2].textContent,'<img src=x onerror=alert(1)>');
+});
+test('Flux public : pas de nouvelles, limitation du nombre et erreur récupérable',async()=>{
+ const h=harness();
+ h.ctx.fetch=async()=>({ok:true,json:async()=>({posts:[]})});
+ await h.run('loadPosts(feed)');
+ assert.match(h.feed.children[0].children[0].textContent,/Aucune nouvelle/);
+ assert.equal(h.feed.attrs['aria-busy'],'false');
+ h.ctx.fetch=async()=>({ok:true,json:async()=>({posts:Array.from({length:9},(_,i)=>({id:String(i),title:'Actualité '+i,body:'Texte'}))})});
+ await h.run('loadPosts(feed)');
+ assert.equal(h.feed.children.length,3);
+ h.ctx.fetch=async()=>{throw Error('offline')};
+ await h.run('loadPosts(feed)');
+ assert.equal(h.feed.children[0].children[1].textContent,'Réessayer');
+ assert.equal(h.feed.attrs['aria-busy'],'false');
+});
+test('Contact : validation des champs, alternative e-mail et confirmation explicite du service',()=>{
+ const html=read('contact.html'),js=read('assets/public-v4.js');
+ assert.match(html,/id="contact-form" action="https:\/\/formsubmit\.co\/apam61@orange\.fr" method="post"/);
+ assert.match(html,/type="email" autocomplete="email" required/);
+ assert.match(html,/name="message" required/);
+ assert.match(html,/mailto:apam61@orange\.fr/);
+ assert.match(js,/result\.success !== true && result\.success !== "true"/);
+ assert.match(js,/contact\.reportValidity\(\)/);
+ assert.doesNotMatch(js,/_captcha/);
+});

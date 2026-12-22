@@ -4,7 +4,7 @@
 
 ```
 PWA /mon-compte.html  ── HTTPS même origine ──► /api/v4/* (Pages Functions)
-Site public historique ── GET public/posts ───►          │
+Site public V4 ───────── GET public/posts ───►          │
                                                          ├── D1 (données + sessions + audit)
                                                          └── Firebase Auth REST (identité uniquement)
 OpenFlyers ◄── lien direct (aucune donnée de réservation copiée)
@@ -24,7 +24,7 @@ Le navigateur ne possède ni clé d'administration, ni PIN, ni accès direct à 
 | Club | OpenFlyers, carburant, flotte, contacts, liens officiels, documents si habilité |
 | Compte | profil, thème, sécurité, mise à jour, aide, administration conditionnelle, déconnexion |
 | Administration | actions courantes, membres, publications, carburant, flotte, documents, paramètres, audit |
-| Site public | hero et typographies historiques, nav simplifiée, actualités publiques ; pas de météo go/no-go |
+| Site public | hero photographique et typographies historiques, navigation responsive, actualités publiques ; pas de météo go/no-go |
 
 Le design utilise la police système, une grille d'espacements, des cibles tactiles, un contraste contrôlé, une barre flottante avec backdrop-filter et repli opaque. Pas de bibliothèque d'animation. Le Liquid Glass est une approximation CSS, pas le composant Apple natif. Les dates affichées utilisent Europe/Paris ; le champ datetime-local de création est interprété en Europe/Paris, même si l’appareil est à l’étranger ; les heures ambiguës ou inexistantes sont refusées. Les écrans de saisie ne doivent pas être rafraîchis pendant l'édition.
 
