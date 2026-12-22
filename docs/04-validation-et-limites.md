@@ -46,3 +46,7 @@ Build public : vérifié à partir des ressources historiques exactes, dossier d
 - Les J’aime sont mis à jour localement, avec une écriture idempotente unique et retour au dernier état connu si la demande échoue. Le fil et le brouillon de commentaire ne sont pas reconstruits. Les commentaires ne produisent pas de confirmation générique. L’interface ne baisse plus son opacité pendant une requête ; les confirmations des opérations sensibles (stock, accès, publication publique, suppression) sont conservées.
 - 35 tests Node réussis, dont quatre tests UI sans navigateur (réaction immédiate, échec réseau, confirmations sélectives, structure des identités et permissions). Build public réussi. `tests/browser.py` ajoute des contrôles de géométrie à 320, 390, 430, 768 et 1280 px avec des identités fictives longues. Leur exécution locale est bloquée par l’absence du binaire Chromium ; validation visuelle physique sur iOS toujours requise.
 - Aucun changement de schéma D1, de règles de sécurité, d’API ou de site public historique dans cette révision.
+
+## Révision du système visuel bleu
+
+Voir [06-design-system.md](06-design-system.md) pour les tokens, les dimensions, la transposition PWA et ses limites. 37 tests Node réussis.

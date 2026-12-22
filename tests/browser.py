@@ -3,6 +3,7 @@ from pathlib import Path
 from PIL import Image
 import io
 import os
+import re
 root=Path(__file__).resolve().parents[1]; out=root.parent
 html=(out/'APAM-V4-demo.html').read_text(); admin_html=(out/'APAM-V4-demo-administration.html').read_text()
 with sync_playwright() as p:
@@ -14,7 +15,7 @@ with sync_playwright() as p:
  def ready(page): page.wait_for_function("document.querySelector('#app').getAttribute('aria-busy') !== 'true'")
  def act(page,name): ready(page);page.locator(f'[data-action="{name}"]:visible').first.click();ready(page)
  def shot(page,name): page.screenshot(path=str(out/f'APAM-V4-{name}.png'))
- page=page_for(390,844,html,True);page.get_by_role('heading',name='Aujourd’hui').wait_for();assert page.locator('header.top').count()==0;assert page.get_by_role('link',name='Réserver un avion').get_attribute('href')=='https://openflyers.com/apam/';shot(page,'accueil');print('Accueil sans bandeau : OK',flush=True)
+ page=page_for(390,844,html,True);page.get_by_role('heading',name=re.compile(r'^(Bonjour|Bonsoir) Camille')).wait_for();assert page.locator('header.top').count()==0;assert page.get_by_role('link',name='Réserver un avion').get_attribute('href')=='https://openflyers.com/apam/';shot(page,'accueil');print('Accueil sans bandeau : OK',flush=True)
  # Simulate iPhone's bottom safe-area in Chromium. The dock must finish at the
  # viewport edge and the inner pill must keep the system gesture area clear.
  page.evaluate("document.documentElement.style.setProperty('--app-safe-bottom','34px')")
@@ -23,8 +24,13 @@ with sync_playwright() as p:
  assert abs(glass['y']+glass['height']-(844-27))<1
  assert all(b.bounding_box()['height']>=44 for b in page.locator('.tabbar button').all())
  assert page.locator('.tabbar [aria-current=page]').count()==1
+ assert page.locator('.tabbar [aria-current=page] .nav-icon').count()==1
+ assert page.evaluate("getComputedStyle(document.querySelector('.tabbar button.active')).backgroundColor==='rgba(0, 0, 0, 0)'")
+ assert page.evaluate("getComputedStyle(document.querySelector('h1')).fontSize==='32px'")
+ assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().toUpperCase()==='#F7F6F2'")
+ assert page.evaluate("getComputedStyle(document.querySelector('.stat')).borderTopLeftRadius==='22px'")
  act(page,'fuel');back=page.get_by_role('button',name='Retour · Accueil');assert back.bounding_box()['width']>=44 and back.bounding_box()['height']>=44
- assert back.locator('svg').is_visible();back.click();page.get_by_role('heading',name='Aujourd’hui').wait_for();print('Dock bord à bord, safe-area, retour accessible : OK',flush=True)
+ assert back.locator('svg').is_visible();back.click();page.get_by_role('heading',name=re.compile(r'^(Bonjour|Bonsoir) Camille')).wait_for();print('Dock bord à bord, safe-area, retour accessible : OK',flush=True)
  shot(page,'accueil');act(page,'fuel');page.locator('input[name=litres]').fill('35.5');page.get_by_role('button',name='Vérifier le mouvement').click();page.get_by_role('button',name='Confirmer',exact=True).click();page.get_by_text('Mouvement enregistré.').wait_for();ready(page);assert '1\u202f384,5' in page.locator('.number').inner_text().replace('\xa0','\u202f');shot(page,'carburant');print('Avitaillement : OK',flush=True)
  act(page,'news');shot(page,'actualites');act(page,'compose');page.get_by_role('heading',name='Nouvelle actualité').wait_for();assert not page.locator('.tabbar').is_visible();assert page.locator('input[value=members]').is_checked();shot(page,'publication');page.get_by_label('Titre',exact=True).fill('Essai de publication');page.get_by_label('Votre message').fill('Message de test.');page.get_by_text('Ajouter un événement').click();page.locator('input[name=event_at]').fill('2027-01-16T18:00');page.get_by_label('Lieu',exact=True).fill('Club-house');page.get_by_role('button',name='Publier l’actualité').click();page.get_by_text('Actualité publiée.').wait_for();ready(page);assert page.get_by_role('heading',name='Essai de publication').is_visible();assert '18:00' in page.locator('.event').first.inner_text();print('Publication directe et fuseau France depuis Montréal : OK',flush=True)
  act(page,'compose');page.get_by_label('Titre',exact=True).fill('Actualité publique');page.get_by_label('Votre message').fill('Message public.');page.locator('input[value=public]').check();page.get_by_role('button',name='Publier l’actualité').click();page.get_by_role('heading',name='Publier sur le site public ?').wait_for();page.get_by_role('dialog').get_by_role('button',name='Annuler',exact=True).click();assert page.get_by_label('Titre',exact=True).input_value()=='Actualité publique';page.get_by_role('button',name='Publier l’actualité').click();page.get_by_role('button',name='Confirmer',exact=True).click();page.get_by_text('Actualité publiée.').wait_for();ready(page);assert page.get_by_role('heading',name='Actualité publique').is_visible();print('Confirmation publique et conservation du texte : OK',flush=True)
@@ -41,17 +47,23 @@ with sync_playwright() as p:
  heart.click();ready(page);assert heart.get_attribute('aria-pressed')=='false'
  page.get_by_role('button',name='Envoyer').click();page.get_by_text('Merci !',exact=True).wait_for();ready(page)
  assert page.locator('.toast').count()==0;print('Like instantané, brouillon préservé et commentaire sans confirmation : OK',flush=True)
- act(page,'account');act(page,'admin');page.get_by_role('heading',name='Gestion du club').wait_for();assert not page.locator('.admin-menu').is_visible();shot(page,'administration-mobile');act(page,'admin:members');page.get_by_role('button',name='Valider l’inscription').click();page.get_by_role('button',name='Confirmer',exact=True).click();page.get_by_text('Accès du membre mis à jour.').wait_for();ready(page);assert page.get_by_text('Aucune inscription en attente.').is_visible();print('Administration mobile et validation membre : OK',flush=True)
+ act(page,'account')
+ tile=page.locator('.account-page .group .symbol').first.bounding_box()
+ assert abs(tile['width']-28)<1 and abs(tile['height']-28)<1
+ assert page.evaluate("getComputedStyle(document.querySelector('.account-page .group .symbol')).borderTopLeftRadius==='7px'")
+ act(page,'admin');page.get_by_role('heading',name='Gestion du club').wait_for();assert not page.locator('.admin-menu').is_visible();shot(page,'administration-mobile');act(page,'admin:members');page.get_by_role('button',name='Valider l’inscription').click();page.get_by_role('button',name='Confirmer',exact=True).click();page.get_by_text('Accès du membre mis à jour.').wait_for();ready(page);assert page.get_by_text('Aucune inscription en attente.').is_visible();print('Administration mobile et validation membre : OK',flush=True)
  act(page,'admin:overview');act(page,'admin:fleet');page.locator('select[name=status]').first.select_option('unavailable');page.locator('textarea[name=note]').first.fill('Maintenance de démonstration');page.locator('form[data-form=fleet] button').first.click();page.get_by_text('Statut de l’avion mis à jour.').wait_for();ready(page);assert 'Indisponible' in page.locator('.admin-main .card').first.inner_text();act(page,'admin:overview');act(page,'exit-admin');act(page,'demorole');act(page,'role:member');assert page.locator('[data-action=admin]').count()==0;act(page,'news');assert page.locator('[data-action=compose]').count()==0;assert page.locator('.post-menu').count()==2;assert page.locator('.post').filter(has_text='Assemblée générale').locator('.post-menu').count()==0
  own=page.locator('.post').filter(has_text='Essai de publication');own.get_by_label('Options de la publication').click();own.get_by_role('button',name='Modifier la publication').click();page.get_by_role('heading',name='Modifier la publication').wait_for();assert page.get_by_label('Titre',exact=True).input_value()=='Essai de publication';assert page.locator('input[name=event_at]').input_value()=='2027-01-16T18:00';page.get_by_label('Titre',exact=True).fill('Publication corrigée');page.get_by_role('button',name='Enregistrer les modifications').click();page.get_by_text('Publication modifiée.').wait_for();ready(page)
  own=page.locator('.post').filter(has_text='Publication corrigée');own.get_by_label('Options de la publication').click();own.get_by_role('button',name='Supprimer la publication').click();page.get_by_role('heading',name='Supprimer cette publication ?').wait_for();page.get_by_role('dialog').get_by_role('button',name='Annuler',exact=True).click();assert own.is_visible();own.get_by_label('Options de la publication').click();own.get_by_role('button',name='Supprimer la publication').click();page.get_by_role('button',name='Confirmer',exact=True).click();page.get_by_text('Publication supprimée.').wait_for();ready(page);assert page.get_by_role('heading',name='Publication corrigée').count()==0;print('Menu, auteur, modification et suppression confirmée : OK',flush=True)
  act(page,'club');assert page.locator('[data-action=docs]').count()==0;print('Flotte et permissions : OK',flush=True)
- act(page,'account');act(page,'appearance');act(page,'theme:dark');act(page,'home');shot(page,'sombre');print('Mode sombre : OK',flush=True)
+ act(page,'account');act(page,'appearance');act(page,'theme:dark');act(page,'home')
+ assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().toUpperCase()==='#0C0C0E'")
+ shot(page,'sombre');print('Mode sombre : OK',flush=True)
  desk=page_for(1280,900,admin_html);desk.get_by_role('heading',name='Gestion du club').wait_for();assert desk.locator('.admin-menu').is_visible();shot(desk,'administration');act(desk,'admin:posts');act(desk,'compose');desk.get_by_role('heading',name='Nouvelle actualité').wait_for();print('Administration bureau directe et accès publication : OK',flush=True)
  # Responsive geometry with deliberately long identities, not production data.
  stress=html.replace('Alex Exemple','Alexandre de la Roche Exemple Nom Très Long').replace('alex@example.invalid','adresse-email-tres-longue-sans-espace-pour-tester-la-mise-en-page@example.invalid').replace('Camille Martin','Camille Alexandre Martin avec un nom de famille particulièrement long')
  for width,height in [(320,568),(390,844),(430,932),(768,1024),(1280,900)]:
-  q=page_for(width,height,stress,width<700);q.get_by_role('heading',name='Aujourd’hui').wait_for()
+  q=page_for(width,height,stress,width<700);q.get_by_role('heading',name=re.compile(r'^(Bonjour|Bonsoir) Camille')).wait_for()
   if width<700:q.evaluate("document.documentElement.style.setProperty('--app-safe-bottom','34px')")
   def fit():
    assert q.evaluate("document.documentElement.scrollWidth <= innerWidth+1"),(width,q.locator('h1').first.inner_text())
