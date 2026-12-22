@@ -12,3 +12,4 @@ backups/
 exports/
 *.sqlite*
 dist-public/
+dist-access-check/
