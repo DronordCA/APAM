@@ -2,7 +2,17 @@
 document.documentElement.classList.add("js");
 const menuButton = document.querySelector(".menu-toggle");
 const navigation = document.querySelector("#site-navigation");
+const memberMenu = document.querySelector(".member-menu");
+function closeMembers() {
+  if (memberMenu) memberMenu.open = false;
+}
+for (const eventName of ["click", "focusin"]) {
+  document.addEventListener(eventName, event => {
+    if (memberMenu?.open && !memberMenu.contains(event.target)) closeMembers();
+  });
+}
 function setMenu(open) {
+  if (!open) closeMembers();
   if (!menuButton || !navigation) return;
   menuButton.setAttribute("aria-expanded", String(open));
   menuButton.setAttribute("aria-label", open ? "Fermer le menu" : "Ouvrir le menu");
@@ -10,6 +20,11 @@ function setMenu(open) {
 }
 menuButton?.addEventListener("click", () => setMenu(menuButton.getAttribute("aria-expanded") !== "true"));
 document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && memberMenu?.open) {
+    closeMembers();
+    memberMenu.querySelector("summary").focus();
+    return;
+  }
   if (event.key === "Escape" && menuButton?.getAttribute("aria-expanded") === "true") {
     setMenu(false);
     menuButton.focus();

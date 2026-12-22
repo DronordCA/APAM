@@ -6,7 +6,8 @@ CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,uid TEXT NOT NULL REFE
 CREATE INDEX IF NOT EXISTS sessions_uid ON sessions(uid);
 CREATE TABLE IF NOT EXISTS rate_limits(key TEXT PRIMARY KEY,bucket INTEGER NOT NULL,count INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS aircraft(reg TEXT PRIMARY KEY,model TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'unknown' CHECK(status IN ('unknown','clear','unavailable')),note TEXT NOT NULL DEFAULT '',updated_at TEXT,updated_by TEXT REFERENCES members(uid));
-INSERT OR IGNORE INTO aircraft(reg,model) VALUES('F-GHKE','Cessna 152'),('F-GYJL','Socata TB200'),('F-GBQH','Cessna 172N');
+UPDATE aircraft SET reg='F-GSZA' WHERE reg='F-GYJL' AND model='Socata TB200' AND NOT EXISTS(SELECT 1 FROM aircraft WHERE reg='F-GSZA');
+INSERT OR IGNORE INTO aircraft(reg,model) VALUES('F-GHKE','Cessna 152'),('F-GSZA','Socata TB200'),('F-GBQH','Cessna 172N');
 CREATE TABLE IF NOT EXISTS tank(id INTEGER PRIMARY KEY CHECK(id=1),stock_ml INTEGER CHECK(stock_ml IS NULL OR stock_ml>=0),updated_at TEXT);
 INSERT OR IGNORE INTO tank(id,stock_ml) VALUES(1,NULL);
 CREATE TABLE IF NOT EXISTS fuel(id TEXT PRIMARY KEY,kind TEXT NOT NULL CHECK(kind IN ('flight','purchase','delivery','adjustment')),reg TEXT NOT NULL DEFAULT '',delta_ml INTEGER NOT NULL CHECK(delta_ml<>0 AND abs(delta_ml)<=100000000),buyer TEXT NOT NULL DEFAULT '',price_cents INTEGER CHECK(price_cents IS NULL OR price_cents>=0),payment TEXT NOT NULL DEFAULT 'na' CHECK(payment IN ('na','pending','settled')),note TEXT NOT NULL DEFAULT '',actor TEXT NOT NULL REFERENCES members(uid),created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),CHECK((kind IN ('flight','purchase') AND delta_ml<0) OR (kind='delivery' AND delta_ml>0) OR kind='adjustment'),CHECK(kind<>'purchase' OR (length(buyer)>0 AND price_cents IS NOT NULL AND payment<>'na')),CHECK(kind<>'adjustment' OR length(note)>0));

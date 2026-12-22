@@ -8,13 +8,13 @@ test('API refuse accès anonyme et compte non validé',async()=>{assert.equal((a
 test('CSRF et rôle : membre ne peut pas changer flotte ni publier',async()=>{assert.equal((await call('fleet','member',{reg:'F-GHKE',status:'clear'})).status,403);assert.equal((await call('post','member',{id:uuid()})).status,403);assert.equal((await call('profile','member',{name:'X'},{headers:{Origin:'https://other.example'}})).status,403)});
 test('Stock non initialisé refuse avitaillement',async()=>{assert.equal((await call('fuel','member',{id:uuid(),kind:'flight',reg:'F-GHKE',litres:10})).status,409);assert.equal(stock(),null)});
 test('Initialisation réservée au responsable',async()=>{const b={id:uuid(),kind:'adjustment',litres:1420,note:'Inventaire initial'};assert.equal((await call('fuel','member',b)).status,403);assert.equal((await call('fuel','admin',b)).status,200);assert.equal(stock(),1420000)});
-test('Avitaillement décimal et répétition idempotente',async()=>{movement={id:uuid(),kind:'flight',reg:'F-GYJL',litres:35.5};assert.equal((await call('fuel','member',movement)).status,200);assert.equal(stock(),1384500);assert.equal((await call('fuel','member',movement)).body.replayed,true);assert.equal(stock(),1384500);assert.equal((await call('fuel','member',{...movement,litres:40})).status,409);assert.equal((await call('fuel','other',movement)).status,409)});
-test('Refus stock négatif et avion inconnu, aucune mutation',async()=>{assert.equal((await call('fuel','member',{id:uuid(),kind:'flight',reg:'F-GYJL',litres:2000})).status,409);assert.notEqual((await call('fuel','member',{id:uuid(),kind:'flight',reg:'F-XXXX',litres:2})).status,200);assert.equal(stock(),1384500)});
-test('Achat exceptionnel : accès, stock, règlement et confidentialité',async()=>{const b={id:uuid(),kind:'purchase',reg:'F-XXXX',litres:10,buyer:'Acheteur test',price_cents:2500};assert.equal((await call('fuel','member',b)).status,403);assert.equal((await call('fuel','admin2',b)).status,200);assert.equal(stock(),1374500);const r=(await call('data','member')).body.fuel.find(x=>x.id===b.id);assert.equal(r.buyer,undefined);assert.equal(r.price_cents,undefined);assert.equal((await call('fuel/settle','admin2',{id:b.id})).status,200);assert.equal(stock(),1374500);assert.equal(db.prepare('SELECT payment FROM fuel WHERE id=?').get(b.id).payment,'settled')});
+test('Avitaillement décimal et répétition idempotente',async()=>{movement={id:uuid(),kind:'flight',reg:'F-GSZA',litres:35.5};assert.equal((await call('fuel','member',movement)).status,200);assert.equal(stock(),1384500);assert.equal((await call('fuel','member',movement)).body.replayed,true);assert.equal(stock(),1384500);assert.equal((await call('fuel','member',{...movement,litres:40})).status,409);assert.equal((await call('fuel','other',movement)).status,409)});
+test('Refus stock négatif et avion inconnu, aucune mutation',async()=>{assert.equal((await call('fuel','member',{id:uuid(),kind:'flight',reg:'F-GSZA',litres:2000})).status,409);assert.notEqual((await call('fuel','member',{id:uuid(),kind:'flight',reg:'F-XXXX',litres:2})).status,200);assert.equal(stock(),1384500)});
+test('Achat exceptionnel : accès, stock, règlement et confidentialité',async()=>{const b={id:uuid(),kind:'purchase',reg:'F-XXXX',litres:10,buyer:'Acheteur test',price_cents:2500};assert.equal((await call('fuel','member',b)).status,403);assert.equal((await call('fuel','admin2',b)).status,200);assert.equal(stock(),1374500);const r=(await call('data','member')).body.fuel.find(x=>x.id===b.id);assert.equal(r.actor,undefined);assert.equal(r.reg,null);assert.equal(r.buyer,undefined);assert.equal(r.price_cents,undefined);assert.equal((await call('fuel/settle','admin2',{id:b.id})).status,200);assert.equal(stock(),1374500);assert.equal(db.prepare('SELECT payment FROM fuel WHERE id=?').get(b.id).payment,'settled')});
 test('Registre non effaçable et non modifiable',()=>{assert.throws(()=>db.prepare('DELETE FROM fuel WHERE id=?').run(movement.id),/ledger_immutable/);assert.throws(()=>db.prepare('UPDATE fuel SET delta_ml=0 WHERE id=?').run(movement.id));assert.equal(stock(),1374500)});
 test('Flotte inconnue par défaut, modification admin2 auditée',async()=>{assert.equal((await call('data','member')).body.aircraft[0].status,'unknown');assert.equal((await call('fleet','admin2',{reg:'F-GHKE',status:'unavailable',note:'Maintenance'})).status,200);assert.equal(db.prepare("SELECT status FROM aircraft WHERE reg='F-GHKE'").get().status,'unavailable')});
 test('Publications privées non exposées au site public',async()=>{post=uuid();privatePost=uuid();for(const [id,visibility] of [[post,'public'],[privatePost,'members']])assert.equal((await call('post','admin',{id,title:'Titre',body:'Texte',visibility})).status,200);const p=(await call('public/posts')).body.posts;assert.equal(p.length,1);assert.equal(p[0].id,post);assert.equal(p[0].author,undefined)});
-test('Like unique et commentaire idempotent; modération',async()=>{await call('like','member',{post,liked:true});await call('like','member',{post,liked:true});assert.equal(db.prepare('SELECT count(*) n FROM likes').get().n,1);const b={id:uuid(),post,body:'Merci'};await call('comment','member',b);await call('comment','member',b);assert.equal((await call('comments?post='+post,'member')).body.comments.length,1);assert.equal((await call('comment/hide','other',{id:b.id})).status,403);assert.equal((await call('comment/hide','admin2',{id:b.id})).status,200);assert.equal((await call('comments?post='+post,'member')).body.comments.length,0)});
+test('Like unique et commentaire idempotent; modération',async()=>{await call('like','member',{post,liked:true});await call('like','member',{post,liked:true});assert.equal(db.prepare('SELECT count(*) n FROM likes').get().n,1);const b={id:uuid(),post,body:'Merci'};await call('comment','member',b);await call('comment','member',b);const replies=(await call('comments?post='+post,'member')).body.comments;assert.equal(replies.length,1);assert.equal(replies[0].uid,undefined);assert.equal(replies[0].is_author,1);assert.equal((await call('comments?post='+post,'other')).body.comments[0].is_author,0);assert.equal((await call('comment/hide','other',{id:b.id})).status,403);assert.equal((await call('comment/hide','admin2',{id:b.id})).status,200);assert.equal((await call('comments?post='+post,'member')).body.comments.length,0)});
 test('Documents : refus membre, upload instructeur, téléchargement protégé',async()=>{doc=uuid();const b={id:doc,title:'Checklist',category:'Interne',content:Buffer.from('%PDF-1.4\nTest').toString('base64')};assert.equal((await call('document','member',b)).status,403);assert.equal((await call('document','instructor',b)).status,200);assert.equal((await call('data','member')).body.docs.length,0);assert.equal((await call('data','instructor')).body.docs.length,1);assert.equal((await call('document/'+doc,'member')).status,403);const r=await onRequest({request:new Request(origin+'/api/v4/document/'+doc,{headers:{Cookie:'__Host-apam_session='+token.instructor}}),env});assert.equal(r.status,200);assert.equal(r.headers.get('Content-Type'),'application/pdf');assert.match(r.headers.get('Cache-Control'),/no-store/)});
 test('Admin2 ne peut pas s’élever ni modifier un admin; révocation session',async()=>{assert.equal((await call('member','admin2',{uid:'member',role:'admin',state:'active'})).status,403);assert.equal((await call('member','admin2',{uid:'admin',role:'member',state:'suspended'})).status,403);assert.equal((await call('member','admin2',{uid:'other',role:'member',state:'suspended'})).status,200);assert.equal((await call('data','other')).status,401);assert.throws(()=>db.prepare("UPDATE members SET state='suspended' WHERE uid='admin'").run(),/last_admin/)});
 test('Aucun secret ni cache dans réponse API',async()=>{const r=await onRequest({request:new Request(origin+'/api/v4/data',{headers:{Cookie:'__Host-apam_session='+token.member}}),env});assert.equal(r.headers.get('Cache-Control'),'no-store');assert.equal((await r.text()).includes(token.member),false)});
@@ -104,4 +104,34 @@ test('Migration: décision du bureau prévaut, privilèges jamais attribués aut
    assert.equal(r.status,200);assert.equal(r.body.user.state,'pending');assert.equal(r.body.user.role,role);
   }
  }finally{mock.mock.restore();env.FIREBASE_API_KEY=oldKey}
+});
+test('Brouillons du bureau inaccessibles au public et aux membres',async()=>{
+ const value={contact:'Brouillon interne',tarifs:'À vérifier'};
+ assert.equal((await call('settings','admin',{key:'site',value})).status,200);
+ for(const role of [undefined,'member','admin'])assert.equal((await call('public/site',role)).status,404);
+ assert.equal((await call('admin','member')).status,403);
+ assert.equal((await call('admin','admin')).body.site.contact,value.contact);
+ assert.doesNotMatch(JSON.stringify((await call('data','member')).body),/Brouillon interne/);
+});
+test('Rectification du TB200 au premier login gestionnaire en préproduction uniquement',async t=>{
+ const preview={...env,FIREBASE_API_KEY:'fake-test',APAM_ENV:'preview',FIREBASE_PROJECT_ID:'apam-v4-preproduction'};
+ const base='https://apam-v4-preview.pages.dev';
+ let uid;
+ t.mock.method(globalThis,'fetch',async url=>Response.json(String(url).includes('signInWithPassword')?{localId:uid,idToken:'test'}:{users:[{localId:uid,email:uid+'@example.invalid',emailVerified:true}]}));
+ async function login(user){
+  uid=user;
+  const request=new Request(base+'/api/v4/login',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({email:user+'@example.invalid',password:'fake-password'})});
+  assert.equal((await onRequest({request,env:preview})).status,200);
+ }
+ const ledger=()=>db.prepare('SELECT * FROM fuel ORDER BY id').all();
+ const before=ledger();
+ db.exec("INSERT INTO settings VALUES('environment','preview');UPDATE aircraft SET reg='F-GYJL',status='unavailable',note='Test' WHERE reg='F-GSZA'");
+ await login('member');
+ assert.ok(db.prepare("SELECT reg FROM aircraft WHERE reg='F-GYJL'").get());
+ await login('admin');await login('admin');
+ const plane=db.prepare("SELECT * FROM aircraft WHERE reg='F-GSZA'").get();
+ assert.equal(plane.status,'unavailable');assert.equal(plane.note,'Test');
+ assert.equal(db.prepare("SELECT COUNT(*) n FROM audit WHERE action='fleet.correct'").get().n,1);
+ assert.deepEqual(ledger(),before);
+ assert.ok(!db.prepare("SELECT reg FROM aircraft WHERE reg='F-GYJL'").get());
 });

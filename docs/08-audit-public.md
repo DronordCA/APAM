@@ -1,5 +1,7 @@
 # Audit du site APAM · 22 décembre 2026
 
+> Archive de la version précédente. Voir [le contrôle actualisé](09-verification-publication.md) pour les corrections et les points en attente.
+
 Périmètre de la branche `v4-development` sur [Cloudflare Pages](https://apam-v4-preview.pages.dev/). La V4 reste en préproduction. Cet audit porte sur le site public et les entrées de l’application. Il ne constitue ni une revue juridique ni un test complet de l’espace authentifié.
 
 ## Revue des pages

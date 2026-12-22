@@ -177,6 +177,15 @@ test('La suite couvre toute nouvelle page publique ajoutée à la compilation',(
  const members=['admin.html','presidence.html','connexion-membres-password.html','mon-compte.html'];
  assert.deepEqual([...new Set(routes)].sort(),[...pages,...members].sort());
  const css=read('assets/public-v4.css');
- assert.match(css,/\.air-trail\s*\{\s*display:none/);
- assert.match(css,/@media\s*\(prefers-reduced-motion:no-preference\)\s*\{\s*\.air-trail\s*\{\s*display:block/);
+ assert.doesNotMatch(css+read('index.html'),/air-trail/);
+ assert.match(css,/rotateX\(-86deg\)/);
+ for(const page of pages){
+  const html=read(page);
+  assert.match(html,/<details class="member-menu">[\s\S]*?href="\/?mon-compte.html"[\s\S]*?Connexion[\s\S]*?href="\/?install.html"[\s\S]*?Installer l’application<\/a>/);
+  assert.equal(html.includes('class="home-page"'),page==='index.html');
+  assert.equal(html.includes('class="field-radio"'),page==='index.html');
+ }
+ const radio=read('index.html').match(/<a class="field-radio".*?<\/a>/s)[0];
+ assert.match(radio,/126\.855 MHz/);
+ assert.match(radio.replace(/<[^>]+>/g,''),/126\.855 MHz/);
 });

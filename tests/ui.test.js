@@ -103,3 +103,16 @@ test('PWA : le fond des halos se fond sous la zone système, sans bande de coule
  assert.match(css,/-webkit-mask-image:linear-gradient\(to bottom,transparent 0,transparent var\(--app-safe-top\),#000 calc\(var\(--app-safe-top\) \+ 88px\)/);
  assert.match(css,/mask-image:linear-gradient\(to bottom,transparent 0,transparent var\(--app-safe-top\)/);
 });
+
+test('Guide disponible à la connexion, en accueil et dans Compte uniquement sur le web',()=>{
+ const h=harness();
+ h.run("user={uid:'test',role:'member',name:'Camille'};data={posts:[],aircraft:[],tank:{stock_ml:null}}");
+ for(const page of ['login()','account()','home()']){
+  h.run("window.matchMedia=()=>({matches:false})");
+  assert.match(h.run(page),/href="\/install\.html".*?Installer l’application/);
+  h.run("window.matchMedia=()=>({matches:true})");
+  assert.doesNotMatch(h.run(page),/web-install/);
+ }
+ h.run("window.matchMedia=()=>({matches:false});globalThis.navigator={standalone:true}");
+ assert.doesNotMatch(h.run('login()'),/web-install/);
+});

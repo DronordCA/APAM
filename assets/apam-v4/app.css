@@ -336,3 +336,13 @@ html,body{background-color:var(--bg)}
  -webkit-mask-image:linear-gradient(to bottom,transparent 0,transparent var(--app-safe-top),#000 calc(var(--app-safe-top) + 88px),#000 100%);
  mask-image:linear-gradient(to bottom,transparent 0,transparent var(--app-safe-top),#000 calc(var(--app-safe-top) + 88px),#000 100%);
 }
+
+/* Accès au guide depuis un navigateur. L’interface installée reste inchangée. */
+.login-brand,.web-intro{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 14px}
+.web-intro{margin-bottom:22px}
+.web-intro .intro{margin-bottom:0;min-width:0;overflow-wrap:anywhere}
+.web-install{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:8px 14px;border-radius:32px;max-width:100%;font-size:.875rem;line-height:1.25;font-weight:600;color:var(--accent-deep);background:var(--accent-soft)}
+.web-install svg{width:18px;height:18px;flex:none}
+.web-install:hover{text-decoration:underline;text-underline-offset:3px}
+@media(max-width:560px){.web-intro{gap:2px;margin-bottom:12px}.web-intro .web-install{background:transparent;padding-inline:2px}.web-install{padding-inline:10px;font-size:.8125rem}}
+@media(display-mode:standalone){.web-install{display:none}}

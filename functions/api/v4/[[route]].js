@@ -28,7 +28,9 @@ async function firebase(env,action,data){if(!env.FIREBASE_API_KEY)fail(503,'Auth
 async function auth(req,db,allowPending=false){const token=getToken(req);if(!/^[a-f0-9]{64}$/.test(token))fail(401,'Connectez-vous.');const u=await first(db,'SELECT m.uid,m.email,m.name,m.role,m.state FROM sessions s JOIN members m ON m.uid=s.uid WHERE s.hash=? AND s.expires>?',await hash(token),now());if(!u)fail(401,'Session expirée.');if(!allowPending&&u.state!=='active')fail(403,'Compte non actif.');return u}
 const memberView=u=>({uid:u.uid,name:u.name,email:u.email,role:u.role,state:u.state});
 const postQuery=`SELECT p.id,p.title,p.body,p.visibility,p.event_at,p.event_place,p.created_at,m.name author,CASE WHEN p.author=? THEN 1 ELSE 0 END is_author,CASE WHEN p.photo IS NULL THEN 0 ELSE 1 END has_photo,(SELECT count(*) FROM likes l WHERE l.post_id=p.id) likes,(SELECT count(*) FROM comments c WHERE c.post_id=p.id AND c.hidden=0) comments,(SELECT count(*) FROM likes l WHERE l.post_id=p.id AND l.uid=?) liked FROM posts p JOIN members m ON m.uid=p.author WHERE p.hidden=0`;
-async function data(db,u){const tank=await first(db,'SELECT stock_ml,updated_at FROM tank WHERE id=1');const aircraft=await all(db,'SELECT reg,model,status,note,updated_at FROM aircraft ORDER BY reg');const posts=await all(db,postQuery+' ORDER BY p.created_at DESC LIMIT 100',u.uid,u.uid);const fuel=await all(db,'SELECT f.id,f.kind,f.reg,f.delta_ml,f.created_at,m.name actor'+(isManager(u)?',f.buyer,f.price_cents,f.payment,f.note':'')+' FROM fuel f JOIN members m ON m.uid=f.actor ORDER BY f.created_at DESC LIMIT 100');const docs=docRoles.includes(u.role)?await all(db,'SELECT id,title,category,created_at FROM documents WHERE hidden=0 ORDER BY created_at DESC'):[];const contacts=JSON.parse((await first(db,"SELECT value FROM settings WHERE key='contacts'"))?.value||'[]');return {tank,aircraft,posts,fuel,docs,contacts,asOf:new Date().toISOString()}}
+async function data(db,u){const tank=await first(db,'SELECT stock_ml,updated_at FROM tank WHERE id=1');const aircraft=await all(db,'SELECT reg,model,status,note,updated_at FROM aircraft ORDER BY reg');const posts=await all(db,postQuery+' ORDER BY p.created_at DESC LIMIT 100',u.uid,u.uid);const fuel=await all(db,(isManager(u)?
+ 'SELECT f.id,f.kind,f.reg,f.delta_ml,f.created_at,m.name actor,f.buyer,f.price_cents,f.payment,f.note':
+ "SELECT f.id,f.kind,CASE WHEN f.kind='flight' THEN f.reg END reg,f.delta_ml,f.created_at")+' FROM fuel f JOIN members m ON m.uid=f.actor ORDER BY f.created_at DESC LIMIT 100');const docs=docRoles.includes(u.role)?await all(db,'SELECT id,title,category,created_at FROM documents WHERE hidden=0 ORDER BY created_at DESC'):[];const contacts=JSON.parse((await first(db,"SELECT value FROM settings WHERE key='contacts'"))?.value||'[]');return {tank,aircraft,posts,fuel,docs,contacts,asOf:new Date().toISOString()}}
 function binary(base64,mime,name){const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));return new Response(bytes,{headers:{'Content-Type':mime,'Content-Disposition':name?'attachment; filename="'+name+'"':'inline','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"}})}
 function validBase64(v,max,mime){if(typeof v!=='string'||v.length>max||v.length%4||!/^[A-Za-z0-9+/]+={0,2}$/.test(v))fail(400,'Fichier invalide ou trop volumineux.');let s;try{s=atob(v.slice(0,24))}catch{fail(400,'Fichier invalide.')}if(mime==='application/pdf'&&!s.startsWith('%PDF-'))fail(400,'PDF requis.');if(mime==='image/jpeg'&&!(s.charCodeAt(0)===255&&s.charCodeAt(1)===216))fail(400,'JPEG invalide.');if(mime==='image/png'&&!s.startsWith('\x89PNG\r\n\x1a\n'))fail(400,'PNG invalide.');if(mime==='image/webp'&&!(s.startsWith('RIFF')&&s.slice(8,12)==='WEBP'))fail(400,'WebP invalide.');return v}
 export async function onRequest({request:req,env}){try{
@@ -47,7 +49,7 @@ export async function onRequest({request:req,env}){try{
  if(path==='health'&&method==='GET'){await first(db,'SELECT id FROM tank WHERE id=1');return json({ok:true,version:'4.0.0'})}
  if(path==='public/posts'&&method==='GET')return json({posts:await all(db,'SELECT id,title,body,event_at,event_place,created_at,CASE WHEN photo IS NULL THEN 0 ELSE 1 END has_photo FROM posts WHERE hidden=0 AND visibility=\'public\' ORDER BY created_at DESC LIMIT 50')});
  if(path.startsWith('public/photo/')&&method==='GET'){const p=await first(db,"SELECT photo,photo_mime FROM posts WHERE id=? AND hidden=0 AND visibility='public'",id(path.split('/').pop()));if(!p?.photo)fail(404,'Image introuvable.');return binary(p.photo,p.photo_mime)}
- if(path==='public/site'&&method==='GET')return json(JSON.parse((await first(db,"SELECT value FROM settings WHERE key='site'"))?.value||'{}'));
+ if(path==='public/site')fail(404,'Page introuvable.');
  if(['login','register','reset','resend'].includes(path)&&method==='POST'){
   const b=await body(req),email=str(b.email,254).toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))fail(400,'Adresse e-mail invalide.');
   const ip=req.headers.get('CF-Connecting-IP')||'unknown';await rate(db,'auth-ip:'+await hash(ip),40,3600);await rate(db,'auth-email:'+await hash(email),10,900);
@@ -72,13 +74,21 @@ export async function onRequest({request:req,env}){try{
    u=await first(db,'SELECT * FROM members WHERE uid=?',u.uid);
   }
   if(u.state==='suspended')fail(403,'Compte suspendu. Contactez le bureau.');
+  // Rectification unique de l’ancienne flotte de test, uniquement lors d’une connexion validée.
+  // Les mouvements de carburant conservent leur immatriculation d’origine.
+  if(previewHost&&u.state==='active'&&isManager(u)&&await first(db,"SELECT reg FROM aircraft WHERE reg='F-GYJL' AND model='Socata TB200'")){
+   await db.batch([
+    stmt(db,"UPDATE aircraft SET reg='F-GSZA' WHERE reg='F-GYJL' AND model='Socata TB200' AND NOT EXISTS (SELECT 1 FROM aircraft WHERE reg='F-GSZA')"),
+    stmt(db,"INSERT INTO audit(actor,action,target,detail) SELECT ?, 'fleet.correct', 'F-GSZA', 'F-GYJL' WHERE changes()>0",u.uid)
+   ]);
+  }
   const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');await db.batch([stmt(db,'DELETE FROM sessions WHERE expires<=?',now()),stmt(db,'INSERT INTO sessions(hash,uid,expires) VALUES(?,?,?)',await hash(token),u.uid,now()+sessionTTL)]);return json({user:memberView(u)},200,{'Set-Cookie':cookie(token)});
  }
  if(path==='logout'&&method==='POST'){const t=getToken(req);if(t)await run(db,'DELETE FROM sessions WHERE hash=?',await hash(t));return json({ok:true},200,{'Set-Cookie':cookie('',0)})}
  const u=await auth(req,db,path==='me');
  if(path==='me'&&method==='GET')return json({user:memberView(u)});
  if(path==='data'&&method==='GET')return json(await data(db,u));
- if(path==='comments'&&method==='GET'){const post=id(url.searchParams.get('post'));if(!await first(db,'SELECT id FROM posts WHERE id=? AND hidden=0',post))fail(404,'Publication introuvable.');return json({comments:await all(db,'SELECT c.id,c.body,c.created_at,c.uid,m.name author FROM comments c JOIN members m ON m.uid=c.uid WHERE c.post_id=? AND c.hidden=0 ORDER BY c.created_at LIMIT 200',post)})}
+ if(path==='comments'&&method==='GET'){const post=id(url.searchParams.get('post'));if(!await first(db,'SELECT id FROM posts WHERE id=? AND hidden=0',post))fail(404,'Publication introuvable.');return json({comments:await all(db,'SELECT c.id,c.body,c.created_at,(c.uid=?) is_author,m.name author FROM comments c JOIN members m ON m.uid=c.uid WHERE c.post_id=? AND c.hidden=0 ORDER BY c.created_at LIMIT 200',u.uid,post)})}
  if(path.startsWith('photo/')&&method==='GET'){const p=await first(db,'SELECT photo,photo_mime FROM posts WHERE id=? AND hidden=0',id(path.split('/').pop()));if(!p?.photo)fail(404,'Image introuvable.');return binary(p.photo,p.photo_mime)}
  if(path.startsWith('document/')&&method==='GET'){checkRole(u,docRoles);const d=await first(db,'SELECT content FROM documents WHERE id=? AND hidden=0',id(path.split('/').pop()));if(!d)fail(404,'Document introuvable.');return binary(d.content,'application/pdf','document-apam.pdf')}
  if(path==='admin'&&method==='GET'){checkRole(u,managers);return json({members:await all(db,'SELECT uid,name,email,role,state,created_at FROM members ORDER BY state,name'),audit:await all(db,'SELECT a.action,a.target,a.detail,a.created_at,m.name actor FROM audit a JOIN members m ON m.uid=a.actor ORDER BY a.id DESC LIMIT 100'),site:JSON.parse((await first(db,"SELECT value FROM settings WHERE key='site'"))?.value||'{}')})}
