@@ -1,9 +1,9 @@
 // APAM — fermeture temporaire de l’espace membres, même chemin que la PWA installée.
-const cacheName='apam-v4-428e7ccac1ff9976';
+const cacheName='apam-v4-1754a1277975026e';
 const memberPath=/^\/(?:mon-compte|admin|presidence|connexion-membres(?:-password)?|inscription-membres|espace-membres|eleves)(?:\.html)?\/?$/i;
 self.addEventListener('install',e=>e.waitUntil((async()=>{
   const cache=await caches.open(cacheName);
-  await cache.addAll(['/mon-compte.html','/assets/pause-v4.js','/icon-180x180.png'].map(url=>new Request(url,{cache:'reload'})));
+  await cache.addAll(['/mon-compte.html','/assets/pause-v4.js?v=1754a1277975026e','/icon-180x180.png'].map(url=>new Request(url,{cache:'reload'})));
   await self.skipWaiting();
 })()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
@@ -12,7 +12,14 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{
   }
   await self.clients.claim();
   const windows=await self.clients.matchAll({type:'window'});
-  await Promise.allSettled(windows.filter(w=>memberPath.test(new URL(w.url).pathname)).map(w=>w.navigate('/mon-compte.html')));
+  // Une navigation contrôlée peut attendre la fin de l’activation.
+  // Déclencher la transition sans la rattacher à waitUntil.
+  for(const w of windows){
+    const url=new URL(w.url);
+    if(memberPath.test(url.pathname)&&url.searchParams.get('_v')!=='1754a1277975026e'){
+      void w.navigate('/mon-compte.html?_v=1754a1277975026e').catch(()=>{});
+    }
+  }
 })()));
 self.addEventListener('message',e=>{if(e.data?.type==='SKIP_WAITING')e.waitUntil(self.skipWaiting())});
 self.addEventListener('fetch',e=>{
@@ -25,7 +32,7 @@ self.addEventListener('fetch',e=>{
   const doc=r.mode==='navigate'&&memberPath.test(url.pathname);
   if(!doc&&!['/assets/pause-v4.js','/icon-180x180.png'].includes(url.pathname))return;
   e.respondWith((async()=>{
-    const path=doc?'/mon-compte.html':url.pathname;
+    const path=doc?'/mon-compte.html':url.pathname==='/assets/pause-v4.js'?'/assets/pause-v4.js?v=1754a1277975026e':url.pathname;
     try{const res=await fetch(r,{cache:'no-store'});if(res.ok)return res;}catch{}
     return (await caches.match(path,{cacheName}))||new Response('APAM · Maintenance en cours',{status:503});
   })());

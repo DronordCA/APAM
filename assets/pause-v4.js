@@ -22,7 +22,7 @@ button.addEventListener('click',async()=>{
     if(!res.ok)throw Error();
     const {release}=await res.json();
     if(typeof release!=='string'||!release)throw Error();
-    if(release==='428e7ccac1ff9976'){
+    if(release==='1754a1277975026e'){
       notice.textContent='L’application est à jour. La maintenance est toujours en cours.';
     }else{
       try{const reg=await navigator.serviceWorker?.getRegistration();if(reg)await reg.update();reg?.waiting?.postMessage({type:'SKIP_WAITING'});}catch{}
