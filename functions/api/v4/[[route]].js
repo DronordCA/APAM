@@ -1,3 +1,4 @@
+import {verifyProductionFirebase,PROD_ID} from '../../../scripts/verify-production-firebase.js';
 // Cloudflare Pages Functions + D1. No legacy PIN, anonymous Firebase or browser database access.
 const roles=['member','instructor','staff','admin2','president','admin'];
 const managers=['admin2','president','admin'];
@@ -27,7 +28,7 @@ const stmt=(db,sql,...args)=>db.prepare(sql).bind(...args);
 const audit=(db,u,action,target,detail='')=>stmt(db,'INSERT INTO audit(actor,action,target,detail) VALUES(?,?,?,?)',u.uid,action,target,detail);
 async function body(req){const size=Number(req.headers.get('Content-Length')||0);if(size>1500000)fail(413,'Fichier trop volumineux.');if(!req.headers.get('Content-Type')?.startsWith('application/json'))fail(415,'JSON requis.');const t=await req.text();if(t.length>1500000)fail(413,'Fichier trop volumineux.');try{const b=JSON.parse(t);if(!b||typeof b!=='object'||Array.isArray(b))throw Error();return b}catch{fail(400,'Requête invalide.')}}
 async function rate(db,key,max,seconds){const bucket=Math.floor(now()/seconds);const row=await db.prepare('INSERT INTO rate_limits(key,bucket,count) VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN bucket=excluded.bucket THEN count+1 ELSE 1 END,bucket=excluded.bucket RETURNING count').bind(key,bucket).first();if(row.count>max)fail(429,'Trop de tentatives. Réessayez plus tard.');}
-async function firebase(env,action,data){if(!env.FIREBASE_API_KEY)fail(503,'Authentification non configurée.');const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:'+action+'?key='+encodeURIComponent(env.FIREBASE_API_KEY),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const j=await r.json();if(!r.ok){if(r.status>=500)fail(503,'Authentification temporairement indisponible.');fail(400,'Impossible de terminer cette demande. Vérifiez vos informations ou réessayez plus tard.')}return j}
+async function firebase(env,action,data){if(!env.FIREBASE_API_KEY)fail(503,'Authentification non configurée.');const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:'+action+'?key='+encodeURIComponent(env.FIREBASE_API_KEY),{method:'POST',redirect:'error',signal:AbortSignal.timeout(7000),headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const j=await r.json();if(!r.ok){if(r.status>=500)fail(503,'Authentification temporairement indisponible.');fail(400,'Impossible de terminer cette demande. Vérifiez vos informations ou réessayez plus tard.')}return j}
 async function auth(req,db,allowPending=false){const token=getToken(req);if(!/^[a-f0-9]{64}$/.test(token))fail(401,'Connectez-vous.');const u=await first(db,'SELECT m.uid,m.email,m.name,m.role,m.state FROM sessions s JOIN members m ON m.uid=s.uid WHERE s.hash=? AND s.expires>?',await hash(token),now());if(!u)fail(401,'Session expirée.');if(!allowPending&&u.state!=='active')fail(403,'Compte non actif.');return u}
 const memberView=u=>({uid:u.uid,name:u.name,email:u.email,role:u.role,state:u.state});
 const postQuery=`SELECT p.id,p.title,p.body,p.visibility,p.event_at,p.event_place,p.created_at,m.name author,CASE WHEN p.author=? THEN 1 ELSE 0 END is_author,CASE WHEN p.photo IS NULL THEN 0 ELSE 1 END has_photo,(SELECT count(*) FROM likes l WHERE l.post_id=p.id) likes,(SELECT count(*) FROM comments c WHERE c.post_id=p.id AND c.hidden=0) comments,(SELECT count(*) FROM likes l WHERE l.post_id=p.id AND l.uid=?) liked FROM posts p JOIN members m ON m.uid=p.author WHERE p.hidden=0`;
@@ -41,16 +42,26 @@ export async function onRequest({request:req,env}){try{
  // Refuse all API access when the staging domain is bound to an unmarked DB.
  // A label is not a substitute for a dedicated database and a verified key.
  const host=url.hostname,previewHost=host==='apam-v4-preview.pages.dev'||host.endsWith('.apam-v4-preview.pages.dev');
- // Une configuration absente ou un ancien domaine ne doit jamais ouvrir les comptes.
+ // La production est fermée. Seul l'administrateur explicitement désigné peut
+ // accéder en lecture à la recette sur son domaine stable, avec identité vérifiée.
+ let pilot=false;
  if(!previewHost){
   const production=['aeroclubapam.fr','www.aeroclubapam.fr','apam-v4-production.pages.dev'].includes(host);
-  if(!production||env.APAM_ENV!=='production'||url.protocol!=='https:'||method!=='GET'||path!=='health')
-   fail(503,'Espace membres en maintenance.');
+  if(!production||env.APAM_ENV!=='production'||url.protocol!=='https:')fail(503,'Espace membres en maintenance.');
   const marker=await first(db,"SELECT value FROM settings WHERE key='environment'");
   if(marker?.value!=='production'||!await first(db,'SELECT id FROM tank WHERE id=1'))
    fail(503,'Base de production non validée.');
-  // Diagnostic de la liaison D1 uniquement. Aucune authentification en production.
-  return json({ok:true,accounts:'closed'});
+  if(method==='GET'&&path==='health')return json({ok:true,accounts:'closed'});
+  const uid=env.APAM_PILOT_UID,email=env.APAM_PILOT_EMAIL;
+  if(host!=='apam-v4-production.pages.dev'||typeof uid!=='string'||!/^[A-Za-z0-9_-]{10,128}$/.test(uid)||
+    typeof email!=='string'||email!==email.trim().toLowerCase()||!/^\S+@\S+\.\S+$/.test(email)||
+    env.FIREBASE_PROJECT_ID!==PROD_ID||!env.FIREBASE_API_KEY||
+    (await first(db,"SELECT value FROM settings WHERE key='pilot_closed'"))?.value==='1')
+   fail(503,'Espace membres en maintenance.');
+  pilot=true;
+  const allowed=method==='POST'?['login','resend','reset','logout'].includes(path):
+    method==='GET'&&(['me','data','admin','comments'].includes(path)||path.startsWith('photo/')||path.startsWith('document/'));
+  if(!allowed)fail(503,'Accès de vérification : inscriptions et modifications suspendues.');
  }
  if(previewHost){
   if(!previewHost||env.APAM_ENV!=='preview'||env.FIREBASE_PROJECT_ID!=='apam-v4-preproduction'||!env.FIREBASE_API_KEY)fail(503,'Configuration de préproduction incorrecte.');
@@ -66,15 +77,28 @@ export async function onRequest({request:req,env}){try{
  if(path==='public/site')fail(404,'Page introuvable.');
  if(['login','register','reset','resend'].includes(path)&&method==='POST'){
   const b=await body(req),email=str(b.email,254).toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))fail(400,'Adresse e-mail invalide.');
-  const ip=req.headers.get('CF-Connecting-IP')||'unknown';await rate(db,'auth-ip:'+await hash(ip),40,3600);await rate(db,'auth-email:'+await hash(email),10,900);
+  const ip=req.headers.get('CF-Connecting-IP')||'unknown';await rate(db,'auth-ip:'+await hash(ip),40,3600);
+  if(pilot&&email!==env.APAM_PILOT_EMAIL)fail(403,'Accès réservé.');
+  await rate(db,'auth-email:'+await hash(email),10,900);
+  if(pilot){try{await verifyProductionFirebase(env)}catch{fail(503,'Configuration Firebase indisponible.')}}
   if(path==='reset'){try{await firebase(env,'sendOobCode',{requestType:'PASSWORD_RESET',email})}catch(e){if(e.status===503)throw e}return json({message:'Si un compte existe, un e-mail de réinitialisation sera envoyé.'})}
   const password=b.password;if(typeof password!=='string'||!password.length||password.length>128)fail(400,'Mot de passe invalide.');if(path==='register'){
    const name=str(b.name,100);if(password.length<12)fail(400,'12 caractères minimum.');const j=await firebase(env,'signUp',{email,password,returnSecureToken:true});
    await run(db,'INSERT OR IGNORE INTO members(uid,email,name) VALUES(?,?,?)',j.localId,email,name);await firebase(env,'sendOobCode',{requestType:'VERIFY_EMAIL',idToken:j.idToken});return json({message:'Vérifiez votre e-mail, puis connectez-vous. Le bureau devra activer votre compte.'});
   }
   const j=await firebase(env,'signInWithPassword',{email,password,returnSecureToken:true});const info=await firebase(env,'lookup',{idToken:j.idToken});const account=info.users?.[0];if(!account||account.localId!==j.localId||typeof account.email!=='string'||account.email.toLowerCase()!==email)fail(401,'Connexion invalide.');
+  if(pilot&&account.localId!==env.APAM_PILOT_UID)fail(403,'Accès réservé.');
   if(path==='resend'){if(!account.emailVerified)await firebase(env,'sendOobCode',{requestType:'VERIFY_EMAIL',idToken:j.idToken});return json({message:'Si nécessaire, un e-mail de vérification a été envoyé.'})}
   if(!account.emailVerified)fail(403,'Vérifiez votre adresse e-mail avant de vous connecter.');
+  if(pilot){
+   // Initialisation unique : aucune élévation d'un compte existant, aucune liste importée.
+   await db.batch([
+    stmt(db,"INSERT INTO members(uid,email,name,role,state) SELECT ?,?,?,'admin','active' WHERE NOT EXISTS(SELECT 1 FROM members)",j.localId,email,'Administrateur APAM'),
+    stmt(db,"INSERT INTO audit(actor,action,target,detail) SELECT ?, 'admin.bootstrap', ?, 'verified-pilot' WHERE changes()>0",j.localId,j.localId)
+   ]);
+   const selected=await first(db,'SELECT uid,email,role,state FROM members WHERE uid=?',j.localId);
+   if(!selected||selected.email!==email||selected.role!=='admin'||selected.state!=='active')fail(403,'Compte administrateur non autorisé.');
+  }
   let u=await first(db,'SELECT * FROM members WHERE uid=?',j.localId);if(!u){await run(db,'INSERT INTO members(uid,email,name) VALUES(?,?,?)',j.localId,email,str(account.displayName||email.split('@')[0],100));u=await first(db,'SELECT * FROM members WHERE uid=?',j.localId)}
   if(u.state==='suspended')fail(403,'Compte suspendu. Contactez le bureau.');
   // Only a verified identity may claim a one-time, explicitly approved ordinary-member entry.
@@ -101,6 +125,7 @@ export async function onRequest({request:req,env}){try{
  }
  if(path==='logout'&&method==='POST'){const t=getToken(req);if(t)await run(db,'DELETE FROM sessions WHERE hash=?',await hash(t));return json({ok:true},200,{'Set-Cookie':cookie('',0)})}
  const u=await auth(req,db,path==='me');
+ if(pilot&&(u.uid!==env.APAM_PILOT_UID||u.email!==env.APAM_PILOT_EMAIL||u.role!=='admin'||u.state!=='active'))fail(403,'Accès réservé.');
  if(path==='me'&&method==='GET')return json({user:memberView(u)});
  if(path==='data'&&method==='GET')return json(await data(db,u));
  if(path==='comments'&&method==='GET'){const post=id(url.searchParams.get('post'));if(!await first(db,'SELECT id FROM posts WHERE id=? AND hidden=0',post))fail(404,'Publication introuvable.');return json({comments:await all(db,'SELECT c.id,c.body,c.created_at,(c.uid=?) is_author,m.name author FROM comments c JOIN members m ON m.uid=c.uid WHERE c.post_id=? AND c.hidden=0 ORDER BY c.created_at LIMIT 200',u.uid,post)})}

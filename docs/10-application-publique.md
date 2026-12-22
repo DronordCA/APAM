@@ -34,3 +34,18 @@ En cas d’incident sur la PWA publique, republier la version statique de mainte
 Le projet Firebase dédié a pour ID `apam-v4-production` et pour numéro `555049301732` (paramètres généraux communiqués par le gestionnaire). Activer uniquement Email/Password dans Authentication. Dans ce projet Pages, en environnement Production, définir les variables APAM_ENV=production, FIREBASE_PROJECT_ID=apam-v4-production et FIREBASE_API_KEY (valeur apiKey de l’application Web du nouveau projet). La clé Web identifie le projet ; ne pas utiliser un compte de service ou une clé privée. Le build vérifie l'identité réelle de la clé via Identity Toolkit, accepte les deux identifiants exacts et bloque la compilation si la vérification échoue. L'ancienne version fermée reste en ligne si le nouveau build échoue. Le succès du build atteste de la vérification de cette configuration, pas d'un test d'inscription, de connexion ni de livraison du courrier électronique. Le contrôle D1 /api/v4/health reste inchangé et tous les accès membres restent refusés.
 
 Après changement de variables, privilégier un nouveau déploiement issu de la dernière révision de la branche v4-production. Retry deployment sur une ancienne exécution peut reprendre son commit d'origine avec les nouvelles variables. La route /verification.json est émise seulement après la vérification Firebase et les tests réussis ; elle contient la révision Git réellement compilée, aucun identifiant de connexion. Comparer cette révision à la tête de branche avant de poursuivre.
+
+## Recette du premier administrateur
+
+Dans les réglages Production du projet Pages apam-v4-production, définir APAM_PILOT_UID et APAM_PILOT_EMAIL en variables Text. L'UID est celui du compte Firebase de production désigné par le bureau et l'adresse doit être son adresse exacte en minuscules. Ne pas consigner ces valeurs dans Git. Ne jamais définir un mot de passe Firebase dans Cloudflare. Redéployer la révision actuelle de v4-production, puis vérifier que /verification.json indique adminPilot: true et accounts: closed.
+
+Le seul accès de vérification est https://apam-v4-production.pages.dev/mon-compte.html. Pas d'installation PWA sur ce domaine. L'utilisateur se connecte avec son mot de passe Firebase, et peut demander un renvoi du lien de vérification de son adresse e-mail depuis cet écran. Le serveur vérifie le projet Firebase, l'adresse et l'UID ; la première connexion vérifiée crée le compte administrateur actif uniquement si la table members est vide. Cette initialisation est auditée. Aucun compte existant n'est promu et les autres identités ne peuvent pas se connecter. Les écrans sont consultables en lecture seule, à l'exception de l'authentification, déconnexion et initialisation du compte. Les modifications de flotte, carburant, publications et membres restent refusées. Ne saisir aucune donnée opérationnelle pendant cette recette.
+
+Pour fermer immédiatement l'accès de vérification, exécuter dans la console de la D1 de production dédiée :
+
+```sql
+INSERT INTO settings(key,value) VALUES('pilot_closed','1')
+ON CONFLICT(key) DO UPDATE SET value=excluded.value;
+```
+
+Les sessions existantes ne donnent alors plus accès aux données. Le site public et les inscriptions restent fermés indépendamment de ce réglage. Ne pas rouvrir ce pilote ni activer les comptes généraux sans nouvelle validation.
