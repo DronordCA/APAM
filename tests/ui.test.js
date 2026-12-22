@@ -14,10 +14,10 @@ function harness(){
  const attrs=new Map(),controlAttrs=new Map(),count={textContent:'12'};
  const button={dataset:{action:'like:test-post'},classList:{toggle:(name,value)=>{button[name]=value}},setAttribute:(k,v)=>controlAttrs.set(k,v),removeAttribute:k=>controlAttrs.delete(k),querySelector:()=>count};
  const app={setAttribute:(k,v)=>attrs.set(k,v),querySelectorAll:()=>[button],addEventListener:()=>{}};
- const context=vm.createContext({document:{querySelector:()=>app,documentElement:{dataset:{}},addEventListener:()=>{}},localStorage:{getItem:()=>null,setItem:()=>{}},I:()=>'<svg aria-hidden="true"></svg>',events:[],button,console,Intl,Date,URLSearchParams});
+ const context=vm.createContext({document:{querySelector:()=>app,documentElement:{dataset:{}},addEventListener:()=>{}},localStorage:{getItem:()=>null,setItem:()=>{}},window:{scrollY:0,scrollTo:()=>{}},I:()=>'<svg aria-hidden="true"></svg>',events:[],button,console,Intl,Date,URLSearchParams});
  vm.runInContext(source,context);
- vm.runInContext("let p={id:'test-post',likes:12,liked:0};toast=(message,kind)=>events.push(['toast',message,kind]);render=()=>events.push(['render']);load=async()=>events.push(['load']);",context);
- return {run:s=>vm.runInContext(s,context),context,attrs,controlAttrs,count,button};
+ vm.runInContext("const realRender=render;let p={id:'test-post',likes:12,liked:0};toast=(message,kind)=>events.push(['toast',message,kind]);render=()=>events.push(['render']);load=async()=>events.push(['load']);",context);
+ return {run:s=>vm.runInContext(s,context),context,attrs,controlAttrs,count,button,app};
 }
 test('Un J’aime est instantané, une seule écriture, sans rechargement ni confirmation',async()=>{
  const h=harness();
@@ -66,12 +66,40 @@ test('Identités membres sur des lignes distinctes, longues valeurs échappées,
  assert.match(html,/data-action="approve:demo-2"/);
 });
 
-test('Accueil : la salutation personnalisée est conservée sans modifier les actions',async()=>{
- const h=harness();demoRole('admin');h.context.fixture=await demoApi('data');h.context.current=await demoApi('me');
- const html=h.run("user=current.user;data=fixture;home()");
- assert.match(html,/<h1 class="home-greeting">(Bonjour|Bonsoir) Camille<\/h1>/);
- assert.match(html,/class="eyebrow"/);
- assert.match(html,/https:\/\/openflyers.com\/apam\//);
- assert.match(html,/data-action="fuel"/);
- assert.match(html,/data-action="fleet"/);
+test('Design Nacho : accueil personnalisé, quatre onglets et tuiles de réglages sans perte de fonction',async()=>{
+ const h=harness();demoRole('admin');
+ h.context.fixture=await demoApi('data');h.context.current=await demoApi('me');
+ h.run("user=current.user;data=fixture;realRender()");
+ assert.match(h.app.innerHTML,/<h1>(Bonjour|Bonsoir) Camille<\/h1>/);
+ assert.match(h.app.innerHTML,/https:\/\/openflyers.com\/apam\//);
+ assert.equal((h.app.innerHTML.match(/class="nav-icon"/g)||[]).length,4);
+ assert.match(h.app.innerHTML,/data-action="home" class="active" aria-current="page"/);
+ assert.match(h.app.innerHTML,/data-action="fuel"/);
+ assert.match(h.app.innerHTML,/data-action="fleet"/);
+ h.run("tab='account';realRender()");
+ assert.match(h.app.innerHTML,/class="content account-page"/);
+ assert.match(h.app.innerHTML,/symbol tone-purple/);
+ assert.match(h.app.innerHTML,/symbol tone-red/);
+ assert.match(h.app.innerHTML,/data-action="update"/);
+ assert.match(h.app.innerHTML,/data-action="admin"/);
+ h.run("tab='home';detail='fuel';realRender()");
+ assert.match(h.app.innerHTML,/card glass-card hero-card/);
+ assert.match(h.app.innerHTML,/data-form="fuel"/);
+});
+test('Design Nacho : tokens clair/sombre, échelle, capsules et palette bleue',()=>{
+ const css=fs.readFileSync(new URL('../assets/apam-v4/app.css',import.meta.url),'utf8');
+ for(const token of ['--bg:#F7F6F2','--bg:#0C0C0E','--card:#FFFFFF','--card:#19191D','--card2:#F2F0EB','--text:#1B1A18','--text:#F4F4F2','--card-radius:22px','--glass-radius:24px','--hero-radius:26px','--page-gutter:20px','font-size:2rem;font-weight:800;letter-spacing:-.4px','font-size:1.0625rem;font-weight:700;letter-spacing:-.2px','calc(140px + var(--app-safe-bottom))','width:28px;height:28px;border-radius:7px','width:300px;height:300px','width:260px;height:260px','blur(20px) saturate(180%)','.tabbar button.active .nav-icon{background:var(--accent-soft)}','--accent:#216BC1','--accent:#6EA8F0']){
+  assert.ok(css.includes(token),token);
+ }
+ assert.doesNotMatch(css,/#C79232|#E9BC4F|#8A6410|#F7EEDA/i);
+ const manifest=JSON.parse(fs.readFileSync(new URL('../manifest.json',import.meta.url),'utf8'));
+ assert.equal(manifest.background_color,'#F7F6F2');
+ assert.equal(manifest.theme_color,'#F7F6F2');
+});
+
+test('PWA : le fond des halos se fond sous la zone système, sans bande de couleur fixe',()=>{
+ const css=fs.readFileSync(new URL('../assets/apam-v4/app.css',import.meta.url),'utf8');
+ assert.match(css,/html,body\{background-color:var\(--bg\)\}/);
+ assert.match(css,/-webkit-mask-image:linear-gradient\(to bottom,transparent 0,transparent var\(--app-safe-top\),#000 calc\(var\(--app-safe-top\) \+ 88px\)/);
+ assert.match(css,/mask-image:linear-gradient\(to bottom,transparent 0,transparent var\(--app-safe-top\)/);
 });

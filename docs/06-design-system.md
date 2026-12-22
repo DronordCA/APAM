@@ -1,6 +1,4 @@
-# Système visuel APAM V4 — proposition archivée
-
-> Cette transposition a été refusée lors de la validation visuelle. Elle n’est plus appliquée : retour au design APAM de la révision 7d88890, sauf la salutation personnalisée et sa typographie. Les spécifications ci-dessous sont conservées comme historique.
+# Système visuel APAM V4
 
 La référence visuelle fournie par le développeur APAM est transposée à la PWA (annexe CSS). Ce document décrit les valeurs et les adaptations, sans modifier le périmètre des fonctionnalités.
 
@@ -38,3 +36,6 @@ Les deux sources lumineuses ont les dimensions 300 et 260 px et le flou 80 px ; 
 - Sur écran tactile, les champs éditables utilisent 16 px (évite le zoom automatique de Safari). Les petites tailles, teintes des textes actionnables et cibles tactiles sont adaptées pour la lisibilité ; à 320 px les chiffres des petites cartes sont réduits. Le mode clair est le défaut pour un nouvel utilisateur, les réglages déjà mémorisés sont conservés.
 - Les libellés du club, quatre rubriques, données et autorisations ne changent pas ; l'accueil salue la personne par son prénom, et le site public historique est inchangé.
 - 37 tests Node réussis, dont vérification du balisage, de la palette et des règles de réaction ; compilation réussie. `tests/browser.py` contient les contrôles visuels/géométriques de la navigation, des dimensions et des cinq largeurs. Chromium absent du workspace, donc ces parcours ne sont pas exécutés ici ; contrôler l'app installée sur iOS avant production.
+
+### Zone supérieure en PWA
+La toile et la couleur de thème restent synchronisées. Les halos sont fondus progressivement sous la zone système via un masque dégradé compatible WebKit, sans bande blanche fixe ni changement de hauteur au défilement. La barre inférieure reste inchangée. Vérifier sur un iPhone réel (Safari et installation PWA), en clair et sombre.

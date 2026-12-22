@@ -50,7 +50,3 @@ Build public : vérifié à partir des ressources historiques exactes, dossier d
 ## Révision du système visuel bleu
 
 Voir [06-design-system.md](06-design-system.md) pour les tokens, les dimensions, la transposition PWA et ses limites. 37 tests Node réussis.
-
-## Retour au design validé
-
-Après le retour utilisateur, la proposition visuelle précédente (doc 06) est archivée. Le design de la révision 7d88890 est restauré à l’identique, sauf la salutation du haut de l’accueil (32 px, 800, tracking -0,4), conservée. Aucun changement d’API, de données ou d’autorisations.
