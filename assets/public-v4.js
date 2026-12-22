@@ -141,8 +141,17 @@ if (typeof window !== "undefined" && window.IntersectionObserver &&
     for (const {target, isIntersecting} of entries) {
       if (!isIntersecting) continue;
       observer.unobserve(target);
+      if (target.matches?.(":focus-within,:target")) continue;
       target.classList.add("in-view");
-      target.addEventListener("animationend", () => target.classList.remove("in-view"), {once:true});
+      // Ignore les animations des enfants, parfois plus courtes que celle du bloc.
+      const clear = event => {
+        if (event.target !== target || event.animationName !== "rise") return;
+        target.classList.remove("in-view");
+        target.removeEventListener("animationend", clear);
+        target.removeEventListener("animationcancel", clear);
+      };
+      target.addEventListener("animationend", clear);
+      target.addEventListener("animationcancel", clear);
     }
   });
   const blocks = ".section-heading, .aircraft-card, .feature-content > h2, .path, .step, .fleet-detail, .site-cta .wrap, .history-card, .person, .contact-links, .practical-grid > div, .faq, .install-help";

@@ -15,7 +15,7 @@ async function verify(p){
  await new Promise(resolve=>{f.onload=resolve;batch.append(f)});
  const doc=f.contentDocument;
  await doc.fonts.ready;
- const next=()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)));
+ const next=()=>new Promise(ok=>requestAnimationFrame(ok));
  let issues=[];
  for(const width of [320,360,390,510,540,768,821,1024,1366,1650]){
   f.width=width;
@@ -24,6 +24,10 @@ async function verify(p){
   if(doc.documentElement.scrollWidth>full+1)issues.push('overflow '+width+' '+(doc.documentElement.scrollWidth-full));
   const overflow=[...doc.querySelectorAll('h1,h2,h3,summary,.lead,.button,.menu-toggle,.site-header>.wrap,.field,.site-cta .wrap,.legal-body,.aircraft-card,.detail-copy,.brand,.eyebrow,.contact-form,.person')].filter(el=>el.clientWidth>0&&el.scrollWidth>el.clientWidth+2);
   if(overflow.length)issues.push(width+': '+overflow.map(el=>el.className||el.textContent.slice(0,22)).join(','));
+  const clipped=[...doc.querySelectorAll('main h1,main h2,.hero-actions,.install-copy,.page-intro .actions,.navigation,.footer-grid')].filter(el=>{
+   const b=el.getBoundingClientRect();return b.left < -1 || b.right > full+1;
+  });
+  if(clipped.length)issues.push(width+' clipped: '+clipped.map(el=>el.className||el.tagName).join(','));
   if(doc.title.includes('introuvable')&&p!=='404')issues.push('404');
   if(!doc.querySelector('.site-header')||!doc.querySelector('h1'))issues.push('not loaded');
  }
