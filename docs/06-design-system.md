@@ -1,4 +1,6 @@
-# Système visuel APAM V4
+# Système visuel APAM V4 — proposition archivée
+
+> Cette transposition a été refusée lors de la validation visuelle. Elle n’est plus appliquée : retour au design APAM de la révision 7d88890, sauf la salutation personnalisée et sa typographie. Les spécifications ci-dessous sont conservées comme historique.
 
 La référence visuelle fournie par le développeur APAM est transposée à la PWA (annexe CSS). Ce document décrit les valeurs et les adaptations, sans modifier le périmètre des fonctionnalités.
 
