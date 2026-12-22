@@ -29,12 +29,8 @@ Déployer uniquement v4-development / apam-v4-preview.pages.dev. La branche prin
 
 Avant production : confirmer le bureau, les coordonnées (plusieurs adresses figurent historiquement dans le dépôt), la flotte et les tarifs ; vérifier le formulaire avec le bureau ; actualiser/formaliser les mentions légales et la confidentialité concernant Cloudflare, Firebase, D1 et FormSubmit ; tester sur les appareils réels. Les textes historiques ne constituent pas une validation juridique de la nouvelle architecture. Conserver le design de l'app indépendant (version de release distincte).
 
-## Accueil interactif — En vol
+## Défilement et animations
 
-La bannière associe un ciel d’illustration généré pour le site et trois maillages conçus à partir des profils, livrées et immatriculations des visuels APAM. Il s’agit de représentations simplifiées à usage graphique. L’affichage initial en WebP du Cessna provient du même modèle que le rendu interactif.
+L’accueil utilise la photo locale du Cessna et une ancre vers la flotte. La navigation au clavier, le défilement tactile et la molette restent natifs. Les titres et boutons entrent en léger décalage. Les blocs sous la ligne de flottaison apparaissent une seule fois grâce à IntersectionObserver. Sur les navigateurs compatibles, les photos d’archives se déplacent légèrement au rythme du défilement.
 
-- `assets/flight/airframes.js` définit la flotte et construit les surfaces en mémoire. Les profils de la section flotte restent les fichiers historiques du club.
-- `assets/flight/render.js` gère projection, lumière, profondeur et rendu WebGL. Un moteur logiciel sur canvas prend le relais si WebGL est absent. Si les deux sont indisponibles, l’illustration et les pages HTML restent utilisables.
-- `assets/flight/flight.js` pilote la rotation, le suivi du pointeur, le défilement, la mise en pause et le changement de modèle. Glisser horizontalement pour tourner, ou utiliser les flèches clavier lorsque le bouton 360° a le focus. Le bouton Début réinitialise l’angle. Les mouvements automatiques sont suspendus hors champ et lorsque la page est masquée. La préférence système de réduction des animations est respectée.
-- Aucun module tiers, stockage local supplémentaire ou appel à l’API privée. Les pages restent indépendantes du cache PWA.
-- `tests/flight.test.js` vérifie les rotations sur 36 angles par modèle, le rendu logiciel, la profondeur, les ressources et les accès sans animation. Tester en préproduction la navigation tactile, les changements de modèle, la pause, le défilement et les liens. La scène est illustrative et ne simule pas les caractéristiques de vol.
+Le contenu reste lisible sans JavaScript. Le réglage de réduction des animations coupe les effets et le défilement animé. Pour vérifier, suivre la flèche de l’accueil, ouvrir un avion, revenir en arrière, puis recommencer avec la réduction des animations activée. Aucun moteur 3D ni script externe n’est requis.

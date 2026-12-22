@@ -77,3 +77,37 @@ test('Contact : validation des champs, alternative e-mail et confirmation explic
  assert.match(js,/contact\.reportValidity\(\)/);
  assert.doesNotMatch(js,/_captcha/);
 });
+
+test('Accueil photographique, ancre flotte et défilement natif',()=>{
+ const html=read('index.html'),css=read('assets/public-v4.css'),js=read('assets/public-v4.js');
+ assert.match(html,/<img class="hero-photo" src="assets\/images\/image1.png"/);
+ assert.match(html,/href="#flotte"/);
+ assert.doesNotMatch(html+css+js,/<canvas|assets\/flight\/|requestAnimationFrame|addEventListener\(["'](?:scroll|wheel|touchmove)/);
+ assert.match(css,/prefers-reduced-motion:no-preference\)\s*\{\s*:root\s*\{\s*scroll-behavior:smooth/);
+});
+
+test('Animations limitées aux blocs hors écran et désactivées sur demande',()=>{
+ for(const enabled of [false,true]){
+  const observed=new Set(), active=new Set();
+  let notify;
+  const blocks=[10,950].map(top=>({
+   getBoundingClientRect:()=>({top}),classList:active,addEventListener(){}
+  }));
+  const window={innerHeight:800,matchMedia:()=>({matches:enabled}),
+   IntersectionObserver:class {
+    constructor(callback){notify=callback}
+    observe(el){observed.add(el)}
+    unobserve(el){observed.delete(el)}
+   }};
+  const document={documentElement:{classList:new Set()},querySelector:()=>null,
+    querySelectorAll:s=>s.startsWith('.section-heading')?blocks:[],addEventListener(){}};
+  vm.runInNewContext(read('assets/public-v4.js'),{window,document});
+  assert.deepEqual([...observed],enabled?[blocks[1]]:[]);
+  if(!enabled)continue;
+  notify([{target:blocks[1],isIntersecting:false}]);
+  assert.equal(active.size,0);
+  notify([{target:blocks[1],isIntersecting:true}]);
+  assert.equal(observed.size,0);
+  assert.ok(active.has('in-view'));
+ }
+});

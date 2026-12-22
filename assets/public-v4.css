@@ -20,136 +20,58 @@
 .legal-body a{color:var(--blue);text-decoration:underline;overflow-wrap:anywhere}.legal-body ul{margin:0}.legal-body table{width:100%;border-collapse:collapse;font-size:14px}.legal-body th,.legal-body td{border:1px solid var(--line);padding:12px;vertical-align:top;text-align:left}.legal-body th{background:#e7e9e6}.table-scroll{max-width:100%;overflow:auto}.legal-body .info-card{background:#e9ebe6;padding:18px;display:grid;gap:10px}
 @media(max-width:520px){.legal-body{gap:22px}.legal-body table{min-width:480px}.legal-notice{padding:14px 16px}}
 
-/* En vol — immersive home, all essential links remain ordinary HTML. */
-.runway{--mast:86px;--gutter:clamp(24px,5.5vw,108px)}
-.runway .site-header{position:absolute;inset:0 0 auto;color:#fff;background:none;border:0}
-.runway .site-header .wrap{min-height:var(--mast);border-bottom:1px solid #ffffff47}
-.runway .brand small{color:inherit;letter-spacing:.095em}
-.runway .site-header .brand img{width:42px;height:51px}
-.runway .navigation>a:not(.button){color:inherit}
-.runway .navigation .button,.sky .button{border-radius:30px}
-.runway .navigation .button{border:1px solid #ffffffa8;background:#ffffff12}
-.runway .navigation .button:hover{background:white;color:var(--blue)}
-.runway .navigation>a[aria-current=page]:not(.button):after{background:currentColor;bottom:16px}
-.sky{isolation:isolate;position:relative;overflow:hidden;color:#fff;background:#195da6}
-.atmosphere,.sky:after{position:absolute;inset:0;pointer-events:none;z-index:-1}
-.atmosphere{background:url('flight/ciel.webp') 53% 62%/cover no-repeat;inset:-3%;transform:translate3d(0,var(--drift,0px),0) scale(var(--zoom,1))}
-.sky:after{content:"";background:linear-gradient(180deg,#071f4759 0%,transparent 27%,transparent 58%,#061c37a6 100%),linear-gradient(90deg,#0525508f,#0b396d38 40%,transparent 76%)}
-.flight-frame{min-height:max(720px,100svh);padding:calc(var(--mast) + 44px) 0 28px;position:relative;display:grid;grid-template-rows:1fr auto;align-items:center;gap:48px}
-.flight-copy{position:relative;z-index:2;width:max-content;max-width:52%;pointer-events:none;align-self:center}
-.flight-copy a{pointer-events:auto}
-.field-label{font-size:clamp(11px,.93vw,15px);font-weight:650;letter-spacing:.1em;text-transform:uppercase;display:flex;gap:10px;align-items:center;line-height:1.4}
-.field-label i{width:30px;height:13px;background:repeating-linear-gradient(90deg,currentColor 0 5px,transparent 5px 9px);transform:skew(-25deg)}
-.flight-copy h1{font:normal clamp(106px,min(11.85vw,20svh),208px)/.855 Swiss,Impact,sans-serif;letter-spacing:.002em;margin:clamp(22px,3.4vh,42px) 0 24px}
-.flight-copy h1 span{display:block;white-space:nowrap}
-.welcome{font-weight:500;line-height:1.43;font-size:clamp(17px,1.48vw,24px);max-width:21em;text-wrap:balance;text-shadow:0 2px 10px #072b5255}
-.flight-copy .hero-actions{margin-top:28px;gap:12px}
-.sky .button{gap:24px;font-size:15px;padding:15px 23px;min-height:54px;transition:transform .22s,background .22s,color .22s}
-.sky .flight-cta{background:#fff;color:#102444}
-.sky .gift{border:1px solid #ffffffaa;background:#0b2c4938;backdrop-filter:blur(13px);-webkit-backdrop-filter:blur(13px);color:white}
-.sky .button:hover{background:#e4efff;transform:translateY(-3px);color:#092f66}
-.flight-stage{position:absolute;top:48%;right:-5%;width:61%;transform:translate3d(0,calc(-50% + var(--lift,0px)),0);aspect-ratio:25/18;z-index:1;user-select:none;-webkit-user-select:none}
-.flight-stage canvas,.flight-stage .poster{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-.flight-stage .poster{pointer-events:none}
-.flight-stage canvas{visibility:hidden}
-.flight-stage.ready canvas{visibility:visible;cursor:grab;touch-action:pan-y pinch-zoom}
-.flight-stage.ready .poster{visibility:hidden}
-.flight-stage.ready canvas:active{cursor:grabbing}
-.flight-foot{position:relative;z-index:3;display:flex;justify-content:space-between;align-items:center;gap:18px;border-top:1px solid #ffffff66;padding-top:23px}
-.explore,.aircraft-console,.model-controls,.orbit-controls{display:flex;align-items:center}
-.explore{gap:15px;font-size:14px;font-weight:600}
-.explore span,.aircraft-console button{width:46px;height:46px;display:grid;place-items:center;color:white;border-radius:50%;border:1px solid #ffffff94;background:#14335426;transition:color .2s,background .2s;line-height:1;font:normal 23px/1 Arial,sans-serif;padding:0}
-.explore:hover span,.aircraft-console button:hover{color:#102444;background:white}
-.aircraft-console{gap:24px}.model-controls,.orbit-controls{gap:9px}
-.aircraft-console .orbit{font:650 13px/1 system-ui,sans-serif}
-.orbit-controls[hidden],.model-controls[hidden],.motion[hidden]{display:none}
-.motion span{display:block;width:11px;height:14px;border-inline:4px solid currentColor}
-.motion[data-stopped] span{width:0;height:0;border:7px solid transparent;border-left:11px solid currentColor;border-right:0;margin-left:3px}
-.model-info{min-width:165px;border-left:1px solid #ffffff73;padding-left:24px}
-.model-info a{display:grid;gap:4px}.model-info strong{font-size:19px;letter-spacing:-.03em;line-height:1.2}.model-info span{font:550 12px/1.3 system-ui,sans-serif;letter-spacing:.15em}
-.model-info a:hover strong{text-decoration:underline;text-underline-offset:4px}
-.sky :focus-visible,.runway .site-header :focus-visible{outline:3px solid white}
-.runway .aircraft-card h3{font-size:clamp(32px,3.3vw,52px)}
-.runway .aircraft-img:before,.fleet-detail .aircraft-img:before{display:none}
-.runway .aircraft-card:hover .aircraft-img img{transform:translate3d(3%, -3%,0) rotate(-4deg) scale(1.05)}
-.runway .aircraft-img img{transition:transform .55s cubic-bezier(.2,.7,.27,1)}
-.site-header .navigation>a:not(.button){transition:opacity .2s}
-.site-header .navigation:has(a:hover)>a:not(:hover){opacity:.8}
-.button .arrow,.text-link span{transition:transform .24s}
-.button:hover .arrow,.text-link:hover span{transform:translate(3px,-2px)}
-@media(min-width:821px) and (max-width:1050px){
- .runway{--gutter:4vw}.runway .navigation{gap:14px}
- .flight-frame{min-height:max(670px,93svh)}.flight-copy h1{font-size:11.6vw}
- .sky .button{font-size:14px;gap:14px;padding:14px 17px}.welcome{max-width:19em}
+/* Les ancres et le défilement restent entièrement natifs. */
+.down-cue {
+  position:absolute;
+  right:max(var(--gutter), (100% - var(--max)) / 2);
+  bottom:55px;
+  width:52px;
+  height:52px;
+  border:1px solid #ffffffa6;
+  border-radius:50%;
+  display:grid;
+  place-items:center;
+  background:#0d192333;
+  color:white;
 }
-@media(max-width:820px){
- .runway{--mast:72px;--gutter:5.5vw}
- .runway .site-header .wrap{gap:0}
- .runway .menu-toggle{color:white;border:1px solid #ffffff80;border-radius:50%;width:44px;height:44px}
- .runway .menu-toggle span{background:white}
- .runway .navigation{background:#0c315a;position:absolute;top:var(--mast);inset-inline:0;padding:12px var(--gutter) 28px;box-shadow:0 23px 50px #08214244}
- .runway .navigation>a:not(.button){border-color:#ffffff30}
- .runway .navigation>a[aria-current=page]:not(.button):after{bottom:auto}
- .runway .site-header .brand img{width:34px;height:42px}
- .flight-frame{min-height:max(700px,100svh);padding:calc(var(--mast) + 32px) 0 22px;grid-template-rows:auto 1fr auto;gap:0}
- .flight-copy{width:100%;max-width:none}
- .flight-copy h1{font-size:clamp(85px,min(17vw,13svh),138px);margin:19px 0 0;line-height:.855}
- .field-label{font-size:11px;gap:8px}
- .welcome{display:none}
- .flight-stage{position:relative;width:min(103%,68svh);inset:auto;justify-self:center;transform:translateY(var(--lift,0px));margin:-8% 0 -3%}
- .flight-copy .hero-actions{position:absolute;top:calc(100% + 5px);visibility:hidden}
- .flight-frame{padding-bottom:calc(22px + env(safe-area-inset-bottom,0px))}
- .flight-foot{flex-direction:column;gap:22px;padding-top:0;border:none}
- .flight-foot .hero-actions{display:flex;width:100%;justify-content:center;gap:10px}
- .flight-foot .button{flex:1;gap:12px;font-size:15px;min-height:52px;padding:12px}
- .flight-foot .explore{display:none}
- .aircraft-console{width:100%;justify-content:space-between;border-top:1px solid #ffffff66;padding-top:17px;gap:10px}
- .model-info{order:-1;border:none;min-width:0;padding-left:0;flex:1}.model-info strong{font-size:17px}
- .orbit-controls,.model-controls{gap:7px}.aircraft-console button{height:44px;width:44px}
- .sky:after{background:linear-gradient(180deg,#041b4244,transparent 42%,#09274710 57%,#061b36bd 100%)}
- .atmosphere{background-position:65% 50%}
+.down-cue:is(:hover,:focus-visible) { background:white; color:var(--ink) }
+@media (max-width:820px) { .down-cue { bottom:35px } }
+@media (max-width:620px) { .down-cue { display:none } }
+@media (max-width:360px) { .hero h1 { font-size:22vw } }
+
+@keyframes settle-photo { from { transform:scale(1.04) } to { transform:scale(1) } }
+@keyframes arrive { from { opacity:0; transform:translateY(18px) } to { opacity:1; transform:none } }
+@keyframes rise { from { opacity:.32; transform:translateY(16px) } to { opacity:1; transform:none } }
+@keyframes drift { from { transform:translateY(-2.5%) scale(1.06) } to { transform:translateY(2.5%) scale(1.06) } }
+
+@media (prefers-reduced-motion:no-preference) {
+  :root { scroll-behavior:smooth; --ease-out:cubic-bezier(.2,.75,.25,1) }
+  .hero-photo,.image-intro img { animation:settle-photo 1.45s var(--ease-out) }
+  .hero .eyebrow,.hero h1 span,.hero-description,.hero-actions,.page-intro .wrap {
+    animation:arrive .64s var(--ease-out) backwards;
+  }
+  .hero h1 span:nth-child(2) { animation-delay:65ms }
+  .hero-description { animation-delay:115ms }
+  .hero-actions { animation-delay:165ms }
+  .in-view:not(:focus-within,:target) { animation:rise .58s var(--ease-out) backwards }
+  @media (min-width:821px) {
+    :is(.aircraft-card,.step,.path):nth-child(2).in-view { animation-delay:55ms }
+    :is(.aircraft-card,.step):nth-child(n+3).in-view { animation-delay:110ms }
+  }
+  .down-cue { transition:color .25s,background .25s }
+  .down-cue svg,.button .arrow,.text-link span { transition:transform .35s var(--ease-out) }
+  @media (hover:hover) {
+    .button:hover .arrow { transform:translateX(4px) }
+    .text-link:hover span { transform:translate(2px,-2px) }
+    .down-cue:hover svg { transform:translateY(3px) }
+    .aircraft-img img { transition:transform .65s var(--ease-out) }
+    .aircraft-card:hover .aircraft-img img { transform:translateX(1%) scale(1.035) }
+  }
+  @supports (animation-timeline:view()) and (animation-range:entry 0% exit 100%) {
+    .feature-media img:not([src$="FGHKE2.png"]) {
+      animation:drift linear both;
+      animation-timeline:view();
+      animation-range:entry 0% exit 100%;
+    }
+  }
 }
-@media(min-width:821px){.flight-foot .hero-actions{display:none}}
-@media(max-width:520px){
- .flight-frame{min-height:max(655px,100svh);padding-top:calc(var(--mast) + clamp(24px,3.9svh,44px))}
- .flight-copy h1{font-size:clamp(70px,min(21.3vw,12.5svh),111px)}
- .flight-stage{width:109%;margin:-5% 0 -2%}
- .flight-foot .button{font-size:14px;gap:10px}
- .model-info strong{font-size:15px}.model-info span{font-size:11px}
- .aircraft-console{gap:9px}.field-label{font-size:10px;letter-spacing:.08em}
- .runway .aircraft-card{padding:18px 14px;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}
- .runway .aircraft-card h3{font-size:26px}
- .runway .aircraft-card .round-arrow{display:none}
-}
-@media(max-width:360px){
- .field-label i{width:20px}.field-label{font-size:9px}
- .aircraft-console{gap:6px}.model-info strong{font-size:14px}
- .orbit-controls,.model-controls{gap:3px}.flight-foot .button{padding:10px 8px;font-size:13px;gap:7px}
- .runway .brand small{font-size:9px}
-}
-@media(prefers-reduced-motion:no-preference){
- @keyframes arrive{from{transform:translateY(26px);opacity:0}to{transform:none;opacity:1}}
- @keyframes reveal-line{from{transform:translateY(105%)}to{transform:translateY(0)}}
- @keyframes fly-in{from{opacity:.3;translate:10% -5%;scale:.78}to{opacity:1;translate:0 0;scale:1}}
- .flight-copy h1 span{animation:arrive .75s cubic-bezier(.19,.76,.19,1) backwards}
- .flight-copy h1 span+span{animation-delay:.09s}
- .flight-copy .welcome,.flight-copy .hero-actions,.flight-foot{animation:arrive .65s .19s ease-out backwards}
- .flight-stage{animation:fly-in 1.15s cubic-bezier(.15,.75,.18,1) backwards}
- .page-intro .display{animation:arrive .65s ease-out backwards}
- .in-view{animation:arrive .66s cubic-bezier(.19,.76,.19,1) backwards;animation-delay:var(--delay,0s)}
- .feature-media img:not([src$="FGHKE2.png"]){transform:scale(1.1) translate3d(0,var(--parallax,0px),0)}
-}
-/* The same two actions follow the model on smaller screens. */
-.flight-frame>.hero-actions{position:relative;z-index:2}
-@media(min-width:821px){
- .flight-frame{grid-template-rows:1fr auto 1fr;gap:0}
- .flight-copy{align-self:end}.flight-frame>.hero-actions{margin-top:27px;width:max-content}
- .flight-foot{align-self:end;margin-top:44px}
-}
-@media(max-width:820px){
- .flight-frame{grid-template-rows:auto 1fr auto auto}
- .flight-frame>.hero-actions{grid-row:3;gap:10px;margin-bottom:21px}
- .flight-frame>.hero-actions .button{flex:1;gap:10px;font-size:14px;min-height:51px;padding:12px 8px}
- .flight-stage{grid-row:2}.flight-foot{grid-row:4}
-}
-@media(max-width:360px){.flight-frame>.hero-actions .button{font-size:13px;gap:5px}}
