@@ -2,6 +2,7 @@
 // Ne servir aucun doublon du site, formulaire ou service worker sur pages.dev.
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
+import {verifyProductionFirebase} from './verify-production-firebase.js';
 const host='apam-v4-production.pages.dev';
 const url=new URL(process.env.CF_PAGES_URL);
 if(process.env.CF_PAGES!=='1'||process.env.CF_PAGES_BRANCH!=='v4-production'||
@@ -9,6 +10,8 @@ if(process.env.CF_PAGES!=='1'||process.env.CF_PAGES_BRANCH!=='v4-production'||
    !(url.hostname===host||url.hostname.endsWith('.'+host))){
  throw Error('Projet ou branche de production incorrect.');
 }
+await verifyProductionFirebase(process.env);
+console.log('Firebase : identité du projet de production vérifiée. Comptes fermés.');
 execFileSync('npm',['run','build:closed'],{stdio:'inherit'});
 const out='dist-access-check';
 mkdirSync(out,{recursive:true});
