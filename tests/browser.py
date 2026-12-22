@@ -2,10 +2,12 @@ from playwright.sync_api import sync_playwright
 from pathlib import Path
 from PIL import Image
 import io
+import os
 root=Path(__file__).resolve().parents[1]; out=root.parent
 html=(out/'APAM-V4-demo.html').read_text(); admin_html=(out/'APAM-V4-demo-administration.html').read_text()
 with sync_playwright() as p:
- browser=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+ chromium=os.environ.get('APAM_CHROMIUM') or ('/usr/bin/chromium' if Path('/usr/lib/chromium/chromium').is_file() else None)
+ browser=p.chromium.launch(executable_path=chromium,args=['--no-sandbox'])
  errors=[]
  def page_for(w,h,source,mobile=False):
   page=browser.new_page(viewport={'width':w,'height':h},device_scale_factor=1,is_mobile=mobile,has_touch=mobile,timezone_id='America/Montreal');page.set_default_timeout(5000);page.on('pageerror',lambda e:errors.append(str(e)));page.set_content(source);return page
@@ -13,7 +15,17 @@ with sync_playwright() as p:
  def act(page,name): ready(page);page.locator(f'[data-action="{name}"]:visible').first.click();ready(page)
  def shot(page,name): page.screenshot(path=str(out/f'APAM-V4-{name}.png'))
  page=page_for(390,844,html,True);page.get_by_role('heading',name='Aujourd’hui').wait_for();assert page.locator('header.top').count()==0;assert page.get_by_role('link',name='Réserver un avion').get_attribute('href')=='https://openflyers.com/apam/';shot(page,'accueil');print('Accueil sans bandeau : OK',flush=True)
- act(page,'fuel');page.locator('input[name=litres]').fill('35.5');page.get_by_role('button',name='Vérifier le mouvement').click();page.get_by_role('button',name='Confirmer',exact=True).click();page.get_by_text('Enregistrement confirmé.').wait_for();ready(page);assert '1\u202f384,5' in page.locator('.number').inner_text().replace('\xa0','\u202f');shot(page,'carburant');print('Avitaillement : OK',flush=True)
+ # Simulate iPhone's bottom safe-area in Chromium. The dock must finish at the
+ # viewport edge and the inner pill must keep the system gesture area clear.
+ page.evaluate("document.documentElement.style.setProperty('--app-safe-bottom','34px')")
+ dock=page.locator('.tabbar').bounding_box();glass=page.locator('.tabbar-glass').bounding_box()
+ assert abs(dock['y']+dock['height']-844)<1 and dock['x']==0 and dock['width']==390
+ assert abs(glass['y']+glass['height']-(844-34))<1
+ assert all(b.bounding_box()['height']>=44 for b in page.locator('.tabbar button').all())
+ assert page.locator('.tabbar [aria-current=page]').count()==1
+ act(page,'fuel');back=page.get_by_role('button',name='Retour · Accueil');assert back.bounding_box()['width']>=44 and back.bounding_box()['height']>=44
+ assert back.locator('svg').is_visible();back.click();page.get_by_role('heading',name='Aujourd’hui').wait_for();print('Dock bord à bord, safe-area, retour accessible : OK',flush=True)
+ shot(page,'accueil');act(page,'fuel');page.locator('input[name=litres]').fill('35.5');page.get_by_role('button',name='Vérifier le mouvement').click();page.get_by_role('button',name='Confirmer',exact=True).click();page.get_by_text('Enregistrement confirmé.').wait_for();ready(page);assert '1\u202f384,5' in page.locator('.number').inner_text().replace('\xa0','\u202f');shot(page,'carburant');print('Avitaillement : OK',flush=True)
  act(page,'news');shot(page,'actualites');act(page,'compose');page.get_by_role('heading',name='Nouvelle actualité').wait_for();assert not page.locator('.tabbar').is_visible();assert page.locator('input[value=members]').is_checked();shot(page,'publication');page.get_by_label('Titre',exact=True).fill('Essai de publication');page.get_by_label('Votre message').fill('Message de test.');page.get_by_text('Ajouter un événement').click();page.locator('input[name=event_at]').fill('2027-01-16T18:00');page.get_by_label('Lieu',exact=True).fill('Club-house');page.get_by_role('button',name='Publier l’actualité').click();page.get_by_text('Actualité publiée.').wait_for();ready(page);assert page.get_by_role('heading',name='Essai de publication').is_visible();assert '18:00' in page.locator('.event').first.inner_text();print('Publication directe et fuseau France depuis Montréal : OK',flush=True)
  act(page,'compose');page.get_by_label('Titre',exact=True).fill('Actualité publique');page.get_by_label('Votre message').fill('Message public.');page.locator('input[value=public]').check();page.get_by_role('button',name='Publier l’actualité').click();page.get_by_role('heading',name='Publier sur le site public ?').wait_for();page.get_by_role('dialog').get_by_role('button',name='Annuler',exact=True).click();assert page.get_by_label('Titre',exact=True).input_value()=='Actualité publique';page.get_by_role('button',name='Publier l’actualité').click();page.get_by_role('button',name='Confirmer',exact=True).click();page.get_by_text('Actualité publiée.').wait_for();ready(page);assert page.get_by_role('heading',name='Actualité publique').is_visible();print('Confirmation publique et conservation du texte : OK',flush=True)
  act(page,'compose');page.get_by_label('Titre',exact=True).fill('Brouillon');act(page,'cancel-compose');page.get_by_role('heading',name='Abandonner cette actualité ?').wait_for();page.get_by_role('dialog').get_by_role('button',name='Annuler',exact=True).click();assert page.get_by_label('Titre',exact=True).input_value()=='Brouillon';act(page,'cancel-compose');page.get_by_role('button',name='Confirmer',exact=True).click();page.get_by_role('heading',name='Actualités').wait_for();ready(page);print('Protection contre abandon involontaire : OK',flush=True)
