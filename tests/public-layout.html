@@ -5,7 +5,7 @@ body{font:14px system-ui;background:#eee}button{padding:6px}#views{display:flex;
 <nav></nav><pre id="result"></pre><div id="views"></div><div id="batch"></div>
 <script>
 const pages=['install','index','activite','devenir-pilote','tarifs','contact','mentions-legales','cgu','confidentialite','cookies','404'];
-const path=p=>p==='index'?'/':'/'+p;
+const path=p=>'/'+p+'.html';
 function frame(p,w,h){const f=document.createElement('iframe');f.width=w;f.height=h;f.title=p+' '+w;f.src=path(p);return f}
 function show(p){views.replaceChildren(...[390,320,510].map(w=>frame(p,w,800)))}
 for(const p of pages){let button=document.createElement('button');button.textContent=p;button.onclick=()=>show(p);document.querySelector('nav').append(button)}

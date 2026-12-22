@@ -170,3 +170,13 @@ test('Invitation native à usage unique, annulation, refus et installation confi
  listeners.appinstalled();
  assert.match(status.textContent,/APAM est installée/);
 });
+
+test('La suite couvre toute nouvelle page publique ajoutée à la compilation',()=>{
+ const build=read('scripts/build-public.js');
+ const routes=Array.from(build.matchAll(/'([\w-]+\.html)'/g),m=>m[1]);
+ const members=['admin.html','presidence.html','connexion-membres-password.html','mon-compte.html'];
+ assert.deepEqual([...new Set(routes)].sort(),[...pages,...members].sort());
+ const css=read('assets/public-v4.css');
+ assert.match(css,/\.air-trail\s*\{\s*display:none/);
+ assert.match(css,/@media\s*\(prefers-reduced-motion:no-preference\)\s*\{\s*\.air-trail\s*\{\s*display:block/);
+});

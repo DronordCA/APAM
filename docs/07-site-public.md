@@ -1,6 +1,8 @@
 # Site public APAM — V4
 
-La refonte conserve le blason, les photographies et les polices du dépôt historique (Swiss911 Extra Compressed et Helvetica Neue Black Extended). Direction : typographie condensée, photographie de la flotte, bleu APAM, fond ivoire et sections éditoriales. Aucun visuel d'avion généré ni flux social embarqué.
+La refonte conserve le blason, les photographies et les polices du dépôt historique (Swiss911 Extra Compressed et Helvetica Neue Black Extended). Direction : typographie condensée, photographie de la flotte, bleu APAM, fond ivoire et sections éditoriales. Les photographies proviennent du club. Le tracé animé et le téléphone du guide sont des illustrations décoratives. Aucun flux social embarqué.
+
+Voir aussi [l’audit du 22 décembre 2026](08-audit-public.md).
 
 ## Navigation / contenu
 
@@ -12,7 +14,10 @@ La refonte conserve le blason, les photographies et les polices du dépôt histo
 | tarifs.html | Trois appareils et accès OpenFlyers, demande de tarifs à jour |
 | contact.html | Téléphone / e-mail / itinéraire, formulaire et FAQ, présélection par objet |
 | mentions-legales.html / confidentialite.html / cgu.html / cookies.html | Présentation harmonisée, textes historiques conservés avec avertissement de préproduction ; détails techniques de cookies actualisés pour la V4 |
-| install.html / mon-compte.html | Entrées existantes vers installation et PWA, indépendantes de la refonte publique |
+| install.html | Guide par appareil, installation native quand elle est proposée, accès au compte et à l’aide |
+| 404.html | Page de récupération avec liens absolus vers l’accueil et le guide |
+| mon-compte.html | Application membre indépendante, manifest et mise à jour existants |
+| admin.html / presidence.html / connexion-membres-password.html | Redirections historiques vers le compte et son écran de gestion |
 
 Les pages sont autonomes, sans framework ; CSS commune `assets/public-v4.css` ; JS commun `assets/public-v4.js`. Chaque page dispose d'un titre, d'une description, d'un menu mobile accessible, d'un lien d'évitement et de liens directs. Images locales, chargement différé hors hero, animations discrètes désactivables. Les URLs historiques sont conservées.
 
@@ -36,3 +41,11 @@ L’accueil utilise la photo locale du Cessna et une ancre vers la flotte. La na
 Le contenu reste lisible sans JavaScript. Le réglage de réduction des animations coupe les effets et le défilement animé. Pour vérifier, suivre la flèche de l’accueil, ouvrir un avion, revenir en arrière, puis recommencer avec la réduction des animations activée. Aucun moteur 3D ni script externe n’est requis.
 
 La compilation génère dans `dist/assets` une copie des styles et du script publics dont le nom dépend du contenu. Les pages publiques utilisent ces noms pour éviter de réemployer les anciens styles après une mise à jour. Le mécanisme de mise à jour de l’application reste indépendant.
+
+### Installation et séparation des environnements
+
+Le lien du pied de page ouvre `/install.html`. Cloudflare Pages présente aussi cette route sous `/install`. La page partage les fichiers publics versionnés. Le guide manuel est lisible sans JavaScript. Un navigateur compatible peut déclencher `beforeinstallprompt`. Le bouton consomme alors cette invitation une seule fois. Seul l’événement `appinstalled` confirme une installation. Le raccourci autonome ouvre le compte, y compris si le navigateur a mémorisé l’URL du guide.
+
+Sur ordinateur, `assets/images/qr-preview.svg` renvoie à la branche de test sur `https://apam-v4-preview.pages.dev/install`. Les domaines de déploiement individuels de ce projet présentent aussi le code du domaine stable de test. L’adresse historique `https://aeroclubapam.fr/install.html` reste réservée au domaine de production correspondant. Les autres hôtes masquent le code. En cas de changement de domaine, régénérer et décoder le QR, puis mettre à jour la liste des hôtes et les tests. Les deux fichiers sont servis localement.
+
+Les effets de progression, de navigation entre pages et de profondeur dépendent du navigateur. Le mode de réduction des animations désactive les mouvements du site. Le dessin du trajet s’efface après son premier passage.
