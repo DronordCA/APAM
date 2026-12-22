@@ -206,7 +206,8 @@ h3{font-size:1.0625rem;font-weight:800;line-height:1.3}
 .login-brand .club-logo{width:72px;height:72px;border-radius:16px}
 .login-brand{margin-bottom:8px}
 .boot,.login{min-height:100vh;min-height:100dvh;display:grid;align-content:center;gap:14px;max-width:440px;margin:auto;padding:calc(20px + var(--app-safe-top)) 20px calc(20px + var(--app-safe-bottom))}
-.login .intro{margin-bottom:6px}.login .form{gap:14px}
+.login .intro{margin-bottom:6px}.login .form{gap:14px;padding:16px;background:var(--card);border-radius:var(--card-radius);box-shadow:var(--shadow-s)}
+.form .primary>.fill{flex:0 1 auto;text-align:center}
 .boot{text-align:center;justify-items:center}
 .login .split{grid-template-columns:minmax(0,1fr)}
 .split{display:grid;gap:8px}
