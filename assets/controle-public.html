@@ -1,0 +1,33 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="robots" content="noindex"><title>APAM · Contrôle du site</title>
+<style>
+body{font:14px system-ui;background:#eee}button{padding:6px}#views{display:flex;gap:10px;align-items:start}iframe{border:0;flex:none}#batch{position:absolute;top:1100px;left:0;display:grid}#result{white-space:pre-wrap}
+</style>
+<nav></nav><pre id="result"></pre><div id="views"></div><div id="batch"></div>
+<script>
+const pages=['install','index','activite','devenir-pilote','tarifs','contact','mentions-legales','cgu','confidentialite','cookies','404'];
+const path=p=>p==='index'?'/':'/'+p;
+function frame(p,w,h){const f=document.createElement('iframe');f.width=w;f.height=h;f.title=p+' '+w;f.src=path(p);return f}
+function show(p){views.replaceChildren(...[390,320,510].map(w=>frame(p,w,800)))}
+for(const p of pages){let button=document.createElement('button');button.textContent=p;button.onclick=()=>show(p);document.querySelector('nav').append(button)}
+show('install');
+async function verify(p){
+ const f=frame(p,390,850);
+ await new Promise(resolve=>{f.onload=resolve;batch.append(f)});
+ const doc=f.contentDocument;
+ await doc.fonts.ready;
+ const next=()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)));
+ let issues=[];
+ for(const width of [320,360,390,510,540,768,821,1024,1366,1650]){
+  f.width=width;
+  await next();
+  const full=doc.documentElement.clientWidth;
+  if(doc.documentElement.scrollWidth>full+1)issues.push('overflow '+width+' '+(doc.documentElement.scrollWidth-full));
+  const overflow=[...doc.querySelectorAll('h1,h2,h3,summary,.lead,.button,.menu-toggle,.site-header>.wrap,.field,.site-cta .wrap,.legal-body,.aircraft-card,.detail-copy,.brand,.eyebrow,.contact-form,.person')].filter(el=>el.clientWidth>0&&el.scrollWidth>el.clientWidth+2);
+  if(overflow.length)issues.push(width+': '+overflow.map(el=>el.className||el.textContent.slice(0,22)).join(','));
+  if(doc.title.includes('introuvable')&&p!=='404')issues.push('404');
+  if(!doc.querySelector('.site-header')||!doc.querySelector('h1'))issues.push('not loaded');
+ }
+ f.remove();result.textContent+=p+' '+(issues.join(' / ')||'OK')+'\n'
+}
+let start=document.createElement('button');start.textContent='Vérifier les largeurs';document.querySelector('nav').append(start);start.onclick=async()=>{start.disabled=true;result.textContent='';for(let i=0;i<pages.length;i+=3)await Promise.all(pages.slice(i,i+3).map(verify));result.textContent+='Terminé';start.disabled=false};
+</script></html>

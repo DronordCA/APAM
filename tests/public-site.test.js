@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
-const pages=['index.html','activite.html','devenir-pilote.html','tarifs.html','contact.html','mentions-legales.html','confidentialite.html','cgu.html','cookies.html'];
+const pages=['index.html','activite.html','devenir-pilote.html','tarifs.html','contact.html','mentions-legales.html','confidentialite.html','cgu.html','cookies.html','install.html','404.html'];
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('Site public : navigation et ressources locales valides, titres et structure cohérents',()=>{
  for(const name of pages){
@@ -13,14 +13,14 @@ test('Site public : navigation et ressources locales valides, titres et structur
   assert.match(html,/<main id="main">/);
   assert.match(html,/assets\/public-v4\.css/);
   assert.match(html,/assets\/public-v4\.js/);
-  assert.match(html,/href="mon-compte\.html"/);
+  assert.match(html,/href="\/?mon-compte\.html"/);
   assert.match(html,/https:\/\/openflyers\.com\/apam\//);
-  assert.match(html,/href="confidentialite\.html"/);
+  assert.match(html,/href="\/?confidentialite\.html"/);
   assert.doesNotMatch(html,/loremflickr|access-config\.js|prelaunch-lock\.js|boutique\.html|cdn-cgi\/l\/email-protection/);
   const allIDs=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);assert.equal(new Set(allIDs).size,allIDs.length,name);
   for(const [,link] of html.matchAll(/\b(?:href|src)="([^"]+)"/g)){
    if(/^(https?:|mailto:|tel:)/.test(link))continue;
-   const [base,hash]=link.split('#'),file=base.split('?')[0].replace(/^\//,'')||name;
+   const [base,hash]=link.split('#'),file=base.split('?')[0].replace(/^\//,'')||(base==="/"?"index.html":name);
    assert.ok(fs.existsSync(new URL('../'+file,import.meta.url)),name+' → '+link);
    if(hash&&file.endsWith('.html'))assert.ok(read(file).includes('id="'+hash+'"'),name+' → '+link);
   }
@@ -110,4 +110,63 @@ test('Animations limitées aux blocs hors écran et désactivées sur demande',(
   assert.equal(observed.size,0);
   assert.ok(active.has('in-view'));
  }
+});
+
+test('Toutes les pages livrées ont une destination ou une navigation commune',()=>{
+ const redirects={'admin.html':'/mon-compte.html#admin','presidence.html':'/mon-compte.html#admin','connexion-membres-password.html':'/mon-compte.html'};
+ for(const [url,dest] of Object.entries(redirects))assert.ok(read(url).includes('content="0;url='+dest+'"'));
+ const manifest=JSON.parse(read('manifest.json'));
+ assert.equal(manifest.start_url,'/mon-compte.html');
+ for(const file of [...pages,manifest.start_url.slice(1),...Object.keys(redirects)])assert.ok(read('scripts/build-public.js').includes("'"+file+"'"),file);
+ for(const file of pages){
+  const html=read(file);
+  assert.match(html,/class="site-header"/);
+  assert.match(html,/class="site-footer"/);
+  assert.match(html,/href="\/?install.html"/);
+  assert.doesNotMatch(html,/fonts.googleapis.com|<style>|<script>/);
+  if(file!=='404.html')assert.equal((html.match(/aria-current="page"/g)||[]).length,1,file);
+  for(const [,subject] of html.matchAll(/contact\.html\?objet=([^"]+)"/g))assert.ok(read('contact.html').includes('<option>'+decodeURIComponent(subject)+'</option>'),subject);
+ }
+});
+
+function installHarness(hostname,agent='Android',standalone=false) {
+ const {ctx,run}=harness();
+ const nodes={},listeners={},items=['ios','android','desktop'].map(id=>({id}));
+ ctx.document.querySelector=key=>nodes[key]??={
+  hidden:true,classList:{replace(){}},addEventListener(name,cb){this[name]=cb},
+  querySelector:child=>ctx.document.querySelector(child)
+ };
+ ctx.guide={querySelectorAll:()=>items};
+ ctx.browser={navigator:{userAgent:agent,standalone},location:{hostname,replace(url){this.dest=url}},addEventListener:(k,v)=>listeners[k]=v};
+ run('setupInstall(guide,browser)');
+ return {nodes,listeners,items,location:ctx.browser.location};
+}
+test('Installation sans invite, sélection de l’appareil, QR propre à chaque environnement',()=>{
+ const preview=installHarness('test.apam-v4-preview.pages.dev');
+ assert.equal(preview.nodes.img.src,'/assets/images/qr-preview.svg');
+ assert.ok(preview.items[1].open);
+ assert.ok(preview.nodes['#install-action'].hidden);
+ const prod=installHarness('aeroclubapam.fr','iPhone');
+ assert.equal(prod.nodes.img.src,'/qr-install-simple.png');
+ assert.ok(prod.items[0].open);
+ const local=installHarness('localhost','Windows');
+ assert.ok(local.items[2].open);
+ assert.ok(local.nodes['.phone-qr'].hidden);
+ assert.equal(installHarness('localhost','iPhone',true).location.dest,'/mon-compte.html');
+});
+test('Invitation native à usage unique, annulation, refus et installation confirmée',async()=>{
+ const {nodes,listeners}=installHarness('localhost');
+ const button=nodes['#install-action'],status=nodes['#install-status'];
+ for(const outcome of ['dismissed','error','accepted']){
+  let calls=0;
+  listeners.beforeinstallprompt({preventDefault(){},async prompt(){calls++;if(outcome==='error')throw Error()},userChoice:Promise.resolve({outcome})});
+  assert.equal(button.hidden,false);
+  await Promise.all([button.click(),button.click()]);
+  assert.equal(calls,1);
+  assert.ok(button.hidden);
+  assert.equal(nodes['#guide-link'].hidden,false);
+  assert.doesNotMatch(status.textContent,/APAM est installée/);
+ }
+ listeners.appinstalled();
+ assert.match(status.textContent,/APAM est installée/);
 });

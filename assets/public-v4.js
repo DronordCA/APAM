@@ -145,8 +145,72 @@ if (typeof window !== "undefined" && window.IntersectionObserver &&
       target.addEventListener("animationend", () => target.classList.remove("in-view"), {once:true});
     }
   });
-  const blocks = ".section-heading, .aircraft-card, .feature-content > h2, .path, .step, .fleet-detail, .site-cta .wrap";
+  const blocks = ".section-heading, .aircraft-card, .feature-content > h2, .path, .step, .fleet-detail, .site-cta .wrap, .history-card, .person, .contact-links, .practical-grid > div, .faq, .install-help";
   document.querySelectorAll(blocks).forEach(block => {
     if (block.getBoundingClientRect().top >= window.innerHeight) observer.observe(block);
   });
 }
+
+function setupInstall(guide, browser) {
+  const {navigator, location} = browser;
+  const action = document.querySelector("#install-action");
+  const status = document.querySelector("#install-status");
+  const openApp = document.querySelector("#open-app");
+  const help = document.querySelector("#guide-link");
+  const qr = document.querySelector(".phone-qr");
+  const preview = /(^|\.)apam-v4-preview\.pages\.dev$/.test(location.hostname);
+  if (preview || location.hostname === "aeroclubapam.fr") {
+    qr.querySelector("img").src = preview ? "/assets/images/qr-preview.svg" : "/qr-install-simple.png";
+    qr.querySelector("small").textContent = preview ? "Version de test · apam-v4-preview.pages.dev" : "aeroclubapam.fr";
+    qr.hidden = false;
+  }
+
+  const agent = navigator.userAgent;
+  const apple = /iPhone|iPad|iPod/i.test(agent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const selected = apple ? "ios" : /android/i.test(agent) ? "android" : "desktop";
+  guide.querySelectorAll("details").forEach(item => { item.open = item.id === selected });
+  let pending;
+  let installed = false;
+  function manual(message) {
+    pending = null;
+    action.hidden = true;
+    action.disabled = false;
+    help.hidden = false;
+    status.textContent = message;
+  }
+  function complete() {
+    installed = true;
+    manual("APAM est installée. Ouvrez l’application pour accéder à votre compte.");
+    openApp.classList.replace("outline", "light");
+    help.hidden = true;
+  }
+  if (navigator.standalone || browser.matchMedia?.("(display-mode: standalone)").matches) {
+    browser.location.replace("/mon-compte.html");
+    return;
+  }
+  browser.addEventListener("appinstalled", complete);
+  browser.addEventListener("beforeinstallprompt", event => {
+    if (installed) return;
+    event.preventDefault();
+    pending = event;
+    action.hidden = false;
+    help.hidden = true;
+    status.textContent = "";
+  });
+  action.addEventListener("click", async () => {
+    if (!pending || action.disabled) return;
+    const request = pending;
+    pending = null;
+    action.disabled = true;
+    try {
+      await request.prompt();
+      const choice = await request.userChoice;
+      if (!installed) manual(choice.outcome === "accepted" ? "Demande acceptée. Le navigateur termine l’installation." : "Installation annulée. Vous pouvez suivre les étapes ci-dessous.");
+    } catch {
+      if (!installed) manual("Suivez les étapes ci-dessous pour installer APAM depuis votre navigateur.");
+    }
+  });
+  if (navigator.serviceWorker) navigator.serviceWorker.register("/sw.js").catch(() => {});
+}
+const installGuide = document.querySelector(".install-guide");
+if (installGuide) setupInstall(installGuide, window);
