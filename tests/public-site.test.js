@@ -185,7 +185,9 @@ test('La suite couvre toute nouvelle page publique ajoutée à la compilation',(
   assert.equal(html.includes('class="home-page"'),page==='index.html');
   assert.equal(html.includes('class="field-radio"'),page==='index.html');
  }
- const radio=read('index.html').match(/<a class="field-radio".*?<\/a>/s)[0];
+ const radio=read('index.html').match(/<div class="field-radio".*?<\/div>/s)[0];
+ assert.match(radio,/48°45′32″N .*000°39′28″E/);
+ assert.doesNotMatch(radio,/auto-info|NOTAM|VAC|LFOL|href=/i);
  assert.match(radio,/126\.855 MHz/);
  assert.match(radio.replace(/<[^>]+>/g,''),/126\.855 MHz/);
 });

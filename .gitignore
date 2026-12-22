@@ -11,3 +11,4 @@ wrangler.toml
 backups/
 exports/
 *.sqlite*
+dist-public/

@@ -1,0 +1,32 @@
+from pathlib import Path
+from urllib.parse import urlsplit,unquote
+import re,json
+root=Path('dist-public');assert (root/'CNAME').read_text()=='aeroclubapam.fr'
+n=0
+for f in root.rglob('*'):
+ if f.is_dir() or f.suffix in ('.png','.otf'):continue
+ t=f.read_text()
+ assert not re.search(r'\.pages\.dev|firebase|cloudflare|script\.google|BEGIN [^ ]*PRIVATE|AIza[A-Za-z0-9_-]{35}|__PAUSE_RELEASE__|(?i:préproduction)|document de travail|__Host-apam_session',t),(f,'info')
+ if f.suffix=='.html':
+  assert '/api/' not in t and 'name="password"' not in t
+  if 'class="site-header"' in t:assert 'Installer l’application' in t and 'Ouvrir l’application' in t
+  for link in re.findall('(?:href|src)="([^"]+)"',t):
+   url=urlsplit(link)
+   if url.scheme:continue
+   target=root/((unquote(url.path).lstrip('/') or 'index.html') if url.path else f.name)
+   assert target.is_file(),(link,f)
+   if url.fragment:assert 'id="'+url.fragment+'"' in target.read_text(),(f,link)
+   n+=1
+ if f.suffix=='.css':
+  for ref in re.findall('url\\("([^"]+)"',t):assert (f.parent/ref).is_file(),ref
+for p in ['admin','presidence','connexion-membres-password','espace-membres','inscription-membres','connexion-membres','eleves']:
+ s=(root/(p+'.html')).read_text()
+ assert 'url=/mon-compte.html' in s and '<script' not in s
+page=(root/'mon-compte.html').read_text()
+assert 'Maintenance en cours' in page and '<form' not in page and 'type="password"' not in page
+assert json.loads((root/'manifest.json').read_text())['start_url']=='/mon-compte.html'
+assert '{{' not in page and '__APP_CSS__' not in page
+assert re.findall('data-action="(.*?)"',page)==['home','news','club','account']
+assert 'F-GSZA' in page and 'F-GYJL' not in page
+assert 'https://openflyers.com/apam/' in page
+print('references',n,'ok')

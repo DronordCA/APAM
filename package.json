@@ -10,6 +10,7 @@
     "build": "node scripts/build-public.js",
     "demo": "node scripts/preview.js",
     "build:checked": "npm test && npm run build",
+    "build:closed": "npm run build:checked && python3 scripts/public-access/build.py && python3 scripts/public-access/check.py && node scripts/public-access/test.cjs",
     "build:preview": "node scripts/build-preview.js"
   }
 }

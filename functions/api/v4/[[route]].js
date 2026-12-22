@@ -41,7 +41,18 @@ export async function onRequest({request:req,env}){try{
  // Refuse all API access when the staging domain is bound to an unmarked DB.
  // A label is not a substitute for a dedicated database and a verified key.
  const host=url.hostname,previewHost=host==='apam-v4-preview.pages.dev'||host.endsWith('.apam-v4-preview.pages.dev');
- if(previewHost||env.APAM_ENV==='preview'){
+ // Une configuration absente ou un ancien domaine ne doit jamais ouvrir les comptes.
+ if(!previewHost){
+  const production=['aeroclubapam.fr','www.aeroclubapam.fr','apam-v4-production.pages.dev'].includes(host);
+  if(!production||env.APAM_ENV!=='production'||url.protocol!=='https:'||method!=='GET'||path!=='health')
+   fail(503,'Espace membres en maintenance.');
+  const marker=await first(db,"SELECT value FROM settings WHERE key='environment'");
+  if(marker?.value!=='production'||!await first(db,'SELECT id FROM tank WHERE id=1'))
+   fail(503,'Base de production non validée.');
+  // Diagnostic de la liaison D1 uniquement. Aucune authentification en production.
+  return json({ok:true,accounts:'closed'});
+ }
+ if(previewHost){
   if(!previewHost||env.APAM_ENV!=='preview'||env.FIREBASE_PROJECT_ID!=='apam-v4-preproduction'||!env.FIREBASE_API_KEY)fail(503,'Configuration de préproduction incorrecte.');
   const marker=await first(db,"SELECT value FROM settings WHERE key='environment'");
   if(marker?.value!=='preview')fail(503,'Base de préproduction non validée.');

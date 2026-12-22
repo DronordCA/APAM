@@ -1,0 +1,30 @@
+# Application pendant la fermeture des comptes
+
+La branche main sert le site statique et la PWA publique sur le domaine historique. La branche v4-development contient les sources et alimente uniquement la préproduction avec comptes de test. Ne jamais remplacer main par toute la branche de développement.
+
+## Reproduire la version publique
+
+Sous Node 24 et Python 3, exécuter `npm run build:closed` à la racine. Publier exclusivement le contenu de `dist-public/` en conservant les anciens fichiers CSS et JS nommés par empreinte pendant la durée des caches. Ne jamais publier `dist/` sur le site statique. Les gabarits publics dans `scripts/public-access/` reprennent les styles et pictogrammes V4. Aucun SDK d’authentification, identifiant de membre, formulaire de connexion ou enregistrement de vol ne sert à ce mode.
+
+Le contrôle facultatif `python3 scripts/public-access/verify.py` requiert Playwright et Chromium. Il teste le résultat local avec un serveur temporaire sur la boucle locale. Utiliser CHROMIUM_PATH pour indiquer un exécutable spécifique.
+
+| Écran | Éléments disponibles |
+| --- | --- |
+| Accueil | Heure de Paris, lien OpenFlyers, fiches et tarifs des avions, liens Club et Compte |
+| Actualités | Annonce statique et réseaux publics. Éditer le gabarit pour changer l’annonce |
+| Club | Téléphone, courriel, accès, école et découverte |
+| Compte | Explication de la fermeture, préférence d’apparence locale, vérification de version, confidentialité |
+
+Le manifeste conserve le départ sur /mon-compte.html. Le service worker reprend les anciennes routes, recharge les fichiers APAM, conserve les saisies carburant locales et refuse les requêtes API. Le shell reste consultable hors ligne une fois mis en cache. Les services externes, le site et la recherche de mise à jour nécessitent le réseau. Les applications installées depuis le domaine de test sont indépendantes.
+
+La position affichée sur la photo est l’ARP de LFOL, publié dans [AD 1.3](https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_26_NOV_2026/FRANCE/AIRAC-2026-11-26/html/eAIP/FR-AD-1.3-fr-FR.html). La fréquence est celle de la ligne LFOL d’AD 1.6. Vérifier ces valeurs à chaque changement du SIA. Mettre à jour index.html et tests/public-site.test.js ensemble.
+
+## Préparer une production fermée, sans toucher au DNS
+
+1. Créer un projet Pages distinct, apam-v4-production, sans domaine personnalisé, à partir d’une branche dédiée issue de cette révision. Utiliser `npm run build:closed`, sortie `dist-public`. Ce build reste destiné à la recette tant que les mentions décrivent GitHub Pages. Exclure les autres branches des déploiements automatiques et ne pas lier les aperçus à la D1 réelle.
+2. Créer une base D1 de production vide. Exécuter uniquement db/001.sql puis db/004-production-closed.sql. Ne jamais exécuter 003 sur cette base. La requête `SELECT value FROM settings WHERE key='environment'` doit renvoyer production. Si elle ne renvoie rien ou renvoie preview, arrêter et vérifier la liaison. Ne pas forcer la valeur.
+3. Associer APAM_DB dans Pages, définir APAM_ENV à production et redéployer. À ce stade, aucune clé Firebase n’est nécessaire. Depuis un navigateur vierge sans service worker, seul GET /api/v4/health sur le domaine stable doit répondre 200 avec accounts égal à closed. Vérifier le refus 503 de toutes les autres routes. Le contrôle ne valide que la liaison D1. Changer une variable ne suffit pas à rouvrir les comptes.
+4. Avant tout accès réel, préparer une authentification de production distincte, contrôler l’identité du projet, les domaines autorisés et la livraison des e-mails. Réserver l’accès initial à un compte de recette de confiance. Faire contrôler sauvegarde et restauration, droits du bureau, liste validée et rapprochement carburant conformément à 02-deploiement-migration.md. Couper les anciens accès Apps Script et Firestore et vérifier les sessions antérieures indépendamment du site.
+5. Valider les mentions, l’hébergeur effectif et les traitements avec le bureau. Préparer une révision serveur séparée pour ouvrir et refermer les comptes. Tester sur appareils réels, depuis une ancienne installation et une installation neuve, ainsi que la marche arrière. Ne modifier ni DNS ni domaine principal avant validation.
+
+En cas d’incident sur la PWA publique, republier la version statique de maintenance a626aa1 sur main. Vérifier le changement de release.json et le retour de l’écran de maintenance. Ne pas réactiver le portail historique.

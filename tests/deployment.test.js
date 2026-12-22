@@ -57,3 +57,33 @@ test('Base de préproduction : refus des liaisons non validées et non vides',as
  assert.equal(await health({},'abc.apam-v4-preview.pages.dev'),200);
  db.close();
 });
+
+const productionMarker=fs.readFileSync(new URL('../db/004-production-closed.sql',import.meta.url),'utf8');
+test('Production fermée même avec une session, des clés ou une variable mal renseignée',async t=>{
+ const db=new DatabaseSync(':memory:');db.exec(schema);
+ t.after(()=>db.close());
+ const adapter={prepare(sql){return {bind(...args){return {async first(){return db.prepare(sql).get(...args);}}}}}};
+ const env={APAM_DB:adapter,APAM_ENV:'production'};
+ const call=(path='health',method='GET',host='aeroclubapam.fr',overrides={})=>onRequest({
+  request:new Request('https://'+host+'/api/v4/'+path,{method,headers:{Origin:'https://'+host,Cookie:'__Host-apam_session='+'a'.repeat(64)}}),
+  env:{...env,...overrides}
+ });
+ assert.equal((await call()).status,503);
+ db.exec(productionMarker);db.exec(productionMarker);db.exec(marker);
+ assert.deepEqual(await (await call()).json(),{ok:true,accounts:'closed'});
+ assert.equal((await call('health','GET','apam-v4-production.pages.dev')).status,200);
+ assert.equal((await call('health','GET','unknown.pages.dev')).status,503);
+ assert.equal((await call('health','GET','apam-v4-preview.pages.dev',{...testEnv})).status,503);
+ for(const APAM_ENV of [undefined,'preview','production','open']){
+  for(const path of ['me','data','admin','public/posts','login','register','reset','resend','fuel']){
+   const r=await call(path,['me','data','admin','public/posts'].includes(path)?'GET':'POST','aeroclubapam.fr',{APAM_ENV,FIREBASE_API_KEY:'test-only'});
+   assert.equal(r.status,503);assert.equal(r.headers.get('cache-control'),'no-store');
+  }
+ }
+});
+test('Une base de test ou une liste à reprendre ne devient pas une base de production',()=>{
+ for(const seed of [marker,"INSERT INTO legacy_roster(email,name) VALUES('test@example.invalid','Test')","UPDATE tank SET stock_ml=1000","UPDATE settings SET value='[1]' WHERE key='contacts'"]){
+  const db=new DatabaseSync(':memory:');db.exec(schema);db.exec(seed);db.exec(productionMarker);
+  assert.notEqual(db.prepare("SELECT value FROM settings WHERE key='environment'").get()?.value,'production');db.close();
+ }
+});

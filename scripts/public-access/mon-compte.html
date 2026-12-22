@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="fr"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f7f6f2" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#0c0c0e" media="(prefers-color-scheme:dark)">
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; style-src 'self' 'unsafe-inline'; connect-src 'self'">
+<title>APAM · Aéroclub de L’Aigle</title>
+<link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/icon-180x180.png">
+<link rel="icon" href="/icon-192x192.png">
+<script defer src="/assets/pause-v4.js?v=__PAUSE_RELEASE__"></script>
+<style>
+__APP_CSS__
+[hidden]{display:none!important}
+.content{padding-top:calc(26px + var(--app-safe-top))}
+.card a.link-btn{display:inline-flex;align-items:center;gap:4px;margin-top:6px;font-size:.91rem}
+.section-head a.link-btn{font-size:.9rem;display:inline-flex;align-items:center}
+.eyebrow{color:var(--text2)}
+.intro h1:focus{outline:none}
+.group .row small,.footnote{font-size:.84rem}
+.footnote{color:var(--text2);line-height:1.45;margin:10px 5px}
+.card p{line-height:1.5;font-size:.96rem;color:var(--text2);margin:6px 0 0}
+.card h2{font-size:1.13rem;letter-spacing:-.02em}
+.row-meta{font:500 .88rem/1.4 ui-monospace,monospace;white-space:nowrap;color:var(--text2)}
+.aircraft .row{flex-wrap:wrap;gap:4px 10px}
+.aircraft .fill{flex:1 1 8.5rem}
+.aircraft .row-meta{margin-left:auto;max-width:none}
+select{font:inherit;background:var(--card);border:0;color:var(--accent-deep);min-height:44px;max-width:100%}
+label.row{flex-wrap:wrap}
+#status:empty{display:none}
+.account-page .group .row{min-height:56px}
+[aria-current=page]{cursor:default}
+@media(prefers-reduced-motion:no-preference){
+ @keyframes enter{from{opacity:.7;transform:translateY(4px)}}
+ .screen:not([hidden]){animation:enter .2s ease-out}
+}
+</style>
+</head><body>
+<div class="ambience" aria-hidden="true"></div>
+<div class="shell"><main class="content" id="main">
+<div class="screen" id="home">
+<div class="web-intro"><div class="intro"><span class="eyebrow" id="today">L’Aigle Saint-Michel</span><h1 tabindex="-1">Bonjour</h1></div>
+<a class="web-install install" href="/install.html">{{download}}Installer l’application</a></div>
+<a class="primary action-card" href="https://openflyers.com/apam/" target="_blank" rel="noopener noreferrer">{{calendar}}<span class="fill"><strong>Réserver un avion</strong><small>OpenFlyers</small></span>{{arrow}}</a>
+<section class="section"><div class="section-head"><h2>Flotte</h2><a class="link-btn" href="/tarifs.html">Tarifs</a></div>
+<div class="group aircraft">
+<a class="row" href="/tarifs.html#cessna-152"><span class="fill"><strong>Cessna 152</strong><small>2 places · Formation</small></span><span class="row-meta">F-GHKE</span>{{chev}}</a>
+<a class="row" href="/tarifs.html#tb200"><span class="fill"><strong>Socata TB200</strong><small>4 places · Navigation</small></span><span class="row-meta">F-GSZA</span>{{chev}}</a>
+<a class="row" href="/tarifs.html#cessna-172"><span class="fill"><strong>Cessna 172N</strong><small>4 places · École et voyage</small></span><span class="row-meta">F-GBQH</span>{{chev}}</a>
+</div></section>
+<section class="section"><div class="section-head"><h2>Au club</h2></div>
+<div class="group">
+<a class="row" href="#club"><span class="fill"><strong>L’Aigle Saint-Michel</strong><small>Itinéraire et contacts</small></span>{{chev}}</a>
+<a class="row" href="#account"><span class="fill"><strong>Espace membres</strong><small>Maintenance en cours</small></span>{{chev}}</a>
+</div></section></div>
+<div class="screen" id="news">
+<div class="intro"><span class="eyebrow">APAM</span><h1 tabindex="-1">Actualités</h1></div>
+<article class="section card"><h2>Le nouveau site du club est en ligne</h2><p>Retrouvez les avions du club et leurs tarifs dans l’application. Les réservations restent ouvertes sur OpenFlyers pendant la mise à jour des comptes.</p><a class="link-btn" href="/">Découvrir le site {{arrow}}</a></article>
+<section class="section"><div class="section-head"><h2>Suivre le club</h2></div><div class="group">
+<a class="row" href="https://www.instagram.com/apam_lfol" rel="noreferrer"><span class="fill"><strong>Instagram</strong><small>@apam_lfol</small></span>{{arrow}}</a>
+<a class="row" href="https://www.facebook.com/profile.php?id=61585663567523" rel="noreferrer"><strong class="fill">Facebook</strong>{{arrow}}</a>
+</div></section></div>
+<div class="screen" id="club">
+<div class="intro"><span class="eyebrow">APAM</span><h1 tabindex="-1">Club</h1></div>
+<section class="section"><div class="section-head"><h2>L’Aigle Saint-Michel</h2></div><div class="group">
+<a class="row" href="tel:+33233242152"><span class="fill"><strong>Appeler le club</strong><small>02 33 24 21 52</small></span>{{chev}}</a>
+<a class="row" href="mailto:apam61@orange.fr"><span class="fill"><strong>Écrire au club</strong><small>apam61@orange.fr</small></span>{{chev}}</a>
+<a class="row" href="/contact.html#venir"><span class="fill"><strong>Itinéraire</strong><small>Plans et Google Maps</small></span>{{chev}}</a>
+</div></section>
+<section class="section"><div class="section-head"><h2>Découvrir l’APAM</h2></div><div class="group">
+<a class="row" href="/activite.html"><strong class="fill">La vie du club</strong>{{chev}}</a>
+<a class="row" href="/devenir-pilote.html"><strong class="fill">Devenir pilote</strong>{{chev}}</a>
+<a class="row" href="/contact.html?objet=Vol%20découverte"><strong class="fill">Offrir un vol</strong>{{chev}}</a>
+</div></section></div>
+<div class="screen account-page" id="account">
+<div class="intro"><span class="eyebrow">APAM</span><h1 tabindex="-1">Compte</h1></div>
+<article class="section card"><h2>Maintenance en cours</h2><p>Les connexions et les inscriptions sont suspendues. La cuve, les publications privées et la gestion du club seront accessibles après la réouverture.</p><a class="link-btn" href="mailto:apam61@orange.fr">Contacter le bureau {{arrow}}</a></article>
+<section class="section"><div class="section-head"><h2>Application</h2></div><div class="group">
+<label class="row" hidden id="appearance"><span class="symbol tone-purple">{{settings}}</span><strong class="fill">Apparence</strong><select id="theme"><option value="system">Automatique</option><option value="light">Claire</option><option value="dark">Sombre</option></select></label>
+<button class="row" type="button" hidden id="refresh"><span class="symbol tone-green">{{refresh}}</span><strong class="fill">Vérifier la mise à jour</strong>{{chev}}</button>
+<a class="row" href="/confidentialite.html"><span class="symbol tone-slate">{{shield}}</span><strong class="fill">Confidentialité</strong>{{chev}}</a>
+</div><p class="footnote" role="status" id="status"></p></section></div>
+</main>
+<nav hidden class="tabbar" aria-label="Navigation principale"><div class="tabbar-glass">
+<button type="button" data-action="home"><span class="nav-icon">{{home}}</span><span>Accueil</span></button>
+<button type="button" data-action="news"><span class="nav-icon">{{news}}</span><span>Actualités</span></button>
+<button type="button" data-action="club"><span class="nav-icon">{{plane}}</span><span>Club</span></button>
+<button type="button" data-action="account"><span class="nav-icon">{{user}}</span><span>Compte</span></button>
+</div></nav></div></body></html>
