@@ -133,3 +133,36 @@ if (contact) {
     }
   });
 }
+
+// Keep content visible if JS or observation APIs are unavailable.
+if (typeof window !== 'undefined' && 'IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const reveal = new IntersectionObserver(entries => {
+    for (const entry of entries) if (entry.isIntersecting) {
+      entry.target.classList.add('in-view');
+      reveal.unobserve(entry.target);
+    }
+  }, { threshold: .08 });
+  document.querySelectorAll('.section-heading,.aircraft-card,.history-card,.path,.step,.fleet-detail,.feature-content,.site-cta .wrap').forEach(el => {
+    if (el.matches('.aircraft-card,.history-card,.path,.step')) {
+      el.style.setProperty('--delay', (Array.from(el.parentElement.children).indexOf(el) % 4) * .075 + 's');
+    }
+    reveal.observe(el);
+  });
+  const features = document.querySelectorAll('.feature-media');
+  if (features.length) {
+    let scheduled = false;
+    function parallax() {
+      scheduled = false;
+      for (const el of features) {
+        const bounds = el.getBoundingClientRect();
+        if (bounds.bottom <= 0 || bounds.top >= innerHeight) continue;
+        const fraction = (bounds.top + bounds.height * .5 - innerHeight * .5) / (innerHeight + bounds.height);
+        el.style.setProperty('--parallax', (-fraction * bounds.height * .078) + 'px');
+      }
+    }
+    window.addEventListener('scroll', () => {
+      if (!scheduled) { scheduled = true; requestAnimationFrame(parallax); }
+    }, { passive: true });
+    parallax();
+  }
+}
