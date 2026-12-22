@@ -3,43 +3,439 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f7f6f2" media="(prefers-color-scheme:light)">
-<meta name="theme-color" content="#111318" media="(prefers-color-scheme:dark)">
+<meta name="theme-color" content="#0c0c0e" media="(prefers-color-scheme:dark)">
 <meta name="robots" content="noindex,nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; style-src 'self' 'unsafe-inline'; connect-src 'self'">
-<title>Espace membres · APAM</title>
+<title>APAM · Aéroclub de L’Aigle</title>
 <link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/icon-180x180.png">
 <link rel="icon" href="/icon-192x192.png">
-<script defer src="/assets/pause-v4.js?v=1754a1277975026e"></script>
+<script defer src="/assets/pause-v4.js?v=6cb394703e1e1f52"></script>
 <style>
-:root{color-scheme:light dark;--bg:#f7f6f2;--text:#191b20;--sub:#555d68;--blue:#155ba9;--line:#1119261c;--row:#fff}
-@media(prefers-color-scheme:dark){:root{--bg:#111318;--text:#f4f5f7;--sub:#b3b8c4;--blue:#8ec1ff;--line:#ffffff22;--row:#202329}}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100svh;display:grid;align-items:center;background:radial-gradient(ellipse at top left,#438be51c,transparent 60%),var(--bg);color:var(--text);font:1rem/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
-main{width:min(100%,460px);margin:auto;padding:calc(30px + env(safe-area-inset-top)) 24px calc(30px + env(safe-area-inset-bottom))}
-header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:32px}img{border-radius:17px;box-shadow:0 4px 18px #132a4414}
-a,button{display:flex;align-items:center;text-decoration:none;min-height:48px;gap:12px;font:inherit;font-weight:600;letter-spacing:-.015em;color:var(--blue);border:0;background:none;cursor:pointer}
-a:focus-visible,button:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
-header a{font-size:.91rem}h1{font-size:clamp(2rem,7vw,2.4rem);line-height:1.09;letter-spacing:-.047em;margin:6px 0 12px;text-wrap:balance}
-p{margin:0;color:var(--sub);font-size:1.05rem}.kicker{font-size:.92rem;font-weight:600;color:var(--blue)}
-.reserve{margin:26px 0 16px;color:#fff;padding:16px 18px;background:linear-gradient(125deg,#2371ca,#1157a4);border-radius:18px;font-size:1.1rem;box-shadow:0 5px 16px #1149851c}
-svg{height:22px;width:22px;flex:none;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8}
-nav{padding-inline:16px;background:var(--row);border-radius:18px;box-shadow:0 2px 12px #0a183307}nav a,nav button{width:100%;text-align:left;min-height:56px;padding:10px 0;color:var(--text)}nav a+a,nav button{border-top:1px solid var(--line)}
-nav svg{color:var(--blue)}a span{margin-left:auto}a:active,button:active{opacity:.7}button:disabled{opacity:.6}
-#status{font-size:.91rem;min-height:2.8em;margin:12px 4px 0}[hidden]{display:none!important}
-@media(display-mode:standalone){.install{display:none}}
+/* APAM — system visual Nacho (specification December 2026), blue adaptation.
+   CSS equivalents of the supplied SwiftUI tokens. Keep component dimensions
+   centralised; do not mix the former slate palette with these surfaces. */
+:root{
+ color-scheme:light;
+ --bg:#F7F6F2;--card:#FFFFFF;--card2:#F2F0EB;--field:#F7F6F2;--separator:#F4F2ED;--track:#F2F0EB;
+ --text:#1B1A18;--text2:#6E6A61;--text3:#98948B;--text4:#A5A199;--chevron:#C9C5BC;
+ --inv-bg:#1B1A18;--inv-text:#FFFFFF;--glass-line:rgba(255,255,255,.7);
+ /* Only the gold family is replaced by APAM blue. White button labels retain contrast. */
+ --accent:#216BC1;--accent-deep:#12549C;--accent-soft:#E4EEFB;--accent-solid:#216BC1;
+ --accent-gradient:linear-gradient(135deg,#2875CF,#1555A8);
+ --blue:#0085C0;--blue-deep:#006DA6;--blue-soft:#DCF2FF;
+ --teal:#00917D;--teal-deep:#007866;--teal-soft:#E4F7F2;
+ --green:#399D57;--green-deep:#236436;--green-soft:#E1F5E4;
+ --purple:#6359B5;--purple-soft:#ECECFF;--red:#D74745;
+ --warn-soft:#FFF2E8;--warn-line:#F8D7BE;--warn-deep:#733C1A;--warn-dot:#E4762C;
+ --amb1:rgba(169,201,239,.35);--amb2:rgba(181,223,207,.30);
+ --glass:rgba(255,255,255,.55);--nav-glass:rgba(255,255,255,.82);
+ --shadow-s:0 1px 1.5px rgba(0,0,0,.04);
+ --shadow-l:0 1px 1px rgba(0,0,0,.03),0 10px 18px rgba(0,0,0,.05);
+ --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display",system-ui,sans-serif;
+ --app-safe-bottom:env(safe-area-inset-bottom,0px);
+ --app-safe-top:env(safe-area-inset-top,0px);
+ --page-gutter:20px;--card-radius:22px;--glass-radius:24px;--hero-radius:26px;
+ --spring:cubic-bezier(.34,1.56,.64,1);
+ font-family:var(--font);font-size:100%;font-synthesis:none;
+ -webkit-font-smoothing:antialiased;background:var(--bg);
+}
+:root[data-theme=dark]{
+ color-scheme:dark;
+ --bg:#0C0C0E;--card:#19191D;--card2:#26262B;--field:#101013;--separator:rgba(255,255,255,.06);--track:#26262B;
+ --text:#F4F4F2;--text2:#BDBBB4;--text3:#8E8C86;--text4:#6C6A66;--chevron:#4A4A50;
+ --inv-bg:#F4F4F2;--inv-text:#111113;--glass-line:rgba(255,255,255,.09);
+ --accent:#6EA8F0;--accent-deep:#A7CBFF;--accent-soft:#182C49;--accent-solid:#205AA9;
+ --accent-gradient:linear-gradient(135deg,#2F72C1,#205AA9);
+ --blue:#37AAE3;--blue-deep:#64BCED;--blue-soft:#0A2C3E;
+ --teal:#32AE9B;--teal-deep:#5FC6B3;--teal-soft:#122924;
+ --green:#5CB572;--green-deep:#8ED09C;--green-soft:#122D19;
+ --purple:#A09CF0;--purple-soft:#262540;--red:#EA6A64;
+ --warn-soft:#301D0D;--warn-line:#4C2D12;--warn-deep:#EFBC93;--warn-dot:#F08E54;
+ --amb1:rgba(15,39,73,.30);--amb2:rgba(0,50,42,.25);
+ --glass:rgba(25,25,29,.62);--nav-glass:rgba(25,25,29,.84);
+}
+@media(prefers-color-scheme:dark){:root[data-theme=system],:root:not([data-theme]){
+ color-scheme:dark;
+ --bg:#0C0C0E;--card:#19191D;--card2:#26262B;--field:#101013;--separator:rgba(255,255,255,.06);--track:#26262B;
+ --text:#F4F4F2;--text2:#BDBBB4;--text3:#8E8C86;--text4:#6C6A66;--chevron:#4A4A50;
+ --inv-bg:#F4F4F2;--inv-text:#111113;--glass-line:rgba(255,255,255,.09);
+ --accent:#6EA8F0;--accent-deep:#A7CBFF;--accent-soft:#182C49;--accent-solid:#205AA9;
+ --accent-gradient:linear-gradient(135deg,#2F72C1,#205AA9);
+ --blue:#37AAE3;--blue-deep:#64BCED;--blue-soft:#0A2C3E;
+ --teal:#32AE9B;--teal-deep:#5FC6B3;--teal-soft:#122924;
+ --green:#5CB572;--green-deep:#8ED09C;--green-soft:#122D19;
+ --purple:#A09CF0;--purple-soft:#262540;--red:#EA6A64;
+ --warn-soft:#301D0D;--warn-line:#4C2D12;--warn-deep:#EFBC93;--warn-dot:#F08E54;
+ --amb1:rgba(15,39,73,.30);--amb2:rgba(0,50,42,.25);
+ --glass:rgba(25,25,29,.62);--nav-glass:rgba(25,25,29,.84);
+}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;color:var(--text);isolation:isolate;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.ambience{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.ambience::before,.ambience::after{content:'';position:absolute;pointer-events:none;border-radius:50%;filter:blur(80px)}
+.ambience::before{width:300px;height:300px;left:calc(50% - 320px);top:calc(50% - 480px);background:var(--amb1)}
+.ambience::after{width:260px;height:260px;left:calc(50% + 60px);top:calc(50% - 350px);background:var(--amb2)}
+html{scrollbar-width:none}
+html::-webkit-scrollbar{display:none}
+button,input,textarea,select{font:inherit}
+button,a,input,textarea,select,summary{-webkit-tap-highlight-color:transparent}
+button{cursor:pointer;color:inherit}
+a{color:var(--accent-deep);text-decoration:none}
+button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent-deep);outline-offset:3px}
+button:disabled{opacity:.55;cursor:default}
+svg{width:20px;height:20px;flex:none;vertical-align:middle}
+h1,h2,h3,p{margin:0}
+h1,h2,h3,p,small,strong,.fill,.muted,.eyebrow,.status{overflow-wrap:anywhere}
+h1{font-size:2rem;font-weight:800;letter-spacing:-.4px;line-height:1.15}
+h2{font-size:1.375rem;font-weight:800;line-height:1.22}
+h3{font-size:1.0625rem;font-weight:800;line-height:1.3}
+.muted,small{color:var(--text2);font-size:.8125rem;line-height:1.46}
+.eyebrow{font-size:.6875rem;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--text4);line-height:1.3}
+.shell{max-width:780px;min-height:100vh;min-height:100dvh;margin:auto}
+.shell.wide{max-width:1200px}
+.content{max-width:660px;margin:auto;padding:calc(8px + var(--app-safe-top)) max(var(--page-gutter),env(safe-area-inset-right,0px)) calc(140px + var(--app-safe-bottom)) max(var(--page-gutter),env(safe-area-inset-left,0px))}
+.intro{display:grid;gap:4px;margin:0 2px 22px}
+.intro .muted{font-size:.875rem;font-weight:500;line-height:1.43}
+.intro .eyebrow{margin-bottom:2px}
+.section{margin-top:22px}
+.section-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 4px 10px}
+.section-head h2{font-size:1.0625rem;font-weight:700;letter-spacing:-.2px;line-height:1.3;flex:1;min-width:0}
+.fill{flex:1 1 0%;min-width:0}
+.group,.card,.stat,.post{min-width:0;background:var(--card);border:0;border-radius:var(--card-radius);box-shadow:var(--shadow-s)}
+.group{overflow:hidden}
+.card{padding:16px}
+.glass-card{background:var(--glass);border:1px solid var(--glass-line);border-radius:var(--glass-radius);box-shadow:var(--shadow-l);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%)}
+.hero-card{padding:18px;border-radius:var(--hero-radius)}
+.card>.muted+.muted,.card>.detail-text+.muted{margin-top:10px}
+.primary{display:flex;align-items:center;justify-content:center;gap:10px;min-width:0;min-height:44px;width:100%;padding:9px 12px;border:0;border-radius:16px;background:var(--accent-gradient);color:#fff;font-size:.8125rem;font-weight:800;line-height:1.35;text-align:left;overflow-wrap:anywhere}
+.primary strong{font-size:.8125rem;font-weight:800}
+.primary small{display:block;font-size:.6875rem;font-weight:500;color:#fff;line-height:1.3;margin-top:2px}
+.primary>svg{width:20px;height:20px}
+.primary.action-card{min-height:58px;padding:12px 16px}
+.primary.action-card strong{font-size:1rem;font-weight:800}
+.primary.action-card small{font-size:.75rem}
+.link-btn,.secondary{border:0;background:none;color:var(--accent-deep);font-size:.75rem;font-weight:600;min-height:44px;line-height:1.35;overflow-wrap:anywhere}
+.link-btn{padding:7px 0}
+.secondary{color:var(--text2);display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:9px 12px;border-radius:999px;text-align:center}
+.section-head .link-btn{min-height:44px;margin-block:-13px;flex:none}
+.danger{color:var(--red)}
+.primary:focus-visible,.secondary:focus-visible,.row:focus-visible{outline-offset:-3px}
+.primary:focus-visible{outline-color:white}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.stat{display:grid;align-content:start;gap:8px;padding:16px;text-align:left;color:var(--text)}
+.stat-label{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:.9375rem;font-weight:700;line-height:1.25}
+.stat-label .symbol{width:36px;height:36px}
+.stat-label .symbol svg{width:18px;height:18px}
+.number{font-size:3.875rem;font-weight:800;letter-spacing:-2px;line-height:1.04;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.number span{font-size:1.0625rem;font-weight:500;color:var(--text2);letter-spacing:0;white-space:nowrap}
+.stat .number{font-size:2.625rem;letter-spacing:-1px}
+.stat small{font-size:.75rem;line-height:1.4}
+.hero-card .number{margin:8px 0}
+.row{display:flex;align-items:center;gap:12px;min-height:64px;padding:12px 16px;border:0;background:none;width:100%;text-align:left;color:var(--text)}
+.row+.row{border-top:1px solid var(--separator)}
+.row>.fill>strong,.row>strong{display:block;font-size:.9375rem;line-height:1.32;font-weight:700}
+.row small{display:block;font-size:.75rem;line-height:1.4;margin-top:3px;color:var(--text2)}
+.row .chev{color:var(--chevron);width:12px;height:12px;stroke-width:2.2}
+.row>.status,.row-meta{max-width:33%;flex:none;text-align:right;font-variant-numeric:tabular-nums}
+.row .status{margin-top:5px;line-height:1.4}
+.row .detail-text{font-size:.8125rem;line-height:1.46;margin-top:4px}
+.row>.fuel-amount{flex:none;max-width:42%;font-size:.9375rem;line-height:1.3;font-variant-numeric:tabular-nums;text-align:right}
+.symbol{width:44px;height:44px;display:grid;place-items:center;flex:none;border-radius:50%;background:var(--accent-soft);color:var(--accent-deep)}
+.symbol svg{width:18px;height:18px}
+.datebox{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:14px;background:var(--card2);padding:4px}
+.datebox span{font-size:.625rem;font-weight:800;color:var(--text2);text-transform:uppercase}
+.datebox b{font-size:1.0625rem;font-weight:800;line-height:1}
+.status{color:var(--text2);font-size:.6875rem;font-weight:700}
+.status.ok{color:var(--green-deep)}.status.bad{color:var(--red)}.status.warn{color:var(--warn-deep)}
+.status.ok,.status.bad,.status.warn{display:inline-block;padding:5px 10px;border-radius:999px}
+.status.ok{background:var(--green-soft)}.status.bad{background:var(--warn-soft)}.status.warn{background:var(--warn-soft)}
+.notice{display:flex;align-items:flex-start;gap:12px;margin:12px 0;padding:12px 16px;border-radius:18px;background:var(--warn-soft);border:1px solid var(--warn-line);color:var(--warn-deep);font-size:.8125rem;font-weight:600;line-height:1.46}
+.notice::before{content:'';width:8px;height:8px;flex:none;border-radius:50%;margin-top:5px;background:var(--warn-dot)}
+.notice.error{color:var(--text)}.notice.error::before{background:var(--red)}
+.notice.success{background:var(--green-soft);border-color:transparent;color:var(--green-deep)}.notice.success::before{background:var(--green)}
+.form{display:grid;min-width:0;gap:14px}
+.field{display:grid;min-width:0;gap:6px}
+.field label{display:block;font-size:.8125rem;font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+.field input,.field textarea,.field select{width:100%;min-width:0;max-width:100%;min-height:44px;border:0;border-radius:12px;background:var(--field);color:var(--text);padding:11px 14px;font-size:.8125rem;line-height:1.4}
+.field input[type=datetime-local]{min-inline-size:0;appearance:auto}
+.field input[type=file]{padding:10px;font-size:.8125rem}
+.field textarea{min-height:100px;resize:vertical;overflow-wrap:anywhere}
+.check,.remove-photo{display:flex;gap:9px;align-items:center;font-size:.8125rem}
+.check input,.remove-photo input,.audience input{width:20px;height:20px;accent-color:var(--accent);flex:none}
+.seg{display:flex;gap:6px;margin:0 0 14px;align-items:stretch;min-width:0}
+.seg button{flex:1;min-width:0;min-height:44px;border:0;background:var(--card2);border-radius:999px;color:var(--text2);font-size:.75rem;font-weight:700;padding:7px 12px;line-height:1.25;overflow-wrap:anywhere;hyphens:auto}
+.seg button.active{background:var(--accent-solid);color:white}
+.post{display:grid;gap:12px;padding:16px;margin-bottom:10px}
+.post-head{display:flex;align-items:center;gap:10px}
+.post-head h3,.comment h3{font-size:.9375rem;font-weight:700}
+.post-head small,.comment small{display:block;font-size:.75rem;margin-top:3px}
+.post>h2{font-size:1.0625rem;font-weight:800}
+.post p,.detail-text{font-size:.8125rem;color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.post img{width:100%;max-height:360px;object-fit:cover;border-radius:16px}
+.event{display:flex;align-items:center;gap:12px;min-width:0;padding:14px;background:var(--card2);border-radius:16px}
+.event .datebox{background:var(--card)}.event h3{font-size:.9375rem;font-weight:700;margin-bottom:3px}.event small{display:block;font-size:.75rem}
+.actions{display:flex;align-items:center;flex-wrap:wrap;gap:18px}
+.actions button{display:flex;align-items:center;gap:6px;min-height:44px;font-size:.8125rem;font-variant-numeric:tabular-nums;border:0;background:none;color:var(--text2);padding:0}
+.actions button.liked{color:var(--red)}.actions button.liked svg{fill:currentColor}
+.comment{display:flex;gap:9px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--separator)}
+.comment p{margin-top:4px}.comment .avatar{width:30px;height:30px;font-size:.6875rem}
+.comment-form{display:flex;gap:8px;align-items:center;margin-top:4px}
+.comment-form input{flex:1;min-width:0;min-height:44px;border:0;background:var(--field);color:var(--text);border-radius:999px;padding:11px 14px;font-size:.8125rem}
+.comment-form button{display:grid;place-items:center;flex:none;width:44px;height:44px;border:0;border-radius:50%;background:var(--accent-gradient);color:#fff}
+.post-menu{position:relative;flex:none}
+.post-menu summary{list-style:none;color:var(--text2)}
+.post-menu summary::-webkit-details-marker{display:none}
+.post-menu[open] summary{background:var(--card2);color:var(--text)}
+.post-menu-panel{position:absolute;z-index:8;right:0;top:calc(100% + 4px);width:max-content;max-width:calc(100vw - 44px);padding:5px;background:var(--card);border:1px solid var(--separator);border-radius:18px;box-shadow:var(--shadow-l)}
+.post-menu-panel button{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:10px 12px;border:0;border-radius:12px;background:transparent;font-size:.8125rem;color:var(--text);text-align:left}
+.post-menu-panel button:hover,.post-menu-panel button:focus-visible{background:var(--card2)}.post-menu-panel button.danger{color:var(--red)}
+.post-menu-panel svg{width:18px;height:18px}
+.icon-btn,.avatar{display:grid;place-items:center;flex:none;width:44px;height:44px;border:0;background:none;border-radius:50%;padding:0}
+.avatar{background:var(--accent-soft);color:var(--accent-deep);font-size:.8125rem;font-weight:700}
+.profile{display:flex;align-items:flex-start;gap:14px;padding:16px}
+.profile .avatar{width:60px;height:60px;font-size:1.375rem}
+.profile-info{display:grid;gap:4px;align-items:start}
+.profile-info h2{font-size:1.375rem}.profile-info .link-btn{justify-self:start;text-align:left}
+.account-details{display:grid}
+.account-details>div{display:grid;gap:4px;padding:10px 0}.account-details>div+div{border-top:1px solid var(--separator)}
+.account-details span{font-size:.75rem;color:var(--text2)}.account-details strong{font-size:.9375rem;font-weight:600}
+/* Grouped settings: exact 28pt square, 7pt radius, white 13pt symbol. */
+.account-page .group .row{min-height:48px;gap:12px;padding:10px 16px}
+.account-page .group .row>.fill>strong,.account-page .group .row>strong{font-size:.9375rem;font-weight:400}
+.account-page .group .row .symbol{width:28px;height:28px;border-radius:7px;color:#fff;background:var(--accent-solid)}
+.account-page .group .row .symbol svg{width:13px;height:13px;stroke-width:2.5}
+.account-page .group .row .symbol.tone-purple{background:#6359B5}
+.account-page .group .row .symbol.tone-green{background:#36844A}
+.account-page .group .row .symbol.tone-blue{background:var(--accent-solid)}
+.account-page .group .row .symbol.tone-orange{background:#a55324}
+.account-page .group .row .symbol.tone-slate{background:#777570}
+.account-page .group .row .symbol.tone-red{background:var(--red)}
+.account-page .group .row.danger{color:var(--red)}
+.account-page .group .row .setting-check{color:var(--accent-deep);width:18px;height:18px}
+.account-page .group .row small{font-size:.6875rem;line-height:1.35}
+.club-brand{display:inline-flex;align-items:center;justify-content:center;flex:none}
+.club-logo{display:block;width:44px;height:44px;object-fit:contain;border-radius:10px}
+.club-wordmark{font-size:1.25rem;font-weight:800;letter-spacing:-.4px}
+.login-brand .club-logo{width:72px;height:72px;border-radius:16px}
+.login-brand{margin-bottom:8px}
+.boot,.login{min-height:100vh;min-height:100dvh;display:grid;align-content:center;gap:14px;max-width:440px;margin:auto;padding:calc(20px + var(--app-safe-top)) 20px calc(20px + var(--app-safe-bottom))}
+.login .intro{margin-bottom:6px}.login .form{gap:14px;padding:16px;background:var(--card);border-radius:var(--card-radius);box-shadow:var(--shadow-s)}
+.form .primary>.fill{flex:0 1 auto;text-align:center}
+.boot{text-align:center;justify-items:center}
+.login .split{grid-template-columns:minmax(0,1fr)}
+.split{display:grid;gap:8px}
+.public-link{text-align:center;font-size:.8125rem}
+.spinner{width:30px;height:30px;border:3px solid var(--track);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.demo-tag{font-size:.6875rem;text-align:center;color:var(--text2);padding:6px}
+.empty{display:grid;justify-items:center;gap:8px;text-align:center;padding:20px;color:var(--text2);font-size:.8125rem;line-height:1.46}
+.empty svg{width:36px;height:36px;color:var(--accent-deep);stroke-width:1.5}
+.footer{font-size:.6875rem;text-align:center;color:var(--text3);margin-top:22px}
+.offline{font-size:.8125rem;text-align:center;color:var(--warn-deep);background:var(--warn-soft);padding:10px}
+.compose-button{margin:0 0 12px}
+.compose-head{display:flex;align-items:center}
+.compose-help{margin:12px 4px}
+.audience{display:grid;gap:0;min-width:0;margin:0;padding:0 12px;border:0;border-radius:14px;background:var(--field)}
+.audience legend{font-size:.8125rem;font-weight:600;padding:0 4px}
+.audience label{display:flex;align-items:center;gap:12px;padding:12px 2px;min-height:52px;cursor:pointer}
+.audience label+label{border-top:1px solid var(--separator)}.audience label>span{flex:1;min-width:0}
+.audience strong{display:block;font-size:.9375rem;font-weight:700}.audience small{display:block;font-size:.75rem}
+.compose-option{background:var(--card2);border-radius:14px;padding:0 12px}
+.compose-option summary{display:flex;align-items:center;gap:8px;cursor:pointer;min-height:52px;font-size:.875rem;font-weight:700;line-height:1.3;list-style:none}
+.compose-option summary::-webkit-details-marker{display:none}
+.compose-option summary .muted{flex:none;color:var(--text2);font-size:.6875rem;font-weight:400}
+.compose-option summary:after{content:'+';color:var(--accent-deep);font-size:1.375rem;font-weight:400}
+.compose-option[open] summary:after{content:'−'}
+.option-fields{display:grid;gap:12px;padding:8px 0 14px}
+.remove-photo{padding:8px 0}
+.admin-shell{max-width:1150px;margin:auto;display:grid;grid-template-columns:220px minmax(0,1fr);gap:26px;padding:calc(8px + var(--app-safe-top)) 20px 64px}
+.admin-menu{position:sticky;top:20px;align-self:start;display:grid;align-content:start;gap:5px}
+.admin-menu button{display:flex;align-items:center;gap:10px;text-align:left;min-height:44px;padding:10px 12px;border:0;background:none;border-radius:14px;font-size:.875rem;color:var(--text2)}
+.admin-menu button.active{background:var(--accent-soft);color:var(--accent-deep);font-weight:700}
+.admin-brand{display:flex;align-items:center;gap:12px;padding:8px 10px 18px;font-size:.8125rem;font-weight:600;color:var(--text2)}
+.admin-main{min-width:0;max-width:850px}
+.admin-main .card+.card{margin-top:10px}
+.admin-main .stats{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.admin-main .row-action .secondary{flex:none}
+.admin-mobile-nav{display:none}
+.member-card{min-width:0;padding:16px;border-bottom:1px solid var(--separator)}
+.member-card:last-child{border-bottom:0}
+.member-head{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start;gap:12px}
+.member-info{min-width:0;display:grid;gap:4px;align-content:start;text-align:left}
+.member-name{display:block;font-size:1rem;font-weight:700;line-height:1.3}
+.member-email{display:block;font-size:.8125rem;color:var(--text2);line-height:1.4;overflow-wrap:anywhere}
+.member-meta{display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;row-gap:4px;margin-top:3px;font-size:.75rem}
+.member-role{color:var(--text2)}
+.member-state{padding:5px 10px;border-radius:999px;font-size:.6875rem;font-weight:700;background:var(--card2);color:var(--text2)}
+.member-state.state-active{background:var(--green-soft);color:var(--green-deep)}
+.member-state.state-pending{background:var(--warn-soft);color:var(--warn-deep)}
+.member-state.state-suspended{background:var(--warn-soft);color:var(--red)}
+.member-card details{margin-top:12px;border-top:1px solid var(--separator)}
+.member-card summary{min-height:44px;display:flex;align-items:center;gap:12px;color:var(--accent-deep);font-size:.875rem;font-weight:600;line-height:1.35;padding-block:8px;cursor:pointer;list-style:none}
+.member-card summary::-webkit-details-marker{display:none}
+.member-card summary:after{content:'+';margin-left:auto;font-size:1.25rem;flex:none}
+.member-card details[open] summary:after{content:'−'}
+.member-card .form{margin-top:8px;padding-bottom:4px}
+.member-card .primary{margin-top:12px}.member-card .form .primary{margin-top:0}
+.dialog{width:min(calc(100% - 36px),420px);max-height:calc(100dvh - 48px);overflow-y:auto;padding:18px;border:1px solid var(--glass-line);border-radius:26px;box-shadow:var(--shadow-l);background:var(--card);color:var(--text)}
+.dialog::backdrop{background:rgba(0,0,0,.23);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+.dialog .detail-text{margin-top:10px}.dialog .form{margin-top:14px;gap:8px}.dialog .primary{justify-content:center;text-align:center}
+.dialog h2{font-size:1.0625rem;font-weight:700}
+/* TabView analogue: a single white glass capsule with an accent-soft ICON
+   capsule, not a second full-size tab pill. No rectangular opaque backing. */
+.tabbar{position:fixed;z-index:10;inset:auto 0 0;padding:4px max(20px,env(safe-area-inset-right,0px)) max(7px,calc(var(--app-safe-bottom) - 7px)) max(20px,env(safe-area-inset-left,0px));pointer-events:none}
+.tabbar-glass{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;width:min(100%,470px);margin:0 auto;padding:4px;pointer-events:auto;border-radius:999px;border:1px solid var(--glass-line);background:var(--nav-glass);box-shadow:var(--shadow-l);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%)}
+.tabbar button{display:grid;justify-items:center;align-content:center;gap:3px;min-width:0;min-height:50px;padding:3px 0;border:0;border-radius:999px;background:none;color:var(--text);font-size:.6875rem;font-weight:500;line-height:1.15}
+.tabbar button span{max-width:100%}
+.tabbar button .nav-icon{display:grid;place-items:center;width:48px;height:29px;border-radius:999px;transition:background .25s ease-out,color .25s ease-out}
+.tabbar button.active{color:var(--accent-deep);font-weight:700}
+.tabbar button.active .nav-icon{background:var(--accent-soft)}
+.tabbar svg{width:22px;height:22px;stroke-width:1.75}
+.tabbar button.active svg{stroke-width:2}
+.back{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 14px;margin:0 0 12px;background:var(--glass);border:1px solid var(--glass-line);border-radius:999px;box-shadow:var(--shadow-l);color:var(--text);font-size:.8125rem;font-weight:600;-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%)}
+.back-icon{width:44px;height:44px;padding:0;flex:none}.back svg{width:20px;height:20px;stroke-width:2.2}
+.toast{position:fixed;z-index:30;bottom:max(110px,calc(76px + var(--app-safe-bottom)));left:50%;transform:translateX(-50%);width:max-content;max-width:min(calc(100% - 36px),420px);display:flex;align-items:center;gap:8px;padding:12px 18px;background:var(--inv-bg);color:var(--inv-text);border:0;border-radius:999px;box-shadow:var(--shadow-l);font-size:.8125rem;line-height:1.38;font-weight:600;overflow-wrap:anywhere;pointer-events:none;animation:toast-in .25s ease-out both}
+.toast svg{width:17px;height:17px}.toast-error{border-radius:18px;background:var(--warn-soft);color:var(--warn-deep);border:1px solid var(--warn-line)}
+@keyframes toast-in{from{opacity:0;translate:0 10px}to{opacity:1;translate:0 0}}
+/* Fast, subtle press feedback; never dim or block the entire application. */
+button,a.row,a.primary,summary{transition:transform .32s var(--spring),opacity .32s}
+button:active,a.row:active,a.primary:active,summary:active{transform:scale(.96);opacity:.92;transition-duration:.06s;transition-timing-function:ease-out}
+button[aria-busy=true]:not([data-action^="like:"])::after{content:'';width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;flex:none;animation:spin .8s linear infinite}
+.actions button[aria-busy=true]{cursor:progress}
+.hidden{display:none!important}
+.skip{position:absolute;left:-1000px}.skip:focus{left:12px;top:12px;z-index:99;background:var(--card);padding:12px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@supports(corner-shape:squircle){.card,.group,.stat,.post,.notice,.primary,.dialog,.event,.field input,.field textarea,.field select,.account-page .symbol{corner-shape:squircle}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.glass-card,.tabbar-glass,.back{background:var(--card)}}
+@media(prefers-reduced-transparency:reduce){.glass-card,.tabbar-glass,.back{background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none}.ambience{display:none}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+@media(min-width:700px){
+ .tabbar{left:50%;right:auto;bottom:10px;transform:translateX(-50%);width:min(calc(100% - 40px),470px);padding:0}
+ .login .split{grid-template-columns:repeat(2,minmax(0,1fr))}.login .split .link-btn,.login .split>button:only-child{grid-column:1/-1}
+}
+@media(max-width:680px){
+ .admin-shell{display:block;padding:calc(8px + var(--app-safe-top)) max(20px,env(safe-area-inset-right,0px)) calc(64px + var(--app-safe-bottom)) max(20px,env(safe-area-inset-left,0px))}
+ .admin-menu{display:none}
+ .admin-mobile-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+ .admin-mobile-nav .back{margin:0}.admin-mobile-nav .club-logo{width:36px;height:36px}
+ .admin-main .row.row-action{flex-wrap:wrap}
+ .admin-main .row.row-action>.fill{flex:1 1 calc(100% - 56px)}
+ .admin-main .row.row-action>.secondary{width:100%}
+ .admin-main .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* iOS Safari zooms focused inputs under 16px. Keep editing and accessibility stable
+   on touch screens, while desktop fields follow the reference's 13pt. */
+@media(pointer:coarse){.field input:not([type=file]),.field textarea,.field select,.comment-form input{font-size:1rem}}
+@media(max-width:360px){
+ .stat{padding:14px}.stat .number{font-size:2rem}
+ .row{gap:9px;padding-inline:14px}
+ .row .symbol{width:38px;height:38px}
+ .account-page .group .row .symbol{width:28px;height:28px}
+ .card{padding:14px}.hero-card{padding:18px}
+ .profile .avatar{width:50px;height:50px}
+ .compose-option summary{flex-wrap:wrap;padding-block:10px;gap:6px}
+ .compose-option summary>.fill{flex:1 1 60%}
+ .compose-option summary>.muted{margin-left:26px}
+ .seg{gap:4px}.seg button{padding-inline:7px}
+ .tabbar button{font-size:.625rem}
+ .tabbar button .nav-icon{width:min(44px,100%)}
+}
+
+/* iOS standalone: the safe area uses the same base colour as the canvas.
+   Let the ambient background fade in below the status bar, rather than
+   clipping a coloured blur against an opaque strip during scroll. */
+html,body{background-color:var(--bg)}
+.ambience{
+ -webkit-mask-image:linear-gradient(to bottom,transparent 0,transparent var(--app-safe-top),#000 calc(var(--app-safe-top) + 88px),#000 100%);
+ mask-image:linear-gradient(to bottom,transparent 0,transparent var(--app-safe-top),#000 calc(var(--app-safe-top) + 88px),#000 100%);
+}
+
+/* Accès au guide depuis un navigateur. L’interface installée reste inchangée. */
+.login-brand,.web-intro{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 14px}
+.web-intro{margin-bottom:22px}
+.web-intro .intro{margin-bottom:0;min-width:0;overflow-wrap:anywhere}
+.web-install{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:8px 14px;border-radius:32px;max-width:100%;font-size:.875rem;line-height:1.25;font-weight:600;color:var(--accent-deep);background:var(--accent-soft)}
+.web-install svg{width:18px;height:18px;flex:none}
+.web-install:hover{text-decoration:underline;text-underline-offset:3px}
+@media(max-width:560px){.web-intro{gap:2px;margin-bottom:12px}.web-intro .web-install{background:transparent;padding-inline:2px}.web-install{padding-inline:10px;font-size:.8125rem}}
+@media(display-mode:standalone){.web-install{display:none}}
+
+[hidden]{display:none!important}
+.content{padding-top:calc(26px + var(--app-safe-top))}
+.card a.link-btn{display:inline-flex;align-items:center;gap:4px;margin-top:6px;font-size:.91rem}
+.section-head a.link-btn{font-size:.9rem;display:inline-flex;align-items:center}
+.eyebrow{color:var(--text2)}
+.intro h1:focus{outline:none}
+.group .row small,.footnote{font-size:.84rem}
+.footnote{color:var(--text2);line-height:1.45;margin:10px 5px}
+.card p{line-height:1.5;font-size:.96rem;color:var(--text2);margin:6px 0 0}
+.card h2{font-size:1.13rem;letter-spacing:-.02em}
+.row-meta{font:500 .88rem/1.4 ui-monospace,monospace;white-space:nowrap;color:var(--text2)}
+.aircraft .row{flex-wrap:wrap;gap:4px 10px}
+.aircraft .fill{flex:1 1 8.5rem}
+.aircraft .row-meta{margin-left:auto;max-width:none}
+select{font:inherit;background:var(--card);border:0;color:var(--accent-deep);min-height:44px;max-width:100%}
+label.row{flex-wrap:wrap}
+#status:empty{display:none}
+.account-page .group .row{min-height:56px}
+[aria-current=page]{cursor:default}
+@media(prefers-reduced-motion:no-preference){
+ @keyframes enter{from{opacity:.7;transform:translateY(4px)}}
+ .screen:not([hidden]){animation:enter .2s ease-out}
+}
 </style>
 </head><body>
-<main>
-<header><img alt="APAM" src="/icon-180x180.png" width="68" height="68"><a href="/">Site du club <span aria-hidden="true">↗</span></a></header>
-<p class="kicker">Espace membres</p>
-<h1>Maintenance en cours</h1>
-<p>Les connexions et les inscriptions sont temporairement suspendues. Vous pouvez toujours réserver un avion sur OpenFlyers.</p>
-<a class="reserve" href="https://openflyers.com/apam/" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="4"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/></svg>Réserver un avion <span aria-hidden="true">↗</span></a>
-<nav aria-label="Services">
-<a class="install" href="/install.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4h16v-4"/></svg>Installer l’application <span aria-hidden="true">›</span></a>
-<a href="/contact.html"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="m3 7 9 7 9-7"/></svg>Contacter le club <span aria-hidden="true">›</span></a>
-<button type="button" hidden id="refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0 0 5m0-10v5h-5"/></svg>Vérifier la mise à jour</button>
-</nav><p id="status" role="status"></p>
-</main></body></html>
+<div class="ambience" aria-hidden="true"></div>
+<div class="shell"><main class="content" id="main">
+<div class="screen" id="home">
+<div class="web-intro"><div class="intro"><span class="eyebrow" id="today">L’Aigle Saint-Michel</span><h1 tabindex="-1">Bonjour</h1></div>
+<a class="web-install install" href="/install.html"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></svg>Installer l’application</a></div>
+<a class="primary action-card" href="https://openflyers.com/apam/" target="_blank" rel="noopener noreferrer"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M8 15h2M14 15h2"/></svg><span class="fill"><strong>Réserver un avion</strong><small>OpenFlyers</small></span><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a>
+<section class="section"><div class="section-head"><h2>Flotte</h2><a class="link-btn" href="/tarifs.html">Tarifs</a></div>
+<div class="group aircraft">
+<a class="row" href="/tarifs.html#cessna-152"><span class="fill"><strong>Cessna 152</strong><small>2 places · Formation</small></span><span class="row-meta">F-GHKE</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+<a class="row" href="/tarifs.html#tb200"><span class="fill"><strong>Socata TB200</strong><small>4 places · Navigation</small></span><span class="row-meta">F-GSZA</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+<a class="row" href="/tarifs.html#cessna-172"><span class="fill"><strong>Cessna 172N</strong><small>4 places · École et voyage</small></span><span class="row-meta">F-GBQH</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+</div></section>
+<section class="section"><div class="section-head"><h2>Au club</h2></div>
+<div class="group">
+<a class="row" href="#club"><span class="fill"><strong>L’Aigle Saint-Michel</strong><small>Itinéraire et contacts</small></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+<a class="row" href="#account"><span class="fill"><strong>Espace membres</strong><small>Maintenance en cours</small></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+</div></section></div>
+<div class="screen" id="news">
+<div class="intro"><span class="eyebrow">APAM</span><h1 tabindex="-1">Actualités</h1></div>
+<article class="section card"><h2>Le nouveau site du club est en ligne</h2><p>Retrouvez les avions du club et leurs tarifs dans l’application. Les réservations restent ouvertes sur OpenFlyers pendant la mise à jour des comptes.</p><a class="link-btn" href="/">Découvrir le site <svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a></article>
+<section class="section"><div class="section-head"><h2>Suivre le club</h2></div><div class="group">
+<a class="row" href="https://www.instagram.com/apam_lfol" rel="noreferrer"><span class="fill"><strong>Instagram</strong><small>@apam_lfol</small></span><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a>
+<a class="row" href="https://www.facebook.com/profile.php?id=61585663567523" rel="noreferrer"><strong class="fill">Facebook</strong><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a>
+</div></section></div>
+<div class="screen" id="club">
+<div class="intro"><span class="eyebrow">APAM</span><h1 tabindex="-1">Club</h1></div>
+<section class="section"><div class="section-head"><h2>L’Aigle Saint-Michel</h2></div><div class="group">
+<a class="row" href="tel:+33233242152"><span class="fill"><strong>Appeler le club</strong><small>02 33 24 21 52</small></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+<a class="row" href="mailto:apam61@orange.fr"><span class="fill"><strong>Écrire au club</strong><small>apam61@orange.fr</small></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+<a class="row" href="/contact.html#venir"><span class="fill"><strong>Itinéraire</strong><small>Plans et Google Maps</small></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+</div></section>
+<section class="section"><div class="section-head"><h2>Découvrir l’APAM</h2></div><div class="group">
+<a class="row" href="/activite.html"><strong class="fill">La vie du club</strong><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+<a class="row" href="/devenir-pilote.html"><strong class="fill">Devenir pilote</strong><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+<a class="row" href="/contact.html?objet=Vol%20découverte"><strong class="fill">Offrir un vol</strong><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+</div></section></div>
+<div class="screen account-page" id="account">
+<div class="intro"><span class="eyebrow">APAM</span><h1 tabindex="-1">Compte</h1></div>
+<article class="section card"><h2>Maintenance en cours</h2><p>Les connexions et les inscriptions sont suspendues. La cuve, les publications privées et la gestion du club seront accessibles après la réouverture.</p><a class="link-btn" href="mailto:apam61@orange.fr">Contacter le bureau <svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a></article>
+<section class="section"><div class="section-head"><h2>Application</h2></div><div class="group">
+<label class="row" hidden id="appearance"><span class="symbol tone-purple"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg></span><strong class="fill">Apparence</strong><select id="theme"><option value="system">Automatique</option><option value="light">Claire</option><option value="dark">Sombre</option></select></label>
+<button class="row" type="button" hidden id="refresh"><span class="symbol tone-green"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7a9 9 0 1 0 1 8M20 3v5h-5"/></svg></span><strong class="fill">Vérifier la mise à jour</strong><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+<a class="row" href="/confidentialite.html"><span class="symbol tone-slate"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 4v6c0 5-4 8-9 10-5-2-9-5-9-10V6zM8 12l3 3 5-6"/></svg></span><strong class="fill">Confidentialité</strong><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+</div><p class="footnote" role="status" id="status"></p></section></div>
+</main>
+<nav hidden class="tabbar" aria-label="Navigation principale"><div class="tabbar-glass">
+<button type="button" data-action="home"><span class="nav-icon"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></span><span>Accueil</span></button>
+<button type="button" data-action="news"><span class="nav-icon"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg></span><span>Actualités</span></button>
+<button type="button" data-action="club"><span class="nav-icon"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c1.1 0 2 1 2 2v6l8 5v2l-8-2v4l3 2v1l-5-1-5 1v-1l3-2v-4l-8 2v-2l8-5V4c0-1 .9-2 2-2Z"/></svg></span><span>Club</span></button>
+<button type="button" data-action="account"><span class="nav-icon"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg></span><span>Compte</span></button>
+</div></nav></div></body></html>
