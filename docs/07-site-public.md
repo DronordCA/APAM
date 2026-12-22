@@ -34,3 +34,5 @@ Avant production : confirmer le bureau, les coordonnées (plusieurs adresses fig
 L’accueil utilise la photo locale du Cessna et une ancre vers la flotte. La navigation au clavier, le défilement tactile et la molette restent natifs. Les titres et boutons entrent en léger décalage. Les blocs sous la ligne de flottaison apparaissent une seule fois grâce à IntersectionObserver. Sur les navigateurs compatibles, les photos d’archives se déplacent légèrement au rythme du défilement.
 
 Le contenu reste lisible sans JavaScript. Le réglage de réduction des animations coupe les effets et le défilement animé. Pour vérifier, suivre la flèche de l’accueil, ouvrir un avion, revenir en arrière, puis recommencer avec la réduction des animations activée. Aucun moteur 3D ni script externe n’est requis.
+
+La compilation génère dans `dist/assets` une copie des styles et du script publics dont le nom dépend du contenu. Les pages publiques utilisent ces noms pour éviter de réemployer les anciens styles après une mise à jour. Le mécanisme de mise à jour de l’application reste indépendant.
