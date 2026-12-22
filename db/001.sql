@@ -28,5 +28,6 @@ CREATE INDEX IF NOT EXISTS comments_post ON comments(post_id,created_at);
 CREATE TABLE IF NOT EXISTS documents(id TEXT PRIMARY KEY,title TEXT NOT NULL,category TEXT NOT NULL,content TEXT NOT NULL,author TEXT NOT NULL REFERENCES members(uid),created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),hidden INTEGER NOT NULL DEFAULT 0 CHECK(hidden IN (0,1)));
 CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT,actor TEXT NOT NULL REFERENCES members(uid),action TEXT NOT NULL,target TEXT NOT NULL,detail TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
-INSERT OR IGNORE INTO settings VALUES('contacts','[]'),('site','{}');
+UPDATE settings SET key='site_draft' WHERE key='site' AND NOT EXISTS(SELECT 1 FROM settings WHERE key='site_draft');
+INSERT OR IGNORE INTO settings VALUES('contacts','[]'),('site_draft','{}');
 CREATE TRIGGER IF NOT EXISTS protect_last_admin BEFORE UPDATE ON members WHEN OLD.role='admin' AND OLD.state='active' AND (NEW.role<>'admin' OR NEW.state<>'active') AND (SELECT count(*) FROM members WHERE role='admin' AND state='active')<=1 BEGIN SELECT RAISE(ABORT,'last_admin'); END;

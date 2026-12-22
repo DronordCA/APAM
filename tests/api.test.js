@@ -107,7 +107,10 @@ test('Migration: décision du bureau prévaut, privilèges jamais attribués aut
 });
 test('Brouillons du bureau inaccessibles au public et aux membres',async()=>{
  const value={contact:'Brouillon interne',tarifs:'À vérifier'};
+ db.prepare("UPDATE settings SET key='site',value=? WHERE key='site_draft'").run(JSON.stringify({contact:'Ancien texte'}));
+ assert.equal((await call('admin','admin')).body.site.contact,'Ancien texte');
  assert.equal((await call('settings','admin',{key:'site',value})).status,200);
+ assert.equal(db.prepare("SELECT value FROM settings WHERE key='site'").get(),undefined);
  for(const role of [undefined,'member','admin'])assert.equal((await call('public/site',role)).status,404);
  assert.equal((await call('admin','member')).status,403);
  assert.equal((await call('admin','admin')).body.site.contact,value.contact);
@@ -125,10 +128,15 @@ test('Rectification du TB200 au premier login gestionnaire en préproduction uni
  }
  const ledger=()=>db.prepare('SELECT * FROM fuel ORDER BY id').all();
  const before=ledger();
+ const previous=db.prepare("SELECT value FROM settings WHERE key='site_draft'").get().value;
+ db.exec("UPDATE settings SET key='site' WHERE key='site_draft'");
  db.exec("INSERT INTO settings VALUES('environment','preview');UPDATE aircraft SET reg='F-GYJL',status='unavailable',note='Test' WHERE reg='F-GSZA'");
  await login('member');
  assert.ok(db.prepare("SELECT reg FROM aircraft WHERE reg='F-GYJL'").get());
+ assert.equal(db.prepare("SELECT value FROM settings WHERE key='site'").get().value,previous);
  await login('admin');await login('admin');
+ assert.equal(db.prepare("SELECT value FROM settings WHERE key='site'").get(),undefined);
+ assert.equal(db.prepare("SELECT value FROM settings WHERE key='site_draft'").get().value,previous);
  const plane=db.prepare("SELECT * FROM aircraft WHERE reg='F-GSZA'").get();
  assert.equal(plane.status,'unavailable');assert.equal(plane.note,'Test');
  assert.equal(db.prepare("SELECT COUNT(*) n FROM audit WHERE action='fleet.correct'").get().n,1);
