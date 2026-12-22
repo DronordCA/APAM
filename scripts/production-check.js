@@ -15,6 +15,12 @@ console.log('Firebase : identité du projet de production vérifiée. Comptes fe
 execFileSync('npm',['run','build:closed'],{stdio:'inherit'});
 const out='dist-access-check';
 mkdirSync(out,{recursive:true});
+const commit=process.env.CF_PAGES_COMMIT_SHA;
+if(!/^[0-9a-f]{40}$/.test(commit||''))throw Error('Révision Git de production absente.');
+// Cette attestation statique est émise uniquement après contrôle Firebase et tests réussis.
+writeFileSync(out+'/verification.json',JSON.stringify({
+ commit, firebaseProjectVerified:true, accounts:'closed'
+})+'\n');
 writeFileSync(out+'/_headers','/*\n  X-Robots-Tag: noindex, nofollow\n  Cache-Control: no-store\n  Referrer-Policy: no-referrer\n  Content-Security-Policy: default-src \'none\'; style-src \'unsafe-inline\'; frame-ancestors \'none\'\n');
 writeFileSync(out+'/index.html',`<!doctype html><html lang="fr"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
