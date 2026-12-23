@@ -9,7 +9,7 @@ import {demoApi,demoRole} from '../assets/apam-v4/demo.js';
 const source=fs.readFileSync(new URL('../assets/apam-v4/app.js',import.meta.url),'utf8')
  .replace(/^import .*?;\n/,'')
  .replace(/const demo=\[.*?;\nconst demoModule=.*?;\n/s,'const demo=false;\nconst demoModule=null;\n')
- .split("if(!pilot&&!demo&&'serviceWorker'in navigator)")[0];
+ .split("\nif(productionHost)await syncAccess();")[0];
 function harness(){
  const attrs=new Map(),controlAttrs=new Map(),count={textContent:'12'};
  const button={dataset:{action:'like:test-post'},classList:{toggle:(name,value)=>{button[name]=value}},setAttribute:(k,v)=>controlAttrs.set(k,v),removeAttribute:k=>controlAttrs.delete(k),querySelector:()=>count};
@@ -115,4 +115,19 @@ test('Guide disponible à la connexion, en accueil et dans Compte uniquement sur
  }
  h.run("window.matchMedia=()=>({matches:false});globalThis.navigator={standalone:true}");
  assert.doesNotMatch(h.run('login()'),/web-install/);
+});
+
+test('Parcours de réinscription et remplissage natif des identifiants',()=>{
+ const h=harness();
+ assert.match(h.run('login()'),/Créer mon nouvel accès/);
+ assert.match(h.run('login()'),/autocomplete="username"/);
+ assert.match(h.run('login()'),/autocomplete="current-password"/);
+ h.run("loginMode='register'");
+ assert.match(h.run('login()'),/autocomplete="new-password"/);
+ h.run("loginMode='verify';loginEmail='membre@example.invalid'");
+ assert.match(h.run('login()'),/membre@example.invalid/);
+ assert.match(h.run('login()'),/spams/);
+ assert.doesNotMatch(h.run('login()'),/type="password"/);
+ h.run("pilot=true;loginMode='login'");
+ assert.doesNotMatch(h.run('login()'),/Créer mon nouvel accès/);
 });

@@ -346,3 +346,14 @@ html,body{background-color:var(--bg)}
 .web-install:hover{text-decoration:underline;text-underline-offset:3px}
 @media(max-width:560px){.web-intro{gap:2px;margin-bottom:12px}.web-intro .web-install{background:transparent;padding-inline:2px}.web-install{padding-inline:10px;font-size:.8125rem}}
 @media(display-mode:standalone){.web-install{display:none}}
+
+/* Native-feeling tap response without disabling accessible pinch zoom. */
+html,button,a,summary{touch-action:manipulation}
+.login .field input{font-size:16px}
+.login-help,.login-footer{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:center;text-align:center}
+.login-help .link-btn{min-height:44px}
+.login-transition,.verification-card{display:grid;gap:14px;background:var(--card);padding:18px;border-radius:var(--card-radius);box-shadow:var(--shadow-s)}
+.login-transition h2{font-size:1.05rem;margin:0 0 5px}
+.login-transition p,.verification-card p{margin:0;color:var(--text2);font-size:.94rem;line-height:1.5;overflow-wrap:anywhere}
+.login-transition .secondary{width:100%;display:flex;gap:8px;align-items:center;justify-content:space-between}
+.login-privacy,.login-footer{font-size:.83rem;line-height:1.45}

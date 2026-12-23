@@ -24,7 +24,7 @@ test('Recette production fermée sans paramètres, sur domaine officiel et URL d
  assert.equal(db.prepare('SELECT count(*) n FROM members').get().n,0);
  db.close();
 });
-test('Recette production : identité exacte et e-mail vérifié, premier admin unique, lecture seule',async(t)=>{
+test('Recette production : identité exacte et e-mail vérifié, premier admin unique, puis accès général sous contrôle',async(t)=>{
  const {db,env,call}=setup();
  let project='555049301732',account={localId:uid,email,emailVerified:false};
  let sent=0;
@@ -52,14 +52,17 @@ test('Recette production : identité exacte et e-mail vérifié, premier admin u
  assert.equal((await call('me',undefined,cookie)).status,200);
  assert.equal((await call('admin',undefined,cookie)).status,200);
  assert.equal((await call('data',undefined,cookie)).status,200);
- for(const path of ['register','fuel','fleet','post','member','profile','settings'])assert.equal((await call(path,{},cookie)).status,503);
- assert.equal((await call('public/posts')).status,503);
+ assert.deepEqual(await (await call('health')).json(),{ok:true,accounts:'open'});
+ assert.equal((await call('public/posts')).status,200);
+ assert.equal((await call('data')).status,401);
+ assert.equal((await call('profile',{name:'Administrateur'},cookie)).status,200);
  assert.equal((await call('login',payload)).status,200);
  assert.equal(db.prepare('SELECT count(*) n FROM members').get().n,1);
  assert.equal(db.prepare("SELECT count(*) n FROM audit WHERE action='admin.bootstrap'").get().n,1);
  assert.equal(db.prepare('SELECT stock_ml FROM tank').get().stock_ml,null);
  db.exec("INSERT INTO settings VALUES('pilot_closed','1')");
  assert.equal((await call('me',undefined,cookie)).status,503);
+ assert.deepEqual(await (await call('health')).json(),{ok:true,accounts:'closed'});
  assert.equal((await call('login',payload)).status,503);
  db.close();
 });
@@ -74,5 +77,49 @@ test('Recette production : ne promeut jamais un compte existant',async(t)=>{
  });
  assert.equal((await call('login',payload)).status,403);
  assert.equal(db.prepare('SELECT role FROM members WHERE uid=?').get(uid).role,'member');
+ db.close();
+});
+
+
+test('Ouverture production : inscription vérifiée, attente de validation et permissions serveur',async(t)=>{
+ const {db,env,call}=setup();
+ db.prepare("INSERT INTO members(uid,email,name,role,state) VALUES(?,?,?,'admin','active')").run(uid,email,'Admin');
+ db.prepare("INSERT INTO audit(actor,action,target,detail) VALUES(?,'admin.bootstrap',?,'verified-pilot')").run(uid,uid);
+ const member='ordinary-test-user',address='member@example.invalid',p={email:address,password:'not-a-real-password',name:'Membre Test',role:'admin',state:'active'};
+ let verified=false,signup=false,sent=0,current=member;
+ t.mock.method(globalThis,'fetch',async(url,opts)=>{
+  const path=new URL(url).pathname;
+  if(path==='/v1/projects')return Response.json({projectId:'555049301732'});
+  if(path.endsWith(':signUp')){const b=JSON.parse(opts.body);assert.equal(b.displayName,p.name);assert.equal(b.role,undefined);signup=true;return Response.json({localId:member,idToken:'fake'});}
+  if(path.endsWith(':sendOobCode')){assert.equal(opts.headers['X-Firebase-Locale'],'fr');sent++;return Response.json({email:address});}
+  if(path.endsWith(':signInWithPassword')){current=JSON.parse(opts.body).email===email?uid:member;return Response.json({localId:current,idToken:'fake'});}
+  if(path.endsWith(':lookup'))return Response.json({users:[{localId:current,email:current===uid?email:address,displayName:p.name,emailVerified:current===uid||verified}]});
+  throw Error('unexpected');
+ });
+ assert.equal((await call('register',p)).status,200);assert.equal(signup,true);assert.equal(sent,1);
+ assert.equal(db.prepare('SELECT count(*) n FROM members').get().n,1);
+ assert.equal((await call('login',p)).status,403);
+ assert.equal(db.prepare('SELECT count(*) n FROM members').get().n,1);
+ verified=true;
+ let response=await call('login',p);assert.equal(response.status,200);
+ const pending=await response.json();assert.equal(pending.user.role,'member');assert.equal(pending.user.state,'pending');
+ const cookie=response.headers.get('set-cookie').split(';')[0];
+ assert.equal((await call('data',undefined,cookie)).status,403);
+ assert.equal((await call('admin',undefined,cookie)).status,403);
+ const admin=await call('login',payload);assert.equal(admin.status,200);
+ const adminCookie=admin.headers.get('set-cookie').split(';')[0];
+ assert.equal((await call('member',{uid:member,role:'member',state:'active'},adminCookie)).status,200);
+ // The approval revokes the old session; a new login is needed.
+ assert.equal((await call('data',undefined,cookie)).status,401);
+ response=await call('login',p);assert.equal(response.status,200);
+ const active=response.headers.get('set-cookie').split(';')[0];
+ assert.equal((await call('data',undefined,active)).status,200);
+ assert.equal((await call('admin',undefined,active)).status,403);
+ assert.equal((await call('member',{uid,role:'member',state:'suspended'},active)).status,403);
+ assert.equal((await call('fuel',{id:crypto.randomUUID(),kind:'flight',reg:'F-GSZA',litres:1},active)).status,409);
+ for(const h of ['https://aeroclubapam.fr','https://old.apam-v4-production.pages.dev'])assert.equal((await call('data',undefined,active,h)).status,503);
+ db.exec("INSERT INTO settings VALUES('accounts_closed','1')");
+ assert.equal((await call('data',undefined,active)).status,503);
+ assert.equal((await call('register',p)).status,503);
  db.close();
 });
