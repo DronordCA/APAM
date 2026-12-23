@@ -22,7 +22,7 @@ button.addEventListener('click',async()=>{
     if(!res.ok)throw Error();
     const {release}=await res.json();
     if(typeof release!=='string'||!release)throw Error();
-    if(release==='4f96f15b3e197dc6'){
+    if(release==='f403df95bbc510c4'){
       notice.textContent='L’application est à jour.';
     }else{
       try{const reg=await navigator.serviceWorker?.getRegistration();if(reg)await reg.update();reg?.waiting?.postMessage({type:'SKIP_WAITING'});}catch{}

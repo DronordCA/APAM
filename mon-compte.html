@@ -12,7 +12,7 @@
 <title>APAM · Aéroclub de L’Aigle</title>
 <link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/icon-180x180.png">
 <link rel="icon" href="/icon-192x192.png">
-<script defer src="/assets/pause-v4.js?v=4f96f15b3e197dc6"></script>
+<script defer src="/assets/pause-v4.js?v=f403df95bbc510c4"></script>
 <style>
 /* APAM — system visual Nacho (specification December 2026), blue adaptation.
    CSS equivalents of the supplied SwiftUI tokens. Keep component dimensions
@@ -363,6 +363,17 @@ html,body{background-color:var(--bg)}
 @media(max-width:560px){.web-intro{gap:2px;margin-bottom:12px}.web-intro .web-install{background:transparent;padding-inline:2px}.web-install{padding-inline:10px;font-size:.8125rem}}
 @media(display-mode:standalone){.web-install{display:none}}
 
+/* Native-feeling tap response without disabling accessible pinch zoom. */
+html,button,a,summary{touch-action:manipulation}
+.login .field input{font-size:16px}
+.login-help,.login-footer{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:center;text-align:center}
+.login-help .link-btn{min-height:44px}
+.login-transition,.verification-card{display:grid;gap:14px;background:var(--card);padding:18px;border-radius:var(--card-radius);box-shadow:var(--shadow-s)}
+.login-transition h2{font-size:1.05rem;margin:0 0 5px}
+.login-transition p,.verification-card p{margin:0;color:var(--text2);font-size:.94rem;line-height:1.5;overflow-wrap:anywhere}
+.login-transition .secondary{width:100%;display:flex;gap:8px;align-items:center;justify-content:space-between}
+.login-privacy,.login-footer{font-size:.83rem;line-height:1.45}
+
 [hidden]{display:none!important}
 .content{padding-top:calc(26px + var(--app-safe-top))}
 .card a.link-btn{display:inline-flex;align-items:center;gap:4px;margin-top:6px;font-size:.91rem}
@@ -404,7 +415,7 @@ label.row{flex-wrap:wrap}
 <section class="section"><div class="section-head"><h2>Au club</h2></div>
 <div class="group">
 <a class="row" href="#club"><span class="fill"><strong>L’Aigle Saint-Michel</strong><small>Itinéraire et contacts</small></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
-<a class="row" href="#account"><span class="fill"><strong>Espace membres</strong><small>Maintenance en cours</small></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+<a class="row" href="#account"><span class="fill"><strong>Espace membres</strong><small>Nouvel accès</small></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
 </div></section></div>
 <div class="screen" id="news">
 <div class="intro"><span class="eyebrow">APAM</span><h1 tabindex="-1">Actualités</h1></div>
@@ -427,7 +438,7 @@ label.row{flex-wrap:wrap}
 </div></section></div>
 <div class="screen account-page" id="account">
 <div class="intro"><span class="eyebrow">APAM</span><h1 tabindex="-1">Compte</h1></div>
-<article class="section card"><h2>Espace membres</h2><p>Maintenance en cours. La connexion est réservée à la vérification administrateur. Les inscriptions et les autres comptes restent temporairement fermés.</p><a class="primary" href="https://apam-v4-production.pages.dev/mon-compte.html" rel="noreferrer"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span class="fill">Se connecter</span><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a><a class="link-btn" href="mailto:apam61@orange.fr">Contacter le bureau <svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a></article>
+<article class="section card"><h2>Espace membres</h2><p>La nouvelle application utilise une adresse e-mail et un mot de passe. Même si tu avais un compte APAM, crée ton nouvel accès puis valide ton e-mail. Le bureau confirme ensuite ton inscription.</p><a class="primary" href="https://apam-v4-production.pages.dev/mon-compte.html" rel="noreferrer"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span class="fill">Se connecter</span><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a><a class="link-btn" href="mailto:apam61@orange.fr">Contacter le bureau <svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a></article>
 <section class="section"><div class="section-head"><h2>Application</h2></div><div class="group">
 <label class="row" hidden id="appearance"><span class="symbol tone-purple"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg></span><strong class="fill">Apparence</strong><select id="theme"><option value="system">Automatique</option><option value="light">Claire</option><option value="dark">Sombre</option></select></label>
 <button class="row" type="button" hidden id="refresh"><span class="symbol tone-green"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7a9 9 0 1 0 1 8M20 3v5h-5"/></svg></span><strong class="fill">Vérifier la mise à jour</strong><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
