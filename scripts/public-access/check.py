@@ -6,7 +6,8 @@ n=0
 for f in root.rglob('*'):
  if f.is_dir() or f.suffix in ('.png','.otf'):continue
  t=f.read_text()
- checked=t.replace('href="https://apam-v4-production.pages.dev/mon-compte.html"','') if f==root/'mon-compte.html' else t
+ checked=t.replace('href="https://apam-v4-production.pages.dev/mon-compte.html"','') if f.suffix=='.html' else t
+ if f==root/'assets/pause-v4.js':checked=checked.replace("const destination='https://apam-v4-production.pages.dev/mon-compte.html';",'')
  if f==root/'confidentialite.html':checked=checked.replace('Firebase Authentication (Google)','').replace('Cloudflare Pages et D1','')
  assert not re.search(r'\.pages\.dev|firebase|cloudflare|script\.google|BEGIN [^ ]*PRIVATE|AIza[A-Za-z0-9_-]{35}|__PAUSE_RELEASE__|(?i:préproduction)|document de travail|__Host-apam_session',checked),(f,'info')
  if f.suffix=='.html':
@@ -26,10 +27,9 @@ for p in ['admin','presidence','connexion-membres-password','espace-membres','in
  assert 'url=/mon-compte.html' in s and '<script' not in s
 page=(root/'mon-compte.html').read_text()
 assert page.count('href="https://apam-v4-production.pages.dev/mon-compte.html"')==1
-assert 'Même si tu avais un compte APAM' in page and '<form' not in page and 'type="password"' not in page
+assert 'Ouverture de l’application' in page and '<form' not in page and 'type="password"' not in page and 'Réserver un avion' not in page
 assert json.loads((root/'manifest.json').read_text())['start_url']=='/mon-compte.html'
 assert '{{' not in page and '__APP_CSS__' not in page
-assert re.findall('data-action="(.*?)"',page)==['home','news','club','account']
-assert 'F-GSZA' in page and 'F-GYJL' not in page
-assert 'https://openflyers.com/apam/' in page
+assert 'class="tabbar"' not in page
+assert json.loads((root/'release.json').read_text())['redirect'] is True
 print('references',n,'ok')

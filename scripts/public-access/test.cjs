@@ -19,35 +19,14 @@ const trigger=(name,args={})=>{let result;listeners[name]({...args,waitUntil:p=>
  }
  assert.equal(trigger('fetch',{request:{url:'https://openflyers.com/apam/',method:'GET'}}),undefined);
  assert.equal(trigger('fetch',{request:{url:origin+'/release.json',method:'GET'}}),undefined);
- let click,destination;
- const button={hidden:true,addEventListener:(_,cb)=>click=cb},notice={},storage={removeItem:k=>removed.push(k)};
- const ctx={window:{sessionStorage:storage,localStorage:storage},document:{querySelector:k=>k==='#refresh'?button:notice},navigator:{},location:{replace:k=>destination=k},AbortController,setTimeout,clearTimeout,fetch:async()=>Response.json(release)};
- const el=(id='')=>({id,dataset:{},textContent:id,focus(){},querySelector(){return el()},addEventListener(k,f){this[k]=f},setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]},classList:{toggle(){}}});
- const screens=['home','news','club','account'].map(el);
- const tabs=screens.map(s=>({...el(s.id),dataset:{action:s.id}}));
- const bySelector={'#refresh':button,'#status':notice,'#home':screens[0]};
- ctx.document.querySelector=k=>bySelector[k]??=el();
- ctx.document.querySelectorAll=k=>k==='.screen'?screens:k==='.tabbar button'?tabs:[];
- ctx.document.addEventListener=()=>{};
- ctx.document.documentElement=el();
- ctx.window.addEventListener=(name,cb)=>ctx.window[name]=cb;
- ctx.window.scrollTo=()=>{};
- ctx.matchMedia=()=>({matches:false});
- ctx.location.hash='';
- ctx.localStorage={getItem:()=>null,setItem:(key,value)=>{ctx.saved=value}};
+ let destination,onlineHandler;
+ const storage={removeItem:k=>removed.push(k)},notice={};
+ const ctx={window:{sessionStorage:storage,localStorage:storage,addEventListener:(name,cb)=>{if(name==='online')onlineHandler=cb}},document:{querySelector:k=>notice},navigator:{onLine:true},location:{replace:k=>destination=k,search:'?secret=never-forward',hash:'#admin'}};
  vm.runInNewContext(read('assets/pause-v4.js'),ctx);
- assert.equal(screens[0].hidden,false);
- for(const tab of tabs){
-  tab.click();ctx.window.hashchange();
-  assert.deepEqual(screens.filter(s=>!s.hidden).map(s=>s.id),[tab.dataset.action]);
-  assert.deepEqual(tabs.filter(t=>t['aria-current']),[tab]);
- }
- ctx.location.hash='#admin';ctx.window.hashchange();assert.equal(screens[0].hidden,false);
- bySelector['#theme'].value='dark';bySelector['#theme'].change();
- assert.equal(ctx.document.documentElement.dataset.theme,'dark');assert.equal(ctx.saved,'dark');
- assert.ok(!button.hidden&&removed.includes('apam_pin')&&!removed.includes('apam_carburant'));
- await click();assert.match(notice.textContent,/à jour/);
- ctx.fetch=async()=>Response.json({release:'nouvelle'});await click();assert.equal(destination,'/mon-compte.html?_v=nouvelle');
- ctx.fetch=async()=>{throw Error('offline')};await click();assert.match(notice.textContent,/impossible/);assert.equal(button.disabled,false);
- console.log('Navigation, thème, installation, reprise des anciens écrans, cache, 10 refus API simulés et mise à jour OK');
+ assert.equal(destination,'https://apam-v4-production.pages.dev/mon-compte.html');
+ assert.ok(removed.includes('apam_pin')&&!removed.includes('apam_carburant'));
+ destination=undefined;ctx.navigator.onLine=false;
+ vm.runInNewContext(read('assets/pause-v4.js'),{...ctx});assert.equal(destination,undefined);assert.match(notice.textContent,/Internet/);
+ ctx.navigator.onLine=true;onlineHandler();assert.equal(destination,'https://apam-v4-production.pages.dev/mon-compte.html');
+ console.log('Redirection directe, hors ligne, conservation carburant, 10 refus API et reprise du raccourci OK');
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -23,7 +23,14 @@ s=s[:s.index('  const preview =')] + """  if (['aeroclubapam.fr','www.aeroclubap
 
 """ + s[s.index('  const agent ='):]
 s=s.replace("APAM est installée. Ouvrez l’application pour accéder à votre compte.","APAM est installée. Ouvrez l’espace membres pour créer votre nouvel accès.")
-s=s.replace('  if (navigator.serviceWorker) navigator.serviceWorker.register("/sw.js").catch(() => {});','')
+# Do not offer installation of the historical origin. The guide links to the live app.
+s=s[:s.index('  let pending;')] + '''  if (navigator.standalone || browser.matchMedia?.("(display-mode: standalone)").matches) {
+    browser.location.replace("/mon-compte.html");
+  }
+}
+const installGuide = document.querySelector(".install-guide");
+if (installGuide) setupInstall(installGuide, window);
+'''+s[s.index('if (installGuide) setupInstall(installGuide, window);')+len('if (installGuide) setupInstall(installGuide, window);'):]
 s+="""\nif ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(()=>{});\n"""
 newjs='public-v4.'+digest(s.encode())+'.js'
 write('assets/'+newjs,s)
@@ -34,8 +41,10 @@ for p in out.glob('*.html'):
  s=s.replace("Retrouvez les publications publiques du bureau de l’APAM.","Suivez la vie de l’association et retrouvez les informations du bureau.")
  s=re.sub(r'<div class="news-list" data-posts-url=.*?</noscript>',"""<article class="feed-message"><div><h3>Le site du club fait peau neuve</h3><p>Le nouvel espace membres est accessible depuis l’application. Les réservations restent accessibles sur OpenFlyers.</p></div><a class="text-link" href="https://openflyers.com/apam/" rel="noreferrer">Réserver un avion <span aria-hidden="true">↗</span></a></article>""",s)
  s=s.replace('Réservez un avion sur OpenFlyers, consultez la flotte et suivez les nouvelles du club depuis votre écran d’accueil.','Réservez sur OpenFlyers, découvrez la flotte et contactez le club depuis votre écran d’accueil. Les anciens comptes doivent être recréés avec une adresse e-mail personnelle.')
- s=s.replace('Pour vérifier la version, ouvrez l’application puis allez dans <strong>Compte → Mise à jour</strong>.','Ouvrez l’application avec une connexion Internet et allez dans <strong>Compte → Vérifier la mise à jour</strong>. Inutile de la réinstaller.')
- if p.name=='install.html':s=s.replace('</head>','<link rel="manifest" href="/manifest.json"></head>')
+ s=s.replace('Pour vérifier la version, ouvrez l’application puis allez dans <strong>Compte → Mise à jour</strong>.','Ouvrez l’application avec une connexion Internet et allez dans <strong>Compte → Vérifier la mise à jour</strong>. Si ton raccourci provient de l’ancienne version, ouvre le nouvel espace membres dans Safari ou Chrome puis ajoute-le à ton écran d’accueil pour l’utiliser en mode application.')
+ if p.name=='install.html':s=re.sub(r'<button class="button light" id="install-action" hidden>.*?</button>','',s)
+ # Les liens publics ouvrent directement la production; l’ancienne PWA garde son URL de départ.
+ s=s.replace('href="mon-compte.html"','href="https://apam-v4-production.pages.dev/mon-compte.html"').replace('href="/mon-compte.html"','href="https://apam-v4-production.pages.dev/mon-compte.html"')
  s=re.sub(r'<p class="legal-notice">.*?</p>','<p class="legal-notice">Le nouvel espace membres nécessite une réinscription par e-mail et une validation du bureau. Les réservations sur OpenFlyers restent accessibles.</p>',s)
  s=s.replace(' La direction de la publication reste à valider avant la mise en ligne.','')
  s=s.replace('Cette préproduction est hébergée sur <strong>Cloudflare Pages</strong>. Le code source est conservé sur GitHub.','Ce site est hébergé par <strong>GitHub Pages</strong>, un service de GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis. <a href="https://support.github.com/">Contacter GitHub</a>.')
@@ -73,5 +82,5 @@ for f in sorted(out.rglob('*')):
  if f.is_file():h.update(str(f.relative_to(out)).encode()+b'\0'+f.read_bytes())
 release=h.hexdigest()[:16]
 for f in ['sw.js','assets/pause-v4.js','mon-compte.html']:write(f,(out/f).read_text().replace('__PAUSE_RELEASE__',release))
-write('release.json',json.dumps(dict(version='4.0.0',release=release,maintenance=True))+'\n')
+write('release.json',json.dumps(dict(version='4.0.0',release=release,maintenance=False,redirect=True))+'\n')
 print('Release',release)
