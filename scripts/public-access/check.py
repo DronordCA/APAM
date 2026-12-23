@@ -6,7 +6,8 @@ n=0
 for f in root.rglob('*'):
  if f.is_dir() or f.suffix in ('.png','.otf'):continue
  t=f.read_text()
- assert not re.search(r'\.pages\.dev|firebase|cloudflare|script\.google|BEGIN [^ ]*PRIVATE|AIza[A-Za-z0-9_-]{35}|__PAUSE_RELEASE__|(?i:préproduction)|document de travail|__Host-apam_session',t),(f,'info')
+ checked=t.replace('href="https://apam-v4-production.pages.dev/mon-compte.html"','') if f==root/'mon-compte.html' else t
+ assert not re.search(r'\.pages\.dev|firebase|cloudflare|script\.google|BEGIN [^ ]*PRIVATE|AIza[A-Za-z0-9_-]{35}|__PAUSE_RELEASE__|(?i:préproduction)|document de travail|__Host-apam_session',checked),(f,'info')
  if f.suffix=='.html':
   assert '/api/' not in t and 'name="password"' not in t
   if 'class="site-header"' in t:assert 'Installer l’application' in t and 'Ouvrir l’application' in t
@@ -23,6 +24,7 @@ for p in ['admin','presidence','connexion-membres-password','espace-membres','in
  s=(root/(p+'.html')).read_text()
  assert 'url=/mon-compte.html' in s and '<script' not in s
 page=(root/'mon-compte.html').read_text()
+assert page.count('href="https://apam-v4-production.pages.dev/mon-compte.html"')==1
 assert 'Maintenance en cours' in page and '<form' not in page and 'type="password"' not in page
 assert json.loads((root/'manifest.json').read_text())['start_url']=='/mon-compte.html'
 assert '{{' not in page and '__APP_CSS__' not in page

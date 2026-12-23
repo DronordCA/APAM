@@ -1,5 +1,5 @@
 // Recette de la liaison Pages Functions + D1 avant la bascule du site.
-// Ne servir aucun doublon du site ni service worker sur pages.dev. Shell de recette facultatif.
+// Ne servir aucun doublon du site ni service worker sur pages.dev. Shell de recette accessible, serveur verrouillé sans configuration.
 import {mkdirSync,writeFileSync,copyFileSync,rmSync,readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {verifyProductionFirebase} from './verify-production-firebase.js';
@@ -17,7 +17,7 @@ const out='dist-access-check';
 rmSync(out,{recursive:true,force:true});
 mkdirSync(out,{recursive:true});
 const pilot=Boolean(process.env.APAM_PILOT_UID&&process.env.APAM_PILOT_EMAIL);
-if(pilot){
+{
  // Ne conserver que le shell membre, les ressources locales et la version.
  // Aucun service worker, manifeste d'installation, ni formulaire public.
  for(const file of ['mon-compte.html','assets/apam-v4/app.css','assets/apam-v4/app.js','assets/apam-v4/icons.js','release.json','icon-180x180.png']){
@@ -40,4 +40,4 @@ writeFileSync(out+'/index.html',`<!doctype html><html lang="fr"><meta charset="u
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>APAM · Accès membres</title>
 <style>body{font:1.05rem/1.5 system-ui;background:#f7f6f2;color:#1b1a18;padding:10vh 24px;max-width:34rem;margin:auto}h1{line-height:1.1;letter-spacing:-.04em}a{color:#1555a8;font-weight:600}</style>
-<main><h1>Espace membres en maintenance</h1><p>Vous pouvez toujours consulter la flotte et réserver un avion depuis l’application du club.</p><a href="https://aeroclubapam.fr/mon-compte.html">Ouvrir APAM</a>${pilot?'<p><a href="/mon-compte.html">Accès de vérification administrateur</a></p>':''}</main></html>`);
+<main><h1>Espace membres en maintenance</h1><p>Vous pouvez toujours consulter la flotte et réserver un avion depuis l’application du club.</p><a href="https://aeroclubapam.fr/mon-compte.html">Ouvrir APAM</a><p><a href="/mon-compte.html">Se connecter · Accès administrateur</a></p></main></html>`);
