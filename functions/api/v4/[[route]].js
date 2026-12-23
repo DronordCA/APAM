@@ -43,7 +43,7 @@ export async function onRequest({request:req,env}){try{
  // A label is not a substitute for a dedicated database and a verified key.
  const host=url.hostname,previewHost=host==='apam-v4-preview.pages.dev'||host.endsWith('.apam-v4-preview.pages.dev');
  // Release gate: exact stable production host, pinned Firebase, proven first admin.
- // All deployment aliases and the static public origin remain denied.
+ // Deployment aliases remain denied; the official domains share the same production database.
  let pilot=false;
  if(!previewHost){
   const production=['aeroclubapam.fr','www.aeroclubapam.fr','apam-v4-production.pages.dev'].includes(host);
@@ -52,13 +52,13 @@ export async function onRequest({request:req,env}){try{
   if(marker?.value!=='production'||!await first(db,'SELECT id FROM tank WHERE id=1'))
    fail(503,'Base de production non validée.');
   const uid=env.APAM_PILOT_UID,email=env.APAM_PILOT_EMAIL;
-  const configured=host==='apam-v4-production.pages.dev'&&typeof uid==='string'&&/^[A-Za-z0-9_-]{10,128}$/.test(uid)&&
+  const configured=production&&typeof uid==='string'&&/^[A-Za-z0-9_-]{10,128}$/.test(uid)&&
     typeof email==='string'&&email===email.trim().toLowerCase()&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)&&
     env.FIREBASE_PROJECT_ID===PROD_ID&&Boolean(env.FIREBASE_API_KEY?.trim());
   const closed=Boolean(await first(db,"SELECT key FROM settings WHERE key IN ('pilot_closed','accounts_closed') AND value='1'"));
   const ready=configured&&!closed&&Boolean(await first(db,"SELECT m.uid FROM members m JOIN audit a ON a.actor=m.uid AND a.target=m.uid AND a.action='admin.bootstrap' WHERE m.uid=? AND m.email=? AND m.role='admin' AND m.state='active' LIMIT 1",uid,email));
   if(method==='GET'&&path==='health')return json({ok:true,accounts:ready?'open':'closed'});
-  if(!configured||closed)fail(503,'Espace membres en maintenance.');
+  if(!configured||closed||(!ready&&host!=='apam-v4-production.pages.dev'))fail(503,'Espace membres en maintenance.');
   pilot=!ready;
   if(pilot){
    const allowed=method==='POST'?['login','resend','reset','logout'].includes(path):

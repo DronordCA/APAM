@@ -117,7 +117,13 @@ test('Ouverture production : inscription vérifiée, attente de validation et pe
  assert.equal((await call('admin',undefined,active)).status,403);
  assert.equal((await call('member',{uid,role:'member',state:'suspended'},active)).status,403);
  assert.equal((await call('fuel',{id:crypto.randomUUID(),kind:'flight',reg:'F-GSZA',litres:1},active)).status,409);
- for(const h of ['https://aeroclubapam.fr','https://old.apam-v4-production.pages.dev'])assert.equal((await call('data',undefined,active,h)).status,503);
+ for(const h of ['https://aeroclubapam.fr','https://www.aeroclubapam.fr']){
+  assert.deepEqual(await (await call('health',undefined,null,h)).json(),{ok:true,accounts:'open'});
+  assert.equal((await call('data',undefined,active,h)).status,200);
+  assert.equal((await call('data',undefined,null,h)).status,401);
+  assert.equal((await onRequest({env,request:new Request(h+'/api/v4/profile',{method:'POST',headers:{Origin:origin,Cookie:active,'Content-Type':'application/json'},body:JSON.stringify({name:'Cross origin'})})})).status,403);
+ }
+ assert.equal((await call('data',undefined,active,'https://old.apam-v4-production.pages.dev')).status,503);
  db.exec("INSERT INTO settings VALUES('accounts_closed','1')");
  assert.equal((await call('data',undefined,active)).status,503);
  assert.equal((await call('register',p)).status,503);
