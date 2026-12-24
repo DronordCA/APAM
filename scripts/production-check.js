@@ -39,6 +39,8 @@ for(const file of readdirSync(out).filter(f=>f.endsWith('.html')&&f!=='mon-compt
 }
 // Compatibilité avec un ancien document de transition encore ouvert : rester sur l’origine.
 writeFileSync(out+'/assets/pause-v4.js',"if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(()=>{});location.replace('/mon-compte.html');\n");
+// Static pages and assets remain unlimited; only these backend routes invoke Functions.
+writeFileSync(out+'/_routes.json',JSON.stringify({version:1,include:['/api/*','/mon-compte.html'],exclude:[]})+'\n');
 const headers=readFileSync(out+'/_headers','utf8');
 writeFileSync(out+'/_headers',headers+'\nhttps://:project.pages.dev/*\n  X-Robots-Tag: noindex\nhttps://:version.:project.pages.dev/*\n  X-Robots-Tag: noindex\n/mon-compte.html\n  X-Robots-Tag: noindex\n/mon-compte\n  X-Robots-Tag: noindex\n/assets/pause-v4.js\n  Cache-Control: no-store\n/verification.json\n  Cache-Control: no-store\n');
 // Vérification supplémentaire : le portail historique ne doit plus être livré.

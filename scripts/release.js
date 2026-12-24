@@ -1,6 +1,6 @@
 import fs from 'node:fs';import crypto from 'node:crypto';
 // Run from repository root. Fingerprint content, not date; deterministic on rerun.
-const files=['mon-compte.html','assets/apam-v4/app.js','assets/apam-v4/icons.js','assets/apam-v4/demo.js','assets/apam-v4/app.css','manifest.json','sw.template.js','functions/api/v4/[[route]].js','db/001.sql'];
+const files=['mon-compte.html','assets/apam-v4/app.js','assets/apam-v4/icons.js','assets/apam-v4/demo.js','assets/apam-v4/app.css','manifest.json','sw.template.js','functions/api/v4/[[route]].js','functions/mon-compte.html.js','db/001.sql'];
 const old=fs.existsSync('release.json')?JSON.parse(fs.readFileSync('release.json')).release:null;
 const norm=s=>old?s.replaceAll(old,'__RELEASE__'):s;
 const release=crypto.createHash('sha256').update(files.map(f=>f+'\n'+norm(fs.readFileSync(f,'utf8'))).join('\n')).digest('hex').slice(0,16);
