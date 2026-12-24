@@ -21,4 +21,4 @@ Les sources V1 à V3, la boutique, les scripts Google historiques et OneSignal n
 ## Zoom
 La PWA installée verrouille les gestes de grossissement de page (pinch et double tap) : viewport dynamique, touch-action pan-x pan-y et interception des gestes multi-doigts WebKit. Les champs gardent une taille de 16 px sur tactile. Safari en mode navigateur garde le zoom pour l'accessibilité ; le zoom d'accessibilité du système n'est pas désactivé. Vérifier physiquement sur iOS ; WebKit peut imposer son propre comportement.
 
-Le chemin historique /mon-compte.html est servi sans redirection par une Function qui lit une copie statique du shell dans /assets/apam-v4/shell.txt. Le build reproduit le même mécanisme dans les deux environnements.
+Le chemin historique /mon-compte.html est servi sans redirection par une Function contenant le shell exact généré par le build (scripts/generated-shell.js). Le build intègre le même mécanisme dans les deux environnements.

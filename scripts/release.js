@@ -7,3 +7,5 @@ const release=crypto.createHash('sha256').update(files.map(f=>f+'\n'+norm(fs.rea
 for(const f of files.filter(x=>x.endsWith('.html')||x.endsWith('/app.js'))){fs.writeFileSync(f,norm(fs.readFileSync(f,'utf8')).replaceAll('__RELEASE__',release))}
 fs.writeFileSync('sw.js',fs.readFileSync('sw.template.js','utf8').replaceAll('__RELEASE__',release));fs.writeFileSync('release.json',JSON.stringify({version:'4.0.0',release},null,2)+'\n');
 const inline=fs.readFileSync('mon-compte.html','utf8').match(/<script>(.*?)<\/script>/s)[1];const h=crypto.createHash('sha256').update(inline).digest('base64');const headers=fs.readFileSync('_headers','utf8').replace(/sha256-(?:__INLINE_HASH__|[A-Za-z0-9+/=]+)/g,'sha256-'+h);fs.writeFileSync('_headers',headers);console.log(release);
+
+fs.writeFileSync('scripts/generated-shell.js','// Généré par le build, ne pas modifier.\nexport default '+JSON.stringify(fs.readFileSync('mon-compte.html','utf8'))+';\n');

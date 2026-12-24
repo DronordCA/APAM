@@ -64,7 +64,7 @@ if(preview){
  // Do not redirect test users to production from a historic cached bridge.
  if(!readFileSync(out+'/install.html','utf8').includes('src="/assets/images/qr-preview.svg"')||readFileSync(out+'/contact.html','utf8').includes('action="https://formsubmit.co/')||!readFileSync(out+'/mon-compte.html','utf8').includes('APAM TEST'))throw Error('Isolation visuelle du test incorrecte.');
 }
-// Internal static representation used by the historical entry Function; .txt avoids HTML redirects.
-copyFileSync(out+'/mon-compte.html',out+'/assets/apam-v4/shell.txt');
+// Embed the exact static shell in the compatibility Function at Pages build time.
+writeFileSync('scripts/generated-shell.js','// Généré par le build, ne pas modifier.\nexport default '+JSON.stringify(readFileSync(out+'/mon-compte.html','utf8'))+';\n');
 
 }
