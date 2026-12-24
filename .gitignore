@@ -13,3 +13,7 @@ exports/
 *.sqlite*
 dist-public/
 dist-access-check/
+dist-preview-ready/
+__pycache__/
+*.pyc
+.pytest_cache/

@@ -380,3 +380,5 @@
   .radio-dial span:nth-child(6) { animation-delay:.73s }
   .radio-dial span:nth-child(7) { animation-delay:.79s }
 }
+
+.apam-preview-label{position:fixed;bottom:12px;left:12px;z-index:1000;background:#895500;color:#fff;border-radius:99px;padding:6px 12px;font:700 12px system-ui,sans-serif;pointer-events:none}

@@ -1,6 +1,7 @@
 import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
-import {readdirSync,appendFileSync} from 'node:fs';
+import {rmSync,renameSync,writeFileSync} from 'node:fs';
+import {assemblePages} from './assemble-pages.js';
 
 // The Firebase Console identifies this one isolated test project by both values.
 // Identity Toolkit's legacy public config endpoint can return the project number
@@ -41,9 +42,11 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  try{
   validatePreviewEnvironment(process.env);
   await verifyFirebaseProject(process.env);
-  const files=readdirSync('tests').filter(f=>f.endsWith('.test.js')).map(f=>'tests/'+f);
-  execFileSync(process.execPath,['--test',...files],{stdio:'inherit'});
-  execFileSync(process.execPath,['scripts/build-public.js'],{stdio:'inherit'});
-  appendFileSync('dist/_headers','\n/*\n  X-Robots-Tag: noindex, nofollow\n');
+  execFileSync('npm',['run','build:closed'],{stdio:'inherit'});
+  const commit=process.env.CF_PAGES_COMMIT_SHA;
+  if(!/^[0-9a-f]{40}$/.test(commit||''))throw Error('Révision Git de test absente.');
+  assemblePages('dist-preview-ready',{preview:true});
+  writeFileSync('dist-preview-ready/verification.json',JSON.stringify({commit,firebaseProjectVerified:true,environment:'preview'})+'\n');
+  rmSync('dist',{recursive:true,force:true});renameSync('dist-preview-ready','dist');
  }catch(e){console.error('Préproduction refusée : '+(e.status?'tests ou compilation en échec.':e.message));process.exitCode=1}
 }

@@ -1,5 +1,5 @@
 /* APAM V4. Same URL and scope as V3; never cache authenticated data. */
-const RELEASE='cad632cf75b3b801',CACHE='apam-v4-'+RELEASE;
+const RELEASE='12fde1ae0e1d4e30',CACHE='apam-v4-'+RELEASE;
 const SHELL=['/mon-compte.html','/assets/apam-v4/app.css?v='+RELEASE,'/assets/apam-v4/app.js?v='+RELEASE,'/assets/apam-v4/icons.js?v='+RELEASE];
 self.addEventListener('install',e=>{e.waitUntil((async()=>{const legacy=(await caches.keys()).some(k=>k.startsWith('apam-cache-'))||Boolean(await caches.match('/assets/pause-v4.js',{ignoreSearch:true}));const c=await caches.open(CACHE);await c.addAll(SHELL.map(u=>new Request(u,{cache:'reload'})));if(legacy)await self.skipWaiting()})())});
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k!==CACHE&&(k.startsWith('apam-cache-')||k.startsWith('apam-v4-')))await caches.delete(k);await self.clients.claim()})()));
