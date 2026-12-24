@@ -13,10 +13,10 @@ export async function onRequest({request,env}){
  };
  if(!['GET','HEAD'].includes(request.method))return new Response('Méthode non autorisée.',{status:405,headers:{...headers,Allow:'GET, HEAD','Content-Type':'text/plain; charset=utf-8'}});
  try{
-  // ASSETS is the static deployment, not an external request. Use the
-  // extensionless path to avoid Pages' automatic canonical HTML redirect.
-  // Do not forward credentials or query parameters to the static asset.
-  const asset=await env.ASSETS.fetch(new Request(new URL('/mon-compte',request.url),{redirect:'error'}));
+  // The shared assembler creates a plain-text copy of the exact HTML shell.
+  // Cloudflare cannot canonicalize a .txt asset as an HTML path. No external
+  // fetch, session forwarding or redirect.
+  const asset=await env.ASSETS.fetch(new Request(new URL('/assets/apam-v4/shell.txt',request.url),{redirect:'error'}));
   if(asset.status!==200)throw Error('Shell indisponible');
   const html=await asset.text();
   if(!html.includes('/assets/apam-v4/app.js?v=')||html.includes('pause-v4.js'))throw Error('Shell incorrect');
