@@ -9,7 +9,7 @@ import {demoApi,demoRole} from '../assets/apam-v4/demo.js';
 const source=fs.readFileSync(new URL('../assets/apam-v4/app.js',import.meta.url),'utf8')
  .replace(/^import .*?;\n/,'')
  .replace(/const demo=\[.*?;\nconst demoModule=.*?;\n/s,'const demo=false;\nconst demoModule=null;\n')
- .split("\nif(productionHost)await syncAccess();")[0];
+ .split("\nconfigureNativeViewport(window,document,navigator);")[0];
 function harness(){
  const attrs=new Map(),controlAttrs=new Map(),count={textContent:'12'};
  const button={dataset:{action:'like:test-post'},classList:{toggle:(name,value)=>{button[name]=value}},setAttribute:(k,v)=>controlAttrs.set(k,v),removeAttribute:k=>controlAttrs.delete(k),querySelector:()=>count};
@@ -130,4 +130,19 @@ test('Parcours de réinscription et remplissage natif des identifiants',()=>{
  assert.doesNotMatch(h.run('login()'),/type="password"/);
  h.run("pilot=true;loginMode='login'");
  assert.doesNotMatch(h.run('login()'),/Créer mon nouvel accès/);
+});
+
+test('PWA autonome : bloque le zoom de page, permet le scroll et préserve le zoom du navigateur',()=>{
+ const scope={};vm.createContext(scope);
+ const start=source.indexOf('function configureNativeViewport('),end=source.indexOf('const VERSION=',start);
+ vm.runInContext(source.slice(start,end)+';this.configureNativeViewport=configureNativeViewport;',scope);
+ const records=()=>{const listeners={},classes=[],meta=[];return {listeners,classes,meta,doc:{documentElement:{classList:{add:v=>classes.push(v)}},querySelector:()=>({setAttribute:(k,v)=>meta.push([k,v])}),addEventListener:(n,cb,opts)=>listeners[n]={cb,opts}}}};
+ const browser=records();scope.configureNativeViewport({matchMedia:()=>({matches:false})},browser.doc,{standalone:false});assert.deepEqual(browser.classes,[]);assert.deepEqual(browser.listeners,{});
+ for(const ios of [true,false]){
+  const pwa=records();scope.configureNativeViewport({matchMedia:()=>({matches:!ios})},pwa.doc,{standalone:ios});assert.deepEqual(pwa.classes,['native-viewport']);assert.match(pwa.meta[0][1],/maximum-scale=1,user-scalable=no/);
+  let stopped=0;const event=touches=>({touches,cancelable:true,preventDefault:()=>stopped++});
+  pwa.listeners.touchmove.cb(event([1]));assert.equal(stopped,0);
+  pwa.listeners.touchmove.cb(event([1,2]));assert.equal(stopped,1);assert.equal(pwa.listeners.touchmove.opts.passive,false);
+  for(const type of ['gesturestart','gesturechange','gestureend'])pwa.listeners[type].cb(event([]));assert.equal(stopped,4);
+ }
 });

@@ -357,3 +357,11 @@ html,button,a,summary{touch-action:manipulation}
 .login-transition p,.verification-card p{margin:0;color:var(--text2);font-size:.94rem;line-height:1.5;overflow-wrap:anywhere}
 .login-transition .secondary{width:100%;display:flex;gap:8px;align-items:center;justify-content:space-between}
 .login-privacy,.login-footer{font-size:.83rem;line-height:1.45}
+
+/* PWA installée : scroll normal, sans double-tap zoom ni pinch de page.
+   Le navigateur conserve son zoom et l’agrandissement système reste possible. */
+html.native-viewport,html.native-viewport body,html.native-viewport button,html.native-viewport a,html.native-viewport summary{touch-action:pan-x pan-y}
+@media(pointer:coarse){
+ .field input:not([type=file]),.field textarea,.field select,.comment-form input,.login .field input{font-size:16px}
+}
+.apam-preview-label{position:fixed;top:calc(env(safe-area-inset-top,0px) + 4px);right:8px;z-index:100;background:#895500;color:#fff;border-radius:99px;padding:3px 9px;font-size:10px;font-weight:700;pointer-events:none}

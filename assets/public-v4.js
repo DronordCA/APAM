@@ -116,6 +116,12 @@ if (contact) {
   contact.addEventListener("submit", async event => {
     event.preventDefault();
     if (!contact.reportValidity()) return;
+    if (document.documentElement.dataset.environment === "preview") {
+      const status = contact.querySelector(".form-status");
+      status.hidden = false;
+      status.textContent = "Test réussi : aucun message réel n’a été envoyé.";
+      return;
+    }
     const button = contact.querySelector("button[type=submit]");
     const status = contact.querySelector(".form-status");
     if (button.disabled) return;
