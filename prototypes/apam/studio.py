@@ -69,10 +69,12 @@ def rounded(dx,dy,w,h):
  x=x*(x>0);y=y*(y>0);return x*x+y*y<9
 stripe=(.005,.058,.41)
 base=color(mix.outputs[0],(D<119)*(D>70)*(U>247)*(U<397),(.79,.815,.84))
-base=color(base,(D<115)*(U+Y*22>396)*(D>88),stripe)
+base=color(base,U>460,(.79,.815,.84))
+base=color(base,(U>460)*((D>122)*(D<125)+(D>129)*(D<132)),stripe)
+base=color(base,(D<115)*(U+Y*19>399)*(D>88),stripe)
 base=color(base,(U<70)*(D<47),stripe)
 def panes(p):
- return rounded(U-276+(D-105)*.26,D-105,20+p,10+p)+rounded(U-322-(D-105)*.14,D-105,21+p,11+p)+((U-(D-105)*.3>355-p)*(U+Y*28<396+p)*(D<113+p)*(D>85-p))+((U>217)*(U<246+p)*(D<112+p)*(D>83))
+ return rounded(U-276+(D-105)*.26,D-105,20+p,10+p)+rounded(U-322-(D-105)*.14,D-105,21+p,11+p)+((U-(D-105)*.41>359-p)*(U+Y*30<394+p)*(D<112+p)*(D>82-p))+((U>217)*(U<246+p)*(D<112+p)*(D>83))
 base=color(base,panes(1.3),(.012,.016,.023))
 base=color(base,panes(0),(.032,.076,.104))
 link(base,surface(paint)['Base Color']);link((panes(0)*(-.125)+.25).x,surface(paint)['Roughness'])
@@ -86,7 +88,8 @@ def shell(u,v,d=.002):
  for a,e in zip(sections,sections[1:]):
   if a[0]<=u<=e[0]:
    t,bot,w=[l+(h-l)*(u-a[0])/(e[0]-a[0]) for l,h in zip(a[1:],e[1:])]
-   return ((u-306)*.0148,-w*max(.0001,1-abs((2*v-bot-t)/(bot-t))**(2/.73))**(.73/2)-d,(207-v)*.0148)
+   exponent=.62 if u>=352 else .73
+   return ((u-306)*.0148,-w*max(.0001,1-abs((2*v-bot-t)/(bot-t))**(2/exponent))**(exponent/2)-d,(207-v)*.0148)
 seam=mat('536173');chrome=mat('bbc9cd');coat(chrome,.93,.145)
 for u0,v0,v1 in [(299,92,149),(350,92,149),(399,109,153),(442,112,148),(212,110,149),(119,107,140)]:
  curve([shell(u0,v) for v in range(v0,v1)],.0027,seam)
@@ -101,8 +104,6 @@ for u0,v0,v1 in [(302,118,149),(347,118,149),(401,109,154),(440,112,148),(210,10
   fs.extend([(k+j,k+(j+1)%8,k+8) for j in range(8)])
 mesh=b.data.meshes.new('Rivets');mesh.from_pydata(vs,[],fs);o=b.data.objects.new('Rivets',mesh);s.collection.objects.link(o);finish(o,chrome)
 for sign in [-1,1]:
- oval(2.354,sign*.199,1.256,.065,.112,.073,black)
- for z in [1.232,1.26,1.288]:rod((2.417,sign*.13,z),(2.417,sign*.267,z),.0035,steel)
  rod((1.617,sign*.13,.77),(1.537,sign*.15,.571),.039,chrome)
  rod((1.537,sign*.15,.571),(1.53,sign*.15,.559),.032,black)
  rod((1.65,sign*.11,.16),(1.65,sign*.119,.16),.045,chrome)
@@ -246,6 +247,25 @@ rod((1.655,-.115,.16),(1.655,-.123,.16),.035,chrome)
 for d in [-1,1]:
  rod((1.653,d*.135,.165),(1.63,d*.078,.392),.019,chrome)
  rod((1.653,d*.135,.165),(1.653,d*.091,.165),.023,steel)
+# Rolled inlet lips, recessed cooling fins and lower induction duct.
+nose=159*.0148
+hub=86*.0148
+def inlet(y,z,w,h,x):
+ def edge(scale,offset):
+  def rounded(t):return m.copysign(abs(t)**.68,t)
+  return [(x+offset,y+w*scale*rounded(m.cos(i*m.pi/32)),z+h*scale*rounded(m.sin(i*m.pi/32))) for i in range(64)]
+ skin([edge(1.12,-.081),edge(1.09,-.024),edge(1,.005),edge(.94,.009)],foil)
+ skin([edge(.92,.010),edge(.86,.012)],black)
+ for j in range(-2,3):
+  a=w*(.76-.043*j*j)
+  rod((x+.014,y-a,z+j*h*.285),(x+.014,y+a,z+j*h*.285),.0026,steel)
+for d in [-1,1]:
+ inlet(d*.241,hub+.021,.088,.063,nose)
+ # Propeller screw heads
+ for k in range(4):
+  angle=(k+.5)*m.pi/4
+  oval(nose+.132,d*.143*m.cos(angle),hub+.143*m.sin(angle),.006,.006,.006,chrome)
+inlet(0,hub-.205,.104,.043,nose-.016)
 # Directional task lighting in the bay
 for x in [-5,1.6]:
  spot=b.data.lights.new('Projecteur','SPOT')
@@ -255,7 +275,7 @@ for x in [-5,1.6]:
  fixture.rotation_euler=(V((x-.42,.13,.41))-fixture.location).to_track_quat('-Z','Y').to_euler()
 b.ops.object.camera_add()
 cam=b.context.object;s.camera=cam
-shots=[((8.85,-11.9,.565),(-.18,0,1.38),49),((8.1,-5.35,1.29),(.72,0,1.23),62),((-6.4,-7.4,2.55),(-2.37,0,1.45),55),((14.7,0,1.0),(0,0,1.48),43)]
+shots=[((8.85,-11.9,.565),(-.18,0,1.38),49),((6.7,-4.15,2.24),(1.21,0,1.22),54),((-6.4,-7.4,2.55),(-2.37,0,1.45),55),((14.7,0,1.0),(0,0,1.48),43)]
 s.use_nodes=True
 nt=s.node_tree;nt.nodes.clear()
 src=nt.nodes.new('CompositorNodeRLayers')
@@ -268,3 +288,4 @@ for i in map(int,os.getenv('SHOTS','0').split(',')):
  cam.data.dof.use_dof=True;cam.data.dof.focus_distance=v.length-.6;cam.data.dof.aperture_fstop=6.3
  s.render.filepath=os.path.abspath('studio-'+str(i)+'.webp')
  b.ops.render.render(write_still=True)
+

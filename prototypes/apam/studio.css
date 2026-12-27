@@ -56,3 +56,12 @@ footer{bottom:max(2.7svh,env(safe-area-inset-bottom));font-size:12px;color:#b1bb
 @media(min-aspect-ratio:5/4) and (max-aspect-ratio:17/10){
  #profil img,#derive img{height:min(100svh,70vw)}
 }
+
+dialog{background:#070a0e;border:0;padding:0;width:100%;max-width:none;height:100%;max-height:none;color:white}
+dialog[open]{display:flex;flex-direction:column}
+.detail{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+.detail img{object-fit:contain;mask-image:none;cursor:zoom-in}
+.detail.zoom img{width:max(1440px,min(200%,300dvh));height:auto;min-height:100%;cursor:zoom-out}
+.controls{display:flex;justify-content:center;gap:8px;padding:12px 0 max(16px,env(safe-area-inset-bottom))}
+button{background:#192330;color:white;font:inherit;min-width:44px;min-height:44px;border:1px solid #ffffff30;border-radius:24px;padding:0 12px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ice);color:#070a0e}
