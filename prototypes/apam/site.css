@@ -116,3 +116,51 @@ a:focus-visible,summary:focus-visible{outline:3px solid var(--focus);outline-off
  .hero{min-height:max(680px,100svh)}.hero-inner{padding-top:125px;padding-bottom:20px}.hero h1{font-size:clamp(4.5rem,17vw,6.3rem)}.hero p{margin:22px 0}.hero-photo img{object-position:52% center}.hero-foot{grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-top:30px}.scroll-link{display:none}.position{font-size:.72rem}.coordinates{font-size:.72rem}.actions{gap:9px}.hero .button{padding:10px 13px;gap:10px}.fleet-switch a{display:grid;gap:2px;padding-right:6px;align-content:center;font-size:.91rem}.fleet-switch small{font-size:.69rem}.plane-stage{height:250px}.plane-caption{grid-template-columns:minmax(0,1fr)}.plane-caption .button{grid-column:auto}.journey{padding-block:20px}.footer-inner{align-items:flex-start;flex-direction:column}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation:none!important;transition:none!important}}
+
+/* Les trois profils partagent un cadre et une ligne d’horizon. */
+.plane-stage{grid-template:100% / 100%;isolation:isolate}
+.plane-stage img{min-height:0;min-width:0;max-height:100%;width:100%;height:100%;object-fit:contain}
+#cessna172 .plane-stage img{width:78%}
+.plane-number{font-size:min(32vw,48svh,32rem)}
+.fleet{padding-bottom:0}
+.runway{padding-bottom:70px}
+@media(prefers-reduced-motion:no-preference){
+ .filming .takeoff{height:165svh;background:var(--dark)}
+ .filming .hero{position:sticky;top:0;height:100svh;min-height:0;overflow:clip}
+ .filming .hero-photo img{animation:none;transform-origin:62% 49%}
+ .filming .hero-inner{min-height:100%;padding-top:clamp(115px,20svh,220px)}
+ .filming .hero h1{font-size:min(12vw,19svh,11rem)}
+ .filming .hero-foot{margin-top:24px}
+ .filming .hero-copy{max-width:850px}
+ .filming .discover{position:relative;background:var(--paper)}
+ .tracking .runway{height:310svh;padding:0}
+ .tracking .fleet-selector{position:sticky;top:0;height:100svh;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);padding-block:3svh 4svh}
+ .tracking .fleet-switch{position:relative;z-index:2}
+ .tracking .fleet-switch:after{content:"";position:absolute;inset:auto 0 -1px;height:3px;background:var(--blue);transform-origin:left;transform:scaleX(var(--progress,0))}
+ .tracking .fleet-switch a[aria-selected=true]{border-color:transparent}
+ .tracking .plane{grid-area:2/1;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto}
+ .tracking .plane[hidden]{display:none}
+ .tracking .plane-stage{height:100%;background:transparent}
+ .tracking .plane-stage img{animation:none;filter:drop-shadow(0 15px 13px var(--shadow))}
+ .tracking .plane-caption{min-height:110px}
+ .tracking .plane-number{font-size:min(35vw,54svh,36rem)}
+ .tracking .plane[aria-hidden=true]{pointer-events:none}
+ .tracking .plane-caption span{display:inline-block}
+ .tracking .plane-stage:before{content:"";position:absolute;inset:50% 0 auto;height:1px;background:var(--line);z-index:-2}
+ .tracking .plane-stage:after{content:"";position:absolute;inset:auto 0 0;height:10px;background:repeating-linear-gradient(90deg,var(--muted) 0 1px,transparent 1px 2%);opacity:.48}
+ @media(max-width:850px){
+  .filming .hero h1{font-size:min(16.7vw,15svh)}
+  .filming .hero-inner{padding-top:18svh}
+  .tracking .plane-caption{min-height:195px}
+  .tracking .plane-number{font-size:42vw;align-items:start;padding-top:5svh}
+  .tracking .plane-stage img{width:112%;max-width:112%}
+  .tracking #cessna172 .plane-stage img{width:96%}
+  .tracking .plane-stage{overflow:visible}
+  .tracking .plane-stage:before{display:none}
+ }
+ @media(max-width:480px){
+  .tracking .plane-stage img{width:105%;max-width:105%}
+  .tracking .plane-caption{min-height:224px;padding-block:18px;gap:9px}
+  .tracking .plane-number{font-size:43vw}
+ }
+}

@@ -15,3 +15,8 @@
 `npm run build:closed` : 72 tests passés, 374 références vérifiées ; assemblage de préproduction et copie du prototype effectués localement. Deux nouveaux tests vérifient l'isolation des fichiers, les références locales, l'absence de formulaire et de réseau applicatif, ainsi que la présence de la réduction de mouvement. Le prototype n'est ajouté qu'après vérification de l'environnement de test par `build-preview.js`. Les essais sur iPhone réel, mesure sur réseau ralenti et audit automatisé complet d'accessibilité restent à effectuer avant une promotion.
 
 Déploiement APAM Test réussi ; contrôle visuel du hero, de la page complète et de l'archive chargée dans le navigateur bureau, sélection des deux autres avions testée. Ajustement suivant : préchargement de Swiss, contraste du hero renforcé et taille de fréquence adaptée aux petits écrans. Aucun test iPhone physique.
+
+## Défilement cinématique et flotte
+
+Le défilement natif pilote un rapprochement de la photo puis le passage entre les trois avions. Les onglets assurent un accès direct. Avec réduction de mouvement ou dans une fenêtre courte, les onglets fonctionnent sans séquence imposée. Sans JavaScript les trois profils sont accessibles dans le document.
+Le profil du F-GBQH est une illustration générée à partir de C172.png (vitres, contours et livrée reconstitués), exclusivement dans ce prototype. Les deux autres profils sont ceux du dépôt. Aucun modèle 3D. Recette locale du build fermé réussie (72 tests). Reste à contrôler sur iPhone physique.
