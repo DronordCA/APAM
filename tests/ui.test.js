@@ -163,3 +163,15 @@ test('Atelier APAM : l’action principale et le tableau de bord restent identif
  assert.match(css,/\.field :is\(input,textarea,select\):focus-visible/);
  assert.doesNotMatch(css,/https?:\/\//);
 });
+
+test('Revue design : contraste des textes secondaires et actions principales opaques',()=>{
+ const css=fs.readFileSync(new URL('../assets/apam-v4/app.css',import.meta.url),'utf8');
+ const lum=hex=>hex.match(/../g).map(v=>parseInt(v,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0);
+ const ratio=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
+ const roots=[...css.matchAll(/--bg:#([0-9a-fA-F]{6});--card:#([0-9a-fA-F]{6});--card2:#([0-9a-fA-F]{6});[^\n]*\n --text:#[0-9a-fA-F]{6};--text2:#([0-9a-fA-F]{6});--text3:#([0-9a-fA-F]{6});--text4:#([0-9a-fA-F]{6})/g)];
+ assert.equal(roots.length,3);
+ for(const [,bg,card,card2,...texts] of roots) for(const surface of [bg,card,card2]) for(const ink of texts) assert.ok(ratio(surface,ink)>=4.5,`${surface}/${ink}`);
+ assert.match(css,/\.primary\{[^}]*background:var\(--accent-solid\);color:#fff/);
+ assert.match(css,/body:has\(\.login,\.boot\) \.ambience \{ display:none; \}/);
+ assert.match(css,/\.actions button\.liked svg \{ animation:apam-like-pop \.18s ease-out; \}/);
+});

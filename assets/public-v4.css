@@ -482,3 +482,14 @@
  .flight-strip .wrap { gap:12px; }
  .flight-strip .strip-value { font-size:12px; }
 }
+
+/* Revue APAM : éviter l'animation liée au scroll sur les appareils tactiles ;
+   conserver la photographie, le hero et les transitions courtes. */
+@media (hover:none), (pointer:coarse) {
+ .feature-media img:not([src$="FGHKE2.png"]),.home-page .hero-photo {
+  animation-timeline:auto; animation:none; transform:none;
+ }
+}
+:is(.navigation,.member-options,.hero-actions) :is(a,button,summary):focus-visible {
+ outline:2px solid currentColor; outline-offset:4px;
+}
