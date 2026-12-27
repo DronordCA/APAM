@@ -140,73 +140,78 @@ def aircraft(i):
   skin([blade(.083,.023),blade(.28,.061),blade(.5,.068),blade(.867,.042)],tire)
   skin([blade(.866,.042),blade(.913,.039),blade(.928,.034)],foil)
  for o in set(s.objects)-start:o.location.x+=i*12
-for i in range(3):aircraft(i)
+ return rows
 def light(x,y,z,target,power,size,color):
  l=b.data.lights.new('Softbox','AREA');l.energy=power;l.shape='DISK';l.size=size;l.color=color
  o=b.data.objects.new('Light',l);s.collection.objects.link(o);o.location=(x,y,z);o.rotation_euler=(V(target)-o.location).to_track_quat('-Z','Y').to_euler()
-box(10,0,-.15,68,56,.30,floor)
-box(10,8,5,65,.3,10,wall)
-box(10,0,8.5,65,28,.3,beam)
-for end in [-17,36]:box(end,0,4,.3,28,9,wall)
-for x in range(-12,37,12):
- box(x,7.78,4,.4,.4,8,beam)
- box(x,7.47,1.22,11.9,.4,2.44,steel)
- box(x,7.19,2.35,12,.13,.09,gold)
- for j in range(-5,6):
-  box(x+j,7.62,4.57,.93,.10,1.98,window)
-  box(x+j,7.52,4.78,1,.08,.07,beam)
- box(x,7.29,6.92,12,.54,.24,beam)
- box(x,7.31,5.89,12,.47,.19,beam)
- for k in range(12):
-  rod((x-6+k,7.3,6+ k%2*.85),(x-5+k,7.3,6.85-k%2*.85),.072,steel)
- for d in [-1,1]:
-  box(x+d*5.85,7,3.98,.32,.66,8,beam)
-  box(x+d*5.85,6.63,2,.078,.04,2.98,aqua)
-  box(x+d*4.88,0,.006,.065,12,.009,gold)
-  rod((x+d*5.8,6.91,4.36),(x+d*3.3,6.91,6.81),.14,beam)
- box(x,-5.98,.006,9.8,.07,.009,gold)
- box(x,7,6.41,2.5,.15,.94,ink,.055);text('APAM   0'+str(1+x//12),x,6.9,6.41,.48,white)
- if x in [0,12,24]:
-  light(x+2,-3,6.85,(x,0,0),1100,5,(1,.84,.69))
-  light(x-2,6,4.8,(x,0,1),1550,4,(1,.53,.23))
-  light(x-4,-2,4,(x,0,1),650,5,(.35,.6,1))
-  for k in [-1,1]:
-   rod((x+k*3,2,8.45),(x+k*3,2,4.72),.035,ink)
-   rod((x+k*3,2,4.75),(x+k*3,2,4.35),.15,gold,.48)
-   oval(x+k*3,2,4.34,.451,.451,.066,lamp)
-  for j in range(3):
-   box(x-4.8+j*.7,5,.55,.57,.68,1.1,red if j==0 else beam,.05)
-   for h in [.42,.64,.87]:box(x-4.8+j*.7,4.65,h,.42,.03,.038,rim)
-# Marquer les vantaux pour le moteur de rendu stylisé.
-doors=[]
-for sign in [-1,1]:
- start=set(s.objects)
- box(sign*8,-8,4,16,.4,9,wall)
- for k in range(16):box(sign*(k+.5),-8.22,4,.93,.12,9,steel,.04)
- for z in [.3,5.7]:box(sign*8,-8.35,z,16,.22,.22,beam)
- box(sign*.14,-8.31,4,.23,.25,9,beam)
- box(sign*.16,-8.47,3,.051,.04,4.8,aqua)
- text('AP' if sign<0 else 'AM',sign*1.82,-8.41,3.1,2.23,white)
- doors.extend((o,sign,o.location.x) for o in set(s.objects)-start)
-light(0,-12,6,(0,-8,3),750,6,(.52,.74,1))
-b.ops.object.camera_add()
-cam=b.context.object;s.camera=cam;cam.data.lens=46
-import bpy as b, struct
-from mathutils import Vector as V
-s=b.context.scene
-dg=b.context.evaluated_depsgraph_get()
-file=open(os.path.join(os.environ['APAM_WORK'],'apam.mesh'),'wb')
-for o in s.objects:
- if o.type not in ('MESH','FONT'):continue
- ev=o.evaluated_get(dg);mesh=ev.to_mesh();mesh.calc_loop_triangles()
- world=o.matrix_world;normal=world.to_3x3().inverted().transposed()
- mat=o.data.materials[0]
- col=int(mat.name[:6],16)
- side=(1 if o.location.x>0 else -1) if -9<o.location.y<-7 else 0
- verts=[tuple(world@v.co) for v in mesh.vertices]
- ns=[tuple((normal@v.vector).normalized()) for v in mesh.corner_normals]
- for t in mesh.loop_triangles:
-  file.write(struct.pack('ii',col,side))
-  for v,n in zip(t.vertices,t.loops):file.write(struct.pack('ffffff',*verts[v],*ns[n]))
- ev.to_mesh_clear()
-file.close()
+if os.getenv("APAM_STUDIO"):
+ import runpy
+ runpy.run_path(os.path.join(os.path.dirname(__file__),"studio.py"),init_globals=globals())
+else:
+ for i in range(3):aircraft(i)
+ box(10,0,-.15,68,56,.30,floor)
+ box(10,8,5,65,.3,10,wall)
+ box(10,0,8.5,65,28,.3,beam)
+ for end in [-17,36]:box(end,0,4,.3,28,9,wall)
+ for x in range(-12,37,12):
+  box(x,7.78,4,.4,.4,8,beam)
+  box(x,7.47,1.22,11.9,.4,2.44,steel)
+  box(x,7.19,2.35,12,.13,.09,gold)
+  for j in range(-5,6):
+   box(x+j,7.62,4.57,.93,.10,1.98,window)
+   box(x+j,7.52,4.78,1,.08,.07,beam)
+  box(x,7.29,6.92,12,.54,.24,beam)
+  box(x,7.31,5.89,12,.47,.19,beam)
+  for k in range(12):
+   rod((x-6+k,7.3,6+ k%2*.85),(x-5+k,7.3,6.85-k%2*.85),.072,steel)
+  for d in [-1,1]:
+   box(x+d*5.85,7,3.98,.32,.66,8,beam)
+   box(x+d*5.85,6.63,2,.078,.04,2.98,aqua)
+   box(x+d*4.88,0,.006,.065,12,.009,gold)
+   rod((x+d*5.8,6.91,4.36),(x+d*3.3,6.91,6.81),.14,beam)
+  box(x,-5.98,.006,9.8,.07,.009,gold)
+  box(x,7,6.41,2.5,.15,.94,ink,.055);text('APAM   0'+str(1+x//12),x,6.9,6.41,.48,white)
+  if x in [0,12,24]:
+   light(x+2,-3,6.85,(x,0,0),1100,5,(1,.84,.69))
+   light(x-2,6,4.8,(x,0,1),1550,4,(1,.53,.23))
+   light(x-4,-2,4,(x,0,1),650,5,(.35,.6,1))
+   for k in [-1,1]:
+    rod((x+k*3,2,8.45),(x+k*3,2,4.72),.035,ink)
+    rod((x+k*3,2,4.75),(x+k*3,2,4.35),.15,gold,.48)
+    oval(x+k*3,2,4.34,.451,.451,.066,lamp)
+   for j in range(3):
+    box(x-4.8+j*.7,5,.55,.57,.68,1.1,red if j==0 else beam,.05)
+    for h in [.42,.64,.87]:box(x-4.8+j*.7,4.65,h,.42,.03,.038,rim)
+ # Marquer les vantaux pour le moteur de rendu stylisé.
+ doors=[]
+ for sign in [-1,1]:
+  start=set(s.objects)
+  box(sign*8,-8,4,16,.4,9,wall)
+  for k in range(16):box(sign*(k+.5),-8.22,4,.93,.12,9,steel,.04)
+  for z in [.3,5.7]:box(sign*8,-8.35,z,16,.22,.22,beam)
+  box(sign*.14,-8.31,4,.23,.25,9,beam)
+  box(sign*.16,-8.47,3,.051,.04,4.8,aqua)
+  text('AP' if sign<0 else 'AM',sign*1.82,-8.41,3.1,2.23,white)
+  doors.extend((o,sign,o.location.x) for o in set(s.objects)-start)
+ light(0,-12,6,(0,-8,3),750,6,(.52,.74,1))
+ b.ops.object.camera_add()
+ cam=b.context.object;s.camera=cam;cam.data.lens=46
+ import bpy as b, struct
+ from mathutils import Vector as V
+ s=b.context.scene
+ dg=b.context.evaluated_depsgraph_get()
+ file=open(os.path.join(os.environ['APAM_WORK'],'apam.mesh'),'wb')
+ for o in s.objects:
+  if o.type not in ('MESH','FONT'):continue
+  ev=o.evaluated_get(dg);mesh=ev.to_mesh();mesh.calc_loop_triangles()
+  world=o.matrix_world;normal=world.to_3x3().inverted().transposed()
+  mat=o.data.materials[0]
+  col=int(mat.name[:6],16)
+  side=(1 if o.location.x>0 else -1) if -9<o.location.y<-7 else 0
+  verts=[tuple(world@v.co) for v in mesh.vertices]
+  ns=[tuple((normal@v.vector).normalized()) for v in mesh.corner_normals]
+  for t in mesh.loop_triangles:
+   file.write(struct.pack('ii',col,side))
+   for v,n in zip(t.vertices,t.loops):file.write(struct.pack('ffffff',*verts[v],*ns[n]))
+  ev.to_mesh_clear()
+ file.close()

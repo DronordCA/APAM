@@ -40,3 +40,21 @@ Le lecteur charge les planches voisines à l’approche de la flotte et affiche 
 Les profils locaux 152.webp, 200.webp et 172.webp servent de textures latérales. Le moteur les projette sur les fuselages et les dérives. Les ailes, hélices et trains ont leur propre géométrie. Pour modifier les proportions, ajuster ensemble les sections dans scene.py et les coordonnées de projection dans render.cpp. Contrôler les trois affiches et les vues intermédiaires après chaque rendu.
 
 Les vitrages reproduisent les profils extérieurs. Une visite intérieure exige encore des planches de bord et des sièges modélisés pour chaque variante, avec des références et des droits de diffusion vérifiés. Aucun modèle de simulateur tiers n’est embarqué.
+
+## Étude du F-GHKE sous Cycles
+
+Sur APAM Test, ouvrir /prototype-apam/studio.html ou suivre « Explorer le Cessna 152 » depuis la flotte. Les essais portent sur une seule cellule et un nouveau décor. La galerie indépendante présente trois angles fixes. Le travelling existant garde ses propres images. Seule la page de la galerie demande les trois nouveaux fichiers WebP.
+
+La visite fonctionne au balayage, avec les trois liens ou avec les touches fléchées. Sélectionner une image ouvre son fichier en pleine résolution. Les ancres et le défilement horizontal fonctionnent sans JavaScript. La préférence de réduction des mouvements supprime les animations et le défilement progressif.
+
+Depuis prototypes/apam, lancer sous Blender 4.3.2 avec Cycles CPU et le profil 152.webp présent dans ce dossier.
+
+```sh
+APAM_STUDIO=1 SIZE=80 SAMPLES=80 SHOTS=0,1,2 blender -b -t 8 --python-exit-code 1 -P scene.py
+```
+
+Les caméras 0, 1 et 2 de studio.py correspondent à l’ensemble de trois quarts, au capot et à la dérive. La commande remplace les trois fichiers studio-0.webp à studio-2.webp. Chaque sortie mesure 1440 × 864 pixels. Conserver ces dimensions pour les tests. Pour refaire le film d’origine, lancer bash bake.sh sans la variable APAM_STUDIO.
+
+Le hangar est une création illustrative. Le profil du club guide la livrée côté gauche. Le vitrage opaque réfléchissant et les détails extérieurs sont des approximations. Le côté opposé, le poste de pilotage et l’instrumentation exigent des références supplémentaires avant une visite complète. Aucune maquette tierce payante n’est utilisée.
+
+Exécuter npm run build:closed puis vérifier une prévisualisation Cloudflare. Le script assemble-prototype.js contient la liste des ressources admises en préproduction. Les sources Blender restent hors du site. La publication de cette étude en production nécessiterait une intégration distincte.

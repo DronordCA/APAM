@@ -9,7 +9,7 @@ test('Prototype : fichiers isolés, aucune diffusion via le build de production'
   try{
     writeFileSync(join(out,'_headers'),'');
     assemblePrototype(out);
-    assert.deepEqual(readdirSync(join(out,'prototype-apam')).sort(),['frames','index.html','poster-038.webp','poster-092.webp','poster-146.webp','site.css','site.js']);
+    assert.deepEqual(readdirSync(join(out,'prototype-apam')).sort(),['frames','index.html','poster-038.webp','poster-092.webp','poster-146.webp','site.css','site.js','studio-0.webp','studio-1.webp','studio-2.webp','studio.css','studio.html','studio.js']);
     assert.match(readFileSync(join(out,'_headers'),'utf8'),/noindex, nofollow/);
     for(const p of ['scripts/build-public.js','scripts/assemble-pages.js'])assert.doesNotMatch(readFileSync(p,'utf8'),/assemblePrototype|prototypes\/apam/);
     assert.match(readFileSync('scripts/build-preview.js','utf8'),/assemblePrototype\('dist-preview-ready'\)/);
@@ -46,4 +46,48 @@ test('Flotte : 160 vues 3D et trois affiches de secours',()=>{
  let bytes=0;
  for(let i=0;i<40;i++)bytes+=dimensions('frames/'+i,2880,1800);
  assert.ok(bytes<10*1024*1024);
+});
+
+test('Studio F-GHKE : trois rendus autonomes, sans chargement sur l’accueil',()=>{
+ const read=file=>readFileSync('prototypes/apam/'+file,'utf8');
+ const home=read('index.html'),page=read('studio.html');
+ assert.match(home,/href="\/prototype-apam\/studio\.html"/);
+ assert.doesNotMatch(home,/studio-\d\.webp/);
+ assert.doesNotMatch(page,/<iframe|<form|https?:\/\//);
+ assert.match(read('studio.css'),/prefers-reduced-motion:no-preference/);
+ const images=Array.from(page.matchAll(/<img src="\.\/(studio-\d\.webp)"/g),m=>m[1]);
+ assert.deepEqual(images,['studio-0.webp','studio-1.webp','studio-2.webp']);
+ let bytes=0;
+ for(const file of images){
+  const data=readFileSync('prototypes/apam/'+file);
+  assert.equal(data.toString('ascii',8,16),'WEBPVP8 ');
+  assert.equal(data.readUInt16LE(26),1440);
+  assert.equal(data.readUInt16LE(28),864);
+  bytes+=data.length;
+ }
+ assert.ok(bytes<2*1024*1024);
+});
+
+test('Studio : sélection directe, balayage et flèches du clavier',async()=>{
+ const {runInNewContext}=await import('node:vm');
+ function target(){
+  return {addEventListener(type,fn){this[type]=fn},
+   setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]}};
+ }
+ const window=target(),links=[target(),target(),target()];
+ const gallery={...target(),scrollLeft:0,clientWidth:390,
+  scrollTo({left}){this.scrollLeft=Math.min(780,Math.max(0,left));this.scroll()}};
+ const document={querySelector:()=>gallery,querySelectorAll:()=>links};
+ runInNewContext(readFileSync('prototypes/apam/studio.js','utf8'),{window,document});
+ const selected=()=>links.map(el=>el['aria-current']==='true');
+ window.pageshow();
+ assert.deepEqual(selected(),[true,false,false]);
+ links[1].click({preventDefault(){}});
+ assert.equal(gallery.scrollLeft,390);
+ window.keydown({key:'ArrowRight',preventDefault(){}});
+ assert.deepEqual(selected(),[false,false,true]);
+ gallery.scrollLeft=150;gallery.scroll();
+ assert.deepEqual(selected(),[true,false,false]);
+ window.keydown({key:'ArrowLeft',preventDefault(){}});
+ assert.equal(gallery.scrollLeft,0);
 });
