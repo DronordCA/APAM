@@ -209,3 +209,11 @@ a:focus-visible,summary:focus-visible{outline:3px solid var(--focus);outline-off
  .tracking .fleet-selector:after{background:linear-gradient(#03070b,transparent 22%,transparent 53%,#06090e 70%)}
  .tracking .plane-caption{align-content:center;padding-block:12px}
 }
+/* Positions des trains relevées sur chacun des trois profils. */
+#cessna152 .profile{--main:60.6%;--nose:83.9%;--raise:2.6%}
+#tb200 .profile{--main:57.7%;--nose:83.2%;--raise:1.8%}
+#cessna172 .profile{--main:62.8%;--nose:85.1%;--raise:2.2%}
+.tracking .profile:before{inset:-8% 0 auto;height:16%;background:
+ radial-gradient(ellipse 6% 7% at var(--main) 50%,#000 18%,transparent),
+ radial-gradient(ellipse 5% 7% at var(--nose) calc(50% - var(--raise) * 6.25),#000 18%,transparent),
+ radial-gradient(ellipse 40% 42% at 56% 50%,#000c,transparent)}
