@@ -52,7 +52,7 @@ if('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: red
  const root=document.documentElement, hero=document.querySelector('.takeoff'),
  runway=document.querySelector('.runway'),stage=runway.querySelector('.fleet-selector'),
  photo=hero.querySelector('.hero-photo img'),tabs=[...stage.querySelectorAll('[role=tab]')],
- room=stage.querySelector('.horizon img'),doors=stage.querySelectorAll('.gates div');
+ canvas=stage.querySelector('.film'),ctx=canvas.getContext('2d');
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const loader=document.querySelector('.loader');
  const skip=()=>loader.remove();
@@ -65,12 +65,38 @@ if('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: red
     .then(()=>loader.classList.add('ready'));
   setTimeout(skip,2600);
  }
- const frames=[...stage.querySelectorAll('.plane')].map(el=>{
-  const img=el.querySelector('img'),profile=document.createElement('div'),mirror=img.cloneNode();
-  mirror.alt='';mirror.className='reflection';profile.className='profile';
-  img.replaceWith(profile);profile.append(mirror,img);
-  return {el,profile,caption:el.querySelector('.plane-caption')};
- });
+ const frames=[...stage.querySelectorAll('.plane')].map(el=>({el,caption:el.querySelector('.plane-caption')}));
+ // Each sheet is a 2×2 grid. Retain only neighbours, prioritising the direction of travel.
+ const sheets=new Map(),failed=new Set();
+ let desired=-1,displayed=-1;
+ function draw(){
+  if(!track||desired===displayed)return;
+  const image=sheets.get(desired>>2);
+  if(!image?.complete||!image.naturalWidth){
+   if(Math.abs(desired-displayed)>5||failed.has(desired>>2)){
+    ctx.clearRect(0,0,1024,640);displayed=-1;
+   }
+   return;
+  }
+  ctx.drawImage(image,(desired%2)*1024,((desired>>1)%2)*640,1024,640,0,0,1024,640);
+  displayed=desired;
+ }
+ function seek(f){
+  if(f===desired)return;
+  const dir=f>desired?1:-1;desired=f;
+  const group=f>>2;
+  for(const k of sheets.keys())if(Math.abs(k-group)>3)sheets.delete(k);
+  for(const step of [0,1,-1,2,3]){
+   const k=group+step*dir;
+   if(k<0||k>=40||sheets.has(k)||failed.has(k))continue;
+   const img=new Image();
+   sheets.set(k,img);img.decoding='async';
+   img.onload=()=>{if((desired>>2)===k)requestAnimationFrame(draw)};
+   img.onerror=()=>{failed.add(k);draw()};
+   img.src='/prototype-apam/frames/'+k+'.webp';
+  }
+  draw();
+ }
  const clamp=x=>Math.min(1,Math.max(0,x)),ease=x=>{x=clamp(x);return x*x*(3-2*x)};
  const stop=i=>.24+i*.34;
  let raf=0,active=-1,film=false,track=false,last=-1;
@@ -78,24 +104,21 @@ if('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: red
   raf=0;
   const bounds=hero.getBoundingClientRect(),rect=runway.getBoundingClientRect();
   if(film&&bounds.bottom>=0)photo.style.transform='scale('+(1+.24*ease(-bounds.top/innerHeight))+')';
-  if(!track)return;
+  if(!track||rect.top>innerHeight*2.5||rect.bottom< -innerHeight)return;
   const p=clamp(-rect.top/Math.max(1,rect.height-stage.offsetHeight));
   if(p===last)return;
   last=p;
-  const open=ease(p/.19),pos=ease((p-.29)/.24)+ease((p-.63)/.24);
-  const pull=Math.sin(Math.PI*pos)**2,scale=.78+.22*open-.32*pull;
-  doors.forEach((door,n)=>door.style.transform='translate3d('+((n?1:-1)*101*open)+'%,0,0)');
-  room.style.transform='translate3d('+((1-pos)*24.8)+'%,0,0) scale('+(1+.07*open-.06*pull)+')';
+  seek(Math.round(p*159));
+  const pos=ease((p-.29)/.24)+ease((p-.63)/.24);
   stage.style.setProperty('--progress',String((pos+1)/3));
   const i=Math.round(pos);
-  frames.forEach(({el,profile,caption},n)=>{
+  frames.forEach(({el,caption},n)=>{
    const d=n-pos;
    if(active!==i){
     tabs[n].tabIndex=n===i?0:-1;
     tabs[n].setAttribute('aria-selected',String(n===i));
     el.inert=n!==i;el.setAttribute('aria-hidden',String(n!==i));
    }
-   profile.style.transform='translate3d('+(-50+d*122*scale)+'%,'+(-pull*8)+'%,0) scale('+scale+')';
    caption.style.opacity=String(1-ease((Math.abs(d)-.21)/.29));
    caption.style.transform='translateY('+(Math.min(.5,Math.abs(d))*36)+'px)';
   });
@@ -110,13 +133,14 @@ if('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: red
    film=false;root.classList.remove('filming');
   }
   if(!film)photo.style.transform='';
-  track=!reduced.matches&&innerHeight>=650&&innerWidth>=350&&tabs.length===3;
+  track=!!ctx&&!navigator.connection?.saveData&&!reduced.matches&&innerHeight>=650&&innerWidth>=350&&tabs.length===3;
   root.classList.toggle('tracking',track);
   active=last=-1;
-  frames.forEach(({el,profile,caption},n)=>{
+  if(!track){sheets.clear();desired=displayed=-1;ctx?.clearRect(0,0,1024,640);}
+  frames.forEach(({el,caption},n)=>{
    el.hidden=!track&&n!==Math.max(0,selected);
    el.inert=false;el.removeAttribute('aria-hidden');
-   if(!track)for(const e of [profile,caption])e.removeAttribute('style');
+   if(!track)for(const e of [caption])e.removeAttribute('style');
   });
   window.selectAircraft=track?index=>{
    const target=runway.getBoundingClientRect().top+scrollY+(runway.offsetHeight-stage.offsetHeight)*stop(index);
