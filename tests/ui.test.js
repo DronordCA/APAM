@@ -146,3 +146,20 @@ test('PWA autonome : bloque le zoom de page, permet le scroll et préserve le zo
   for(const type of ['gesturestart','gesturechange','gestureend'])pwa.listeners[type].cb(event([]));assert.equal(stopped,4);
  }
 });
+
+test('Atelier APAM : l’action principale et le tableau de bord restent identifiables',async()=>{
+ const h=harness();demoRole('admin');
+ h.context.fixture=await demoApi('data');h.context.current=await demoApi('me');
+ h.run("user=current.user;data=fixture;realRender()");
+ assert.match(h.app.innerHTML,/data-page="home"/);
+ assert.match(h.app.innerHTML,/class="primary action-card reserve-cta" href="https:\/\/openflyers\.com\/apam\/"/);
+ assert.equal((h.app.innerHTML.match(/aria-current="page"/g)||[]).length,1);
+ h.run("detail='fuel';realRender()");
+ assert.match(h.app.innerHTML,/data-page="fuel"/);
+ assert.match(h.app.innerHTML,/data-form="fuel"/);
+ const css=fs.readFileSync(new URL('../assets/apam-v4/app.css',import.meta.url),'utf8');
+ assert.match(css,/prefers-reduced-motion:no-preference/);
+ assert.match(css,/\.primary\.reserve-cta\s*\{\s*min-height:74px/);
+ assert.match(css,/\.field :is\(input,textarea,select\):focus-visible/);
+ assert.doesNotMatch(css,/https?:\/\//);
+});

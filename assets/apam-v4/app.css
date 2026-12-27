@@ -365,3 +365,100 @@ html.native-viewport,html.native-viewport body,html.native-viewport button,html.
  .field input:not([type=file]),.field textarea,.field select,.comment-form input,.login .field input{font-size:16px}
 }
 .apam-preview-label{position:fixed;top:calc(env(safe-area-inset-top,0px) + 4px);right:8px;z-index:100;background:#895500;color:#fff;border-radius:99px;padding:3px 9px;font-size:10px;font-weight:700;pointer-events:none}
+
+/* Atelier visuel APAM V4: typographie, rythme et matériaux, sans bibliothèque.
+   Les écrans et contrôles restent les mêmes. La navigation n'est jamais bloquée. */
+:root {
+ --focus-ring:0 0 0 3px var(--accent-soft);
+ --control-line:color-mix(in srgb,var(--text) 11%,transparent);
+ --surface-line:color-mix(in srgb,var(--text) 7%,transparent);
+ --shadow-s:0 1px 2px rgba(0,0,0,.035),0 0 0 1px var(--surface-line);
+ --shadow-l:0 2px 6px rgba(0,0,0,.055),0 12px 32px rgba(0,0,0,.085);
+}
+.intro { gap:6px; margin-bottom:24px; }
+.intro .eyebrow {
+ color:var(--text2);font-size:.8125rem;font-weight:600;letter-spacing:0;text-transform:none;
+}
+.intro h1 { letter-spacing:-.9px; }
+.section-head h2 { font-size:1.125rem;letter-spacing:-.28px; }
+.section-head .link-btn { font-size:.8125rem; }
+.content[data-page="home"] .intro { margin-bottom:20px; }
+.content[data-page="home"] .web-intro .intro { margin-bottom:0; }
+.content[data-page="home"] .stats { gap:12px; margin-top:12px; }
+.primary.reserve-cta { min-height:74px; padding:13px 16px; gap:12px; border-radius:22px; }
+.reserve-cta>svg:first-child {
+ width:42px;height:42px;padding:10px;border:1px solid #ffffff35;border-radius:14px;
+ background:#ffffff16;box-sizing:border-box;
+}
+.reserve-cta>svg:last-child { width:18px;height:18px;opacity:.9; }
+.primary.reserve-cta strong { font-size:1.0625rem;font-weight:700;letter-spacing:-.15px; }
+.primary.reserve-cta small { font-size:.8125rem;opacity:.94; }
+.content[data-page="home"] .stat { gap:9px; padding:16px; min-height:136px; }
+.stat-label .symbol { border-radius:13px; background:var(--card2);color:var(--text); }
+.stat .number { font-weight:700;letter-spacing:-.075em; }
+.stat .number span { font-size:.9375rem;font-weight:600;letter-spacing:0; }
+.stat small { font-size:.75rem; }
+@media(max-width:360px) {
+ .content[data-page="home"] .stats { gap:9px; }
+ .content[data-page="home"] .stat { padding:13px;min-height:128px; }
+ .stat .number { font-size:2rem;letter-spacing:-.055em; }
+ .stat-label .symbol { width:32px;height:32px; }
+ .primary.reserve-cta { padding-inline:12px; }
+ .reserve-cta>svg:first-child { width:36px;height:36px;padding:8px; }
+}
+.row>.fill>strong,.row>strong { font-size:1rem;font-weight:650; }
+.row small { font-size:.8125rem; }
+.post p,.detail-text { font-size:.9375rem;line-height:1.55; }
+.post-head small,.comment small { font-size:.8125rem; }
+.post>h2 { font-size:1.125rem;letter-spacing:-.2px; }
+.field label { font-size:.875rem; }
+.field input,.field textarea,.field select,.comment-form input {
+ border:1px solid var(--control-line);font-size:1rem;transition:border-color .18s,box-shadow .18s;
+}
+.field input:focus,.field textarea:focus,.field select:focus,.comment-form input:focus {
+ border-color:var(--accent);outline:none;box-shadow:var(--focus-ring);
+}
+.login { max-width:448px;gap:12px; }
+.login .form { padding:20px;gap:16px; }
+.login .form .primary { min-height:50px; }
+.login .intro { margin-bottom:4px; }
+.login-help { gap:4px 16px; }
+.login-help .link-btn { font-size:.8125rem; }
+.login-transition { gap:8px; padding:18px 20px; }
+.login-transition .secondary {
+ color:var(--accent-deep);background:var(--accent-soft);border-radius:12px;
+ font-size:.875rem;padding-inline:14px;min-height:46px;
+}
+.login-footer { margin-top:4px; }
+.login-footer .link-btn { color:var(--text2); }
+.member-card { padding:18px 16px; }
+.member-name { letter-spacing:-.15px; }
+.member-state { font-size:.75rem; }
+.tabbar-glass {
+ border:1px solid var(--glass-line);box-shadow:0 1px 0 var(--glass-line) inset,var(--shadow-l),0 0 0 1px var(--surface-line);
+}
+.tabbar button { min-height:52px;gap:3px;font-size:.6875rem;font-weight:600; }
+.tabbar button .nav-icon { width:50px;height:30px; }
+.tabbar button.active .nav-icon {
+ box-shadow:0 1px 0 color-mix(in srgb,var(--card) 80%,transparent) inset;
+}
+.back { box-shadow:var(--shadow-s),0 8px 18px #0000000b; }
+@media(max-width:360px){.tabbar button .nav-icon{width:min(46px,100%)}}
+@media(hover:hover) and (pointer:fine) {
+ .row:is(button,a):hover,.post-menu-panel button:hover { background:var(--card2); }
+ .stat:hover { box-shadow:var(--shadow-l),0 0 0 1px var(--control-line); }
+ .tabbar button:hover:not(.active) .nav-icon { background:var(--card2); }
+}
+@media(prefers-reduced-motion:no-preference){
+ .stat { transition:transform .24s var(--spring),box-shadow .22s ease; }
+ .primary.reserve-cta>svg:last-child { transition:transform .25s var(--spring); }
+ @media(hover:hover){.primary.reserve-cta:hover>svg:last-child{transform:translate(2px,-2px)}}
+ .actions button.liked svg { animation:apam-like-pop .28s var(--spring); }
+ @keyframes apam-like-pop { 0%{transform:scale(.88)} 60%{transform:scale(1.13)} 100%{transform:scale(1)} }
+}
+
+/* Libellés et focus visibles dans les deux thèmes, sans dépendre d'une ombre. */
+.eyebrow,.footer { color:var(--text2); }
+.field :is(input,textarea,select):focus-visible,.comment-form input:focus-visible{
+ outline:2px solid var(--accent-deep);outline-offset:2px;
+}
