@@ -24,13 +24,29 @@ float sat(float x){return clamp(x,0.f,1.f);}
 float ease(float x){x=sat(x);return x*x*(3-2*x);}
 float sq(float x){return x*x;}
 V mix(V a,V b,float f){return a+(b-a)*f;}
+extern "C" unsigned char *WebPDecodeRGBA(const unsigned char*,size_t,int*,int*);
+struct Paint{
+ int w,h;unsigned char*tex;
+ void read(const char*path){
+  FILE*file=fopen(path,"rb");if(!file)abort();
+  fseek(file,0,SEEK_END);vector<unsigned char> d(ftell(file));rewind(file);
+  if(fread(d.data(),1,d.size(),file)!=d.size())abort();
+  fclose(file);tex=WebPDecodeRGBA(d.data(),d.size(),&w,&h);if(!tex)abort();
+ }
+ V sample(float u,float v)const{
+  float a=clamp(u*w/500-.5f,0.f,w-2.f),b=clamp(v*h/250-.5f,0.f,h-2.f);
+  auto at=[&](int x,int y){auto t=tex+(y*w+x)*4;return t[3]<120?V{237,238,243}:V{float(t[0]),float(t[1]),float(t[2])};};
+  int i=a,j=b;
+  return mix(mix(at(i,j),at(i+1,j),a-i),mix(at(i,j+1),at(i+1,j+1),a-i),b-j);
+ }
+} maps[3];
 V shade(V p,V n,V eye,int id){
  V c={float(id>>16),float(id>>8&255),float(id&255)};
  float x=remainderf(p.x,12),y=p.y,z=p.z;
  if(id==0x435878){
   float glow=expf(-.047f*(x*x+y*y*.56f));
   float shadow=expf(-sq((x+.47f)/2.55f)-sq(y/1.08f))+.44f*expf(-sq(x/1.14f)-sq(y/3.5f));
-  shadow+=.9f*expf(-sq((x+.18f)/.46f)-sq((abs(y)-.98f)/.25f))+.9f*expf(-sq((x-1.62f)/.4f)-sq(y/.21f));
+  shadow+=.9f*expf(-sq((x+.05f)/.46f)-sq((abs(y)-(abs(p.x-12)<5?1.14f:.98f))/.25f))+.9f*expf(-sq((x-1.64f)/.4f)-sq(y/.21f));
   return V{42,28,15}*expf(-sq((abs(x)-3.f)/1.55f)-sq((y-2)/1.24f))+mix(V{24,37,61},V{106,146,174},glow)*(1-.79f*sat(shadow))+V{34,21,10}*sat((y-1)/6);
  }
  if(id==0xffbc83)return mix({255,200,127},{126,178,217},ease((z-3.55f)/2));
@@ -39,6 +55,30 @@ V shade(V p,V n,V eye,int id){
  float l=n.dot({.36f,-.48f,.8f});
  float rim=sq(1-sat(n.dot(v)));
  float edge=sat(n.dot({-.56f,.68f,.47f}));
+ if(id>=0xaaaa01&&id<=0xaaaa03){
+  int i=id-0xaaaa01;
+  float scale=i==0?.0148f:i==1?.0154f:.0152f;
+  float u=x/scale+306,t=(i==0?207:i==1?219:210)-z/scale;
+  float uv=u;
+  if(i!=1&&t>84&&t<166&&abs(u-(341+.255f*(t-84)))<7)uv+=13;
+  if(i==1&&t>141&&t<162&&u>210&&u<354)t=142;
+  V base=maps[i].sample(uv,t);
+  float shine=powf(sat(n.dot((v+V{.32f,-.34f,.87f}).unit())),48.f);
+  float sky=sat(n.z);
+  float cabin=i==1?126:116;
+  bool windshield=u>(i==1?332:350)&&u<(i==1?370:390)&&t<(i==1?110:103);
+  bool darkGlass=t<cabin&&u>(i==1?210:228)&&u<390&&base.x<144&&abs(base.x-base.z)<67;
+  if(darkGlass||windshield){
+   float r=2*n.dot(v)*n.z-v.z;
+   float band=ease((r+.07f)*8);
+   V reflected=mix({14,25,40},{70,104,135},band);
+   return base*(windshield?.15f:.39f)+reflected*.73f+V{112,146,169}*rim+V{75,67,46}*expf(-sq((r-.3f)*22));
+  }
+  if(abs(n.y)<.39f&&u>390&&i!=1&&t<120)base=i==0?V{22,77,165}:V{14,32,79};
+  float underWing=i==1?0:expf(-sq((u-304)/69)-sq((t-94)/34));
+  float gradient=.77f+.20f*l+.15f*sky-.20f*underWing;
+  return base*gradient+V{3,8,16}*(1-sat(l))+V{59,47,32}*edge+V{32,43,58}*rim+V{73,69,62}*shine;
+ }
  if(id==0x164569){
   float h=n.z+.08f*x;
   return mix({9,30,62},{56,144,183},sat(h+.24f))+V{50,77,95}*(rim+.54f*ease((h-.48f)*22));
@@ -120,8 +160,9 @@ void draw(int frame,int w,int h,const char* folder){
  FILE *out=fopen(path,"wb");if(!out)abort();fwrite(data,1,n,out);fclose(out);WebPFree(data);
 }
 int main(int argc,char**argv){
+ maps[0].read("152.webp");maps[1].read("200.webp");maps[2].read("172.webp");
  FILE *src=fopen((string(getenv("APAM_WORK"))+"/apam.mesh").c_str(),"rb");if(!src)return 1;
  Face face;while(fread(&face,sizeof face,1,src))mesh.push_back(face);fclose(src);
  #pragma omp parallel for schedule(dynamic) num_threads(4)
- for(int i=2;i<argc;i++)draw(atoi(argv[i]),2048,1280,argv[1]);
+ for(int i=2;i<argc;i++)draw(atoi(argv[i]),2880,1800,argv[1]);
 }

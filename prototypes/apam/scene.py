@@ -67,63 +67,78 @@ def skin(rows,c,smooth=True):
 def body(rows,c):
  def curve(t):return m.copysign(abs(t)**.79,t)
  return skin([[(x,w*curve(m.cos(t*.19635)),z+h*curve(m.sin(t*.19635))) for t in range(32)] for x,z,w,h in rows],c)
-def wing(x,z,span,chord,c,up):
- for sign in [-1,1]:
-  def layer(f,w,h):
-   return [(x+.08*f+chord*w*.5*m.cos(t*.19635),sign*span*f,z+up*f+.092*h*m.sin(-sign*t*.19635)*(1+.32*m.cos(t*.19635))) for t in range(32)]
-  skin([layer(0,1,1),layer(.54,.98,1),layer(.94,.71,.72),layer(.977,.69,.68)],white)
-  skin([layer(.976,.695,.70),layer(.996,.64,.61),layer(1,.58,.43)],c)
-  oval(x+.1,sign*span,z+up,.087,.047,.05,signal if sign<0 else aqua)
+# Sections mesurées sur les trois profils, exprimées dans un cadre 500 x 250.
 def aircraft(i):
- low=i==1; c=[blue,red,navy][i]; secondary=[navy,ink,blue][i]
- reg=['F-GHKE','F-GSZA','F-GBQH'][i]
  start=set(s.objects)
- rows=[(-3.8,1.55,.06,.09),(-3.48,1.53,.14,.17),(-2.8,1.48,.215,.22),(-1.68,1.38,.38,.36),(-.85,1.30,.54,.46),(-.45,1.28,.61,.49),(.54,1.28,.62,.49),(1.17,1.32,.53,.435),(1.88,1.36,.49,.398),(2.08,1.37,.45,.36),(2.16,1.37,.37,.295)]
- body(rows,white)
- # La bande suit les flancs jusqu'au capot.
- for sign in [-1,1]:
-  for dz,h,col in [(0,.119,c),(-.112,.036,secondary)]:
-   layers=[]
-   for x,z,w,r in rows[1:]:
-    y=sign*(w+.006);k=z+.015+dz
-    layers.append([(x,y,k-h/2),(x,y,k+h/2),(x,y*.80,k+h/2),(x,y*.80,k-h/2)])
-   skin(layers,col,False)
- body([(-1.73,1.58,.28,.14),(-.94,1.79,.48,.35),(-.69,1.88,.53,.4),(.51,1.87,.594,.43),(1.23,1.66,.48,.097)],white)
- # Verrière et montants
- body([(-1.39,1.77,.37,.12),(-.82,1.91,.53,.31),(-.55,1.925,.575,.342),(.47,1.925,.609,.355),(.62,1.9,.595,.32),(1.235,1.712,.494,.065)],glass)
- for sign in [-1,1]:
-  for x in [-.69,.03 if i else -.23,.57]:
-   rod((x,sign*(.56 if x==-.69 else .607),1.59),(x-.08,sign*(.54 if x==-.69 else .598),2.22),.036,white)
-  box(.31,sign*.622,1.52,.15,.032,.033,ink,.012)
-  for yy in [.22,.375]:oval(2.097,sign*yy,1.46,.05,.082,.08,ink)
- rod((1.23,0,1.74),(.53,0,2.296),.035,white)
- if low:oval(-.12,0,2.245,.76,.46,.082,white)
- else:
-  wing(.02,2.324,5.17 if i else 4.7,1.48,c,.14)
+ low=i==1
+ tint=[blue,red,navy][i]
+ paint=mat(['aaaa01','aaaa02','aaaa03'][i]);foil=mat('f1f1ed')
+ scale=[.0148,.0154,.0152][i];ground=[207,219,210][i]
+ X=lambda u:(u-306)*scale
+ Z=lambda v:(ground-v)*scale
+ rows=[
+ [(33,117,133,.04),(46,109,141,.09),(102,102,145,.15),(180,105,151,.27),(221,106,155,.398),(240,103,158,.48),(268,85,162,.526),(282,81,164,.553),(336,80,166,.57),(351,82,166,.56),(391,102,165,.537),(414,103,164,.502),(448,107,156,.437),(461,110,149,.38),(465,111,135,.328)],
+ [(42,123,145,.07),(108,117,151,.15),(154,110,154,.26),(204,99,158,.415),(239,92,161,.56),(268,89,162,.633),(316,89,164,.65),(334,91,164,.645),(372,111,166,.571),(405,114,165,.53),(450,120,158,.45),(463,124,149,.352)],
+ [(34,119,143,.055),(68,111,148,.127),(124,113,154,.22),(201,113,162,.36),(230,110,165,.45),(265,88,168,.537),(289,84,169,.584),(343,84,171,.585),(353,89,171,.574),(384,105,169,.532),(416,103,168,.511),(442,109,162,.458),(455,113,154,.381),(461,116,140,.31)]][i]
+ def section(u,t,b,w):
+  def curve(t):return m.copysign(abs(t)**.73,t)
+  return [(X(u),w*curve(m.cos(j*m.pi/24)),Z((b+t)/2-(b-t)/2*curve(m.sin(j*m.pi/24)))) for j in range(48)]
+ skin([section(*a) for a in rows],paint)
+ tail=[[(35,104,118),(27,82,85),(10,49,50),(10,42,43)],[(48,128,132),(42,102,114),(18,57,39),(18,53,36)],[(35,112,131),(29,91,108),(11,53,48),(10,46,42)]][i]
+ skin([[(X(a),-d,Z(h)),(X(b),-d,Z(h)),(X(b),d,Z(h)),(X(a),d,Z(h))] for (a,b,h),d in zip(tail,[.079,.069,.042,.038])],paint,False)
+ oval(X([45,26,36][i]),0,Z(tail[-1][2]),.042,.027,.033,signal)
+ def airfoil(x,z,span,chord,up,tip,stabilizer=False):
   for sign in [-1,1]:
-   rod((.25,.41*sign,1.05),(.31,3.21*sign,2.36),.047,white)
- if low:wing(.05,.98,4.81,1.59,c,.44)
- wing(-3.22,1.575,1.62,.84,c,.04)
- def fin(f,z,w,d,col):
-  return [(x,y,z) for x,y in [(f-w,-d),(f+w,-d),(f+w,d),(f-w,d)]]
- skin([fin(-3.05,1.58,.67,.087,c),fin(-3.44,2.47,.38,.061,c),fin(-3.61,2.83,.26,.04,c)],c,False)
- skin([fin(-3.46,2.52,.37,.068,c),fin(-3.51,2.63,.329,.061,c)],white,False)
- oval(-3.76,0,2.85,.07,.055,.055,signal)
- label=text(reg,-1.737,-.39,1.559,.273,secondary)
- label.rotation_euler.z=-.168;label.rotation_euler.y=.076
- for x,y in [(-.18,-.98),(-.18,.98),(1.62,0)]:
-  rod((x+.12,.38*y,1.18),(x,y,.237),.067,white)
-  rod((x,y-.102,.23),(x,y+.102,.23),.23,tire,n=32)
-  for sign in [-1,1]:rod((x,y,.23),(x,y+sign*.109,.23),.111,rim)
-  oval(x-.057,y,.362,.361,.161,.149,white)
-  oval(x-.053,y,.348,.368,.164,.039,c)
- rod((2.13,0,1.37),(2.33,0,1.37),.11,ink)
+   def line(f,w):
+    pts=[]
+    for j in range(48):
+     a=j*m.pi/24;u=(1-m.cos(a))*.5
+     thick=(.2969*m.sqrt(u)-.126*u-.3516*u*u+.2843*u**3-.1015*u**4)*(.43 if stabilizer else .69)
+     pts.append((x+chord*(.5-u)*w,sign*span*f,z+f*up+chord*w*(m.copysign(thick,m.sin(a))+.055*u*(1-u))))
+    return pts
+   skin([line(f,w) for f,w in [(0,1),(.46,1),(.93,.73),(.978,.705)]],foil)
+   skin([line(f,w) for f,w in [(.978,.705),(.995,.68),(1,.55)]],tip)
+   if not stabilizer:
+    oval(x+.25,sign*span,z+up,.057,.034,.031,signal if sign<0 else aqua)
+    for f in [.46,.72,.925]:
+     skin([line(f,.999-(f-.46)*.575+.008),line(f+.001,1.007-(f-.46)*.575)],rim)
+    rod((x-.38*chord,sign*.72,z+.043),(x-.23*chord,sign*span*.943,z+up*.94+.045),.006,rim)
+ airfoil(X(62),Z(133),1.63,1.23,.018,foil,True)
+ airfoil(X(302),Z([78,155,82][i]),[5.08,5,5.53][i],1.56 if not low else 1.72,.41 if low else .157,tint)
  for sign in [-1,1]:
-  a=.48
-  def v(t):return (2.26,sign*t*m.sin(a),1.37+sign*t*m.cos(a))
-  o=oval(*v(.558),.045,.089,.51,tire);o.rotation_euler.x=-a
-  rod(v(.941),v(1.032),.049,gold,.043)
- oval(2.33,0,1.37,.26,.191,.191,c)
+  if not low:
+   rod((X(366),.36*sign,Z(159)),(X(333),3.22*sign,Z(77)),.051,foil,.041)
+   oval(X(366),.385*sign,Z(159),.093,.07,.077,foil)
+  box(X(307),sign*[.564,.648,.59][i],Z([123,130,122][i]),.108,.024,.028,ink,.011)
+  x=X([303,301,306][i]);y=sign*[.96,1.14,1][i]
+  rod((x+.04,.34*sign,.84),(x,y,.24),.062,foil,.048)
+  if low:rod((x,y,.93),(x,y,.22),.089,foil)
+  def wheel(x,y,r,fair):
+   rod((x,y-.086,r),(x,y+.086,r),r,tire,n=48)
+   for side in [-1,1]:
+    for rad,depth,col in [(.85,.091,tire),(.585,.094,rim),(.47,.096,ink),(.36,.099,rim),(.17,.101,steel)]:
+     rod((x,y,r),(x,y+side*depth,r),rad*r,col,n=32)
+   if fair:
+    bodywheel=[(-.54,.015,.024),(-.436,.093,.075),(-.19,.146,.142),(.013,.166,.169),(.215,.15,.15),(.308,.086,.082),(.336,.019,.02)]
+    skin([[(x+dx,y+w*m.cos(t*m.pi/16),r+.088+h*m.sin(t*m.pi/16)) for t in range(32)] for dx,w,h in bodywheel],foil)
+    oval(x-.096,y,r+.069,.414,.166,.018,red if low else rim)
+  wheel(x,y,.187,True)
+ nx=X([418,407,418][i])
+ rod((nx-.07,0,.9),(nx,0,.195),.056,foil,.044)
+ rod((nx,0,.42),(nx,0,.16),.033,rim)
+ for side in [-1,1]:rod((nx,0,.35),(nx,.108*side,.16),.018,steel)
+ wheel(nx,0,.158,low)
+ nose=X(rows[-1][0]);hub=Z([121,132,123][i])
+ for sign in [-1,1]:
+  oval(nose-.024,sign*.205,hub+.038,.048,.107,.065,tire)
+  for j in range(3):rod((nose+.018,sign*.14,hub+.012+j*.024),(nose+.018,sign*.269,hub+.012+j*.024),.004,steel)
+ rod((nose,0,hub),(nose+.105,0,hub),.146,tire)
+ body([(nose+.107,hub,.147,.147),(nose+.22,hub,.118,.118),(nose+.345,hub,.032,.032),(nose+.365,hub,.004,.004)],foil if i==0 else tint)
+ for sign in [-1,1]:
+  def blade(d,w):
+   return [(nose+.079+.018*m.sin(a),sign*(d*.32+w*m.cos(a)),hub+sign*(d*.947-w*.34*m.cos(a))) for a in [k*m.pi/8 for k in range(16)]]
+  skin([blade(.083,.023),blade(.28,.061),blade(.5,.068),blade(.867,.042)],tire)
+  skin([blade(.866,.042),blade(.913,.039),blade(.928,.034)],foil)
  for o in set(s.objects)-start:o.location.x+=i*12
 for i in range(3):aircraft(i)
 def light(x,y,z,target,power,size,color):

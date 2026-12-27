@@ -41,9 +41,9 @@ test('Flotte : 160 vues 3D et trois affiches de secours',()=>{
  }
  for(const id of ['038','092','146']){
   assert.ok(html.includes('poster-'+id+'.webp'));
-  dimensions('poster-'+id,1024,640);
+  dimensions('poster-'+id,1440,900);
  }
  let bytes=0;
- for(let i=0;i<40;i++)bytes+=dimensions('frames/'+i,2048,1280);
- assert.ok(bytes<7*1024*1024);
+ for(let i=0;i<40;i++)bytes+=dimensions('frames/'+i,2880,1800);
+ assert.ok(bytes<10*1024*1024);
 });

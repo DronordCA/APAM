@@ -74,26 +74,27 @@ if('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: red
   const image=sheets.get(desired>>2);
   if(!image?.complete||!image.naturalWidth){
    if(Math.abs(desired-displayed)>5||failed.has(desired>>2)){
-    ctx.clearRect(0,0,1024,640);displayed=-1;
+    ctx.clearRect(0,0,1440,900);displayed=-1;
    }
    return;
   }
-  ctx.drawImage(image,(desired%2)*1024,((desired>>1)%2)*640,1024,640,0,0,1024,640);
+  const w=image.naturalWidth/2,h=image.naturalHeight/2;
+  ctx.drawImage(image,(desired%2)*w,((desired>>1)%2)*h,w,h,0,0,1440,900);
   displayed=desired;
  }
  function seek(f){
   if(f===desired)return;
   const dir=f>desired?1:-1;desired=f;
   const group=f>>2;
-  for(const k of sheets.keys())if(Math.abs(k-group)>3)sheets.delete(k);
-  for(const step of [0,1,-1,2,3]){
+  for(const k of sheets.keys())if((k-group)*dir < -1 || (k-group)*dir > 2)sheets.delete(k);
+  for(const step of [0,1,-1,2]){
    const k=group+step*dir;
    if(k<0||k>=40||sheets.has(k)||failed.has(k))continue;
    const img=new Image();
    sheets.set(k,img);img.decoding='async';
    img.onload=()=>{if((desired>>2)===k)requestAnimationFrame(draw)};
    img.onerror=()=>{failed.add(k);draw()};
-   img.src='/prototype-apam/frames/'+k+'.webp';
+   img.src='/prototype-apam/frames/'+k+'.webp?v=hd1';
   }
   draw();
  }
@@ -136,7 +137,7 @@ if('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: red
   track=!!ctx&&!navigator.connection?.saveData&&!reduced.matches&&innerHeight>=650&&innerWidth>=350&&tabs.length===3;
   root.classList.toggle('tracking',track);
   active=last=-1;
-  if(!track){sheets.clear();desired=displayed=-1;ctx?.clearRect(0,0,1024,640);}
+  if(!track){sheets.clear();desired=displayed=-1;ctx?.clearRect(0,0,1440,900);}
   frames.forEach(({el,caption},n)=>{
    el.hidden=!track&&n!==Math.max(0,selected);
    el.inert=false;el.removeAttribute('aria-hidden');
