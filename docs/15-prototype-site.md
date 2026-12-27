@@ -13,3 +13,5 @@
 
 ## Recette
 `npm run build:closed` : 72 tests passés, 374 références vérifiées ; assemblage de préproduction et copie du prototype effectués localement. Deux nouveaux tests vérifient l'isolation des fichiers, les références locales, l'absence de formulaire et de réseau applicatif, ainsi que la présence de la réduction de mouvement. Le prototype n'est ajouté qu'après vérification de l'environnement de test par `build-preview.js`. Les essais sur iPhone réel, mesure sur réseau ralenti et audit automatisé complet d'accessibilité restent à effectuer avant une promotion.
+
+Déploiement APAM Test réussi ; contrôle visuel du hero, de la page complète et de l'archive chargée dans le navigateur bureau, sélection des deux autres avions testée. Ajustement suivant : préchargement de Swiss, contraste du hero renforcé et taille de fréquence adaptée aux petits écrans. Aucun test iPhone physique.
