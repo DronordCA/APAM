@@ -9,7 +9,7 @@ test('Prototype : fichiers isolés, aucune diffusion via le build de production'
   try{
     writeFileSync(join(out,'_headers'),'');
     assemblePrototype(out);
-    assert.deepEqual(readdirSync(join(out,'prototype-apam')).sort(),['172.webp','index.html','site.css','site.js']);
+    assert.deepEqual(readdirSync(join(out,'prototype-apam')).sort(),['152.webp','172.webp','200.webp','index.html','site.css','site.js','sky.webp']);
     assert.match(readFileSync(join(out,'_headers'),'utf8'),/noindex, nofollow/);
     for(const p of ['scripts/build-public.js','scripts/assemble-pages.js'])assert.doesNotMatch(readFileSync(p,'utf8'),/assemblePrototype|prototypes\/apam/);
     assert.match(readFileSync('scripts/build-preview.js','utf8'),/assemblePrototype\('dist-preview-ready'\)/);
@@ -28,4 +28,18 @@ test('Prototype : liens locaux existants, ancres valides, aucun formulaire ni ap
   assert.doesNotMatch(html,/<form|<iframe|https?:\/\//i);
   assert.doesNotMatch(readFileSync('prototypes/apam/site.js','utf8'),/fetch\(|XMLHttpRequest|serviceWorker|localStorage/);
   assert.match(readFileSync('prototypes/apam/site.css','utf8'),/prefers-reduced-motion/);
+});
+test('Flotte : trois profils WebP de cadrage identique et panorama local',()=>{
+ const html=readFileSync('prototypes/apam/index.html','utf8');
+ for(const id of ['152','200','172','sky']){
+   const src='/prototype-apam/'+id+'.webp';
+   assert.ok(html.includes('src="'+src+'"'));
+   const file=readFileSync('prototypes/apam/'+id+'.webp');
+   assert.equal(file.toString('ascii',8,12),'WEBP');
+   if(id!=='sky'){
+     assert.equal(file.toString('ascii',12,16),'VP8X');
+     assert.equal(file.readUIntLE(24,3)+1,1774);
+     assert.equal(file.readUIntLE(27,3)+1,887);
+   }
+ }
 });

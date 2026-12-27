@@ -164,3 +164,37 @@ a:focus-visible,summary:focus-visible{outline:3px solid var(--focus);outline-off
   .tracking .plane-number{font-size:43vw}
  }
 }
+
+/* Une fenêtre photographique puis un panoramique continu sur la flotte. */
+.iris,.horizon{display:none}
+.plane-stage img,#cessna172 .plane-stage img{width:90%;max-width:100%}
+#tb200 .plane-stage img{position:relative;bottom:1.7%}
+@media(prefers-reduced-motion:no-preference){
+ .filming .takeoff{height:210svh}
+ .filming .iris{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;mix-blend-mode:multiply;background:var(--dark);font:400 min(47vw,78svh)/1 var(--display);color:var(--white);opacity:0;transform-origin:50% 50%}
+ .filming .hero-photo:after{opacity:var(--veil,1)}
+ .tracking .runway{height:395svh}
+ .tracking .fleet-selector{isolation:isolate;width:100%;max-width:none;overflow:clip;padding-inline:max(var(--gutter),(100% - 1440px)/2)}
+ .tracking .horizon{position:absolute;inset:0;z-index:-3;display:block;overflow:hidden}
+ .tracking .horizon img{position:absolute;width:140%;height:116%;max-width:none;inset:-8% auto auto -20%;object-fit:cover}
+ .tracking .horizon:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(245,248,250,.83),transparent 27%,transparent 61%,rgba(6,20,34,.88) 94%)}
+ .tracking .plane{position:relative;isolation:isolate}
+ .tracking .plane-stage{overflow:visible}
+ .tracking .plane-stage:before,.tracking .plane-stage:after{display:none}
+ .tracking .plane-stage img,.tracking #cessna172 .plane-stage img{width:88%;max-width:100%;height:100%;filter:drop-shadow(0 18px 17px rgba(18,32,44,.16))}
+ .tracking .plane-number{align-items:start;padding-top:1svh;color:rgba(255,255,255,.63);font-size:min(37vw,52svh,560px);line-height:.89}
+ .tracking .plane-caption{color:var(--white);border-bottom:0;border-top:1px solid rgba(255,255,255,.5);padding-bottom:8px}
+ .tracking .plane-caption p,.tracking .plane-caption span{color:var(--white)}
+ .tracking .plane-caption .button{border-color:var(--white);color:var(--white)}
+ .tracking .plane-caption .button:hover{background:var(--white);color:var(--ink)}
+ .tracking .plane-caption .button span{color:inherit}
+ .tracking .fleet-switch{border-color:rgba(14,35,64,.32)}
+ .tracking .fleet-switch small{color:var(--ink)}
+ .tracking .fleet-switch a[aria-selected=true]{color:var(--blue-hover)}
+ @media(max-width:850px){
+  .tracking .plane-stage img,.tracking #cessna172 .plane-stage img{width:106%;max-width:106%}
+  .tracking .horizon:after{background:linear-gradient(180deg,rgba(245,248,250,.9),transparent 26%,transparent 47%,rgba(6,20,34,.85) 73%)}
+  .tracking .plane-number{font-size:43vw;padding-top:5svh}
+  .tracking .plane-caption{align-content:center}
+ }
+}

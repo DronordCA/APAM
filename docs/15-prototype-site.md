@@ -20,3 +20,6 @@ Déploiement APAM Test réussi ; contrôle visuel du hero, de la page complète 
 
 Le défilement natif pilote un rapprochement de la photo puis le passage entre les trois avions. Les onglets assurent un accès direct. Avec réduction de mouvement ou dans une fenêtre courte, les onglets fonctionnent sans séquence imposée. Sans JavaScript les trois profils sont accessibles dans le document.
 Le profil du F-GBQH est une illustration générée à partir de C172.png (vitres, contours et livrée reconstitués), exclusivement dans ce prototype. Les deux autres profils sont ceux du dépôt. Aucun modèle 3D. Recette locale du build fermé réussie (72 tests). Reste à contrôler sur iPhone physique.
+
+## Séquence panoramique
+Les trois profils utilisent désormais des illustrations générées à partir des images du dépôt, au format 1774 × 887. Les dimensions apparentes sont harmonisées pour la présentation. Le paysage est illustratif et ne représente pas une localisation certifiée. Le premier plan se referme sur les lettres APAM. Le panorama et les profils avancent à des vitesses différentes. Les trois onglets restent accessibles indépendamment du mouvement. Sur petit écran ou avec réduction de mouvement, conserver les profils fixes lorsque la hauteur manque. Aucune modification de production.
