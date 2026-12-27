@@ -11,6 +11,11 @@ Date : 27 décembre 2026. Branche v4-development exclusivement.
 
 Toutes les copies textuelles des sources GitHub sont préservées avec leur licence, et les scripts externes, médias, services distants, extensions ou bibliothèques runtime ne sont pas importés. Il ne s'agit pas d'une installation complète des exécutables externes. Les URL publiques et licences permettent une installation ultérieure ciblée, après revue et validation des prérequis. Aucun secret ni donnée membre n'est envoyé à ces services. Rien de cet atelier n'est distribué dans dist/ (liste fermée).
 
+## MotionSites — animations du site public
+- **MotionSites.ai** : [source officielle figée](https://github.com/Motionsites-AI/claude-skill/tree/4640d533afb890373df94e8e8f7f39c62174ecd7/plugins/motionsites-web-builder/skills). Instructions des trois compétences Web Builder, Cinematic Scroll Websites et Walk-in et références techniques MIT conservées dans .agents/skills. Les collections d'exemples et médias Web Builder ne sont pas redistribuées (licence spécifique) ; les prompts d'exemple des deux autres compétences, scripts, vidéos et moteurs optionnels restent également en amont. La connexion MCP commerciale n'est pas activée.
+- Usage APAM : prendre une idée d'animation comme référence, sans recopier un site tiers à l'identique. Préserver l'identité F1, le logo, les photographies et la typographie existantes. Préférer les animations CSS/JS natives, les transitions courtes, le défilement naturel et les alternatives statiques ; limiter les effets 3D, vidéos et scroll-driven aux améliorations explicitement validées sur APAM Test. Ne jamais imposer les animations cinématographiques aux écrans opérationnels de l'application.
+- Vérifier le rendu avant/après sur bureau et téléphone, lisibilité des actions, clavier, mouvement réduit, stabilité du chargement, et fluidité sur appareil réel. Ce commit ajoute uniquement les référentiels ; aucun visuel ou code d'exécution de la PWA ne change.
+
 ## Ordre de travail
 1. Prendre les besoins du pilote/club, le logo et les photos existantes ; établir l'intention et les invariants métier (Hallmark / Unslop).
 2. Rechercher des solutions pertinentes si les interfaces externes sont disponibles et autorisées, adapter au système existant, ne pas copier exactement une interface propriétaire (21st).
