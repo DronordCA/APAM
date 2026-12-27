@@ -43,18 +43,19 @@ Les vitrages reproduisent les profils extérieurs. Une visite intérieure exige 
 
 ## Étude du F-GHKE sous Cycles
 
-Sur APAM Test, ouvrir /prototype-apam/studio.html ou suivre « Explorer le Cessna 152 » depuis la flotte. Les essais portent sur une seule cellule et un nouveau décor. La galerie indépendante présente trois angles fixes. Le travelling existant garde ses propres images. Seule la page de la galerie demande les trois nouveaux fichiers WebP.
+Sur APAM Test, ouvrir /prototype-apam/studio.html ou suivre « Explorer le Cessna 152 » depuis la flotte. Les essais portent sur une seule cellule et un nouveau décor. La galerie indépendante présente quatre angles fixes. Le travelling existant garde ses propres images. Seule la page de la galerie demande les quatre nouveaux fichiers WebP.
 
-La visite fonctionne au balayage, avec les trois liens ou avec les touches fléchées. Sélectionner une image ouvre son fichier en pleine résolution. Les ancres et le défilement horizontal fonctionnent sans JavaScript. La préférence de réduction des mouvements supprime les animations et le défilement progressif.
+La visite fonctionne au balayage, avec les quatre liens ou avec les touches fléchées. Sélectionner une image ouvre son fichier en pleine résolution. Les ancres et le défilement horizontal fonctionnent sans JavaScript. La préférence de réduction des mouvements supprime les animations et le défilement progressif.
 
 Depuis prototypes/apam, lancer sous Blender 4.3.2 avec Cycles CPU et le profil 152.webp présent dans ce dossier.
 
 ```sh
-APAM_STUDIO=1 SIZE=80 SAMPLES=80 SHOTS=0,1,2 blender -b -t 8 --python-exit-code 1 -P scene.py
+APAM_STUDIO=1 SIZE=80 SAMPLES=88 SHOTS=1,2 blender -b -t 8 --python-exit-code 1 -P scene.py
+APAM_STUDIO=1 SIZE=80 SAMPLES=72 SHOTS=0,3 blender -b -t 8 --python-exit-code 1 -P scene.py
 ```
 
-Les caméras 0, 1 et 2 de studio.py correspondent à l’ensemble de trois quarts, au capot et à la dérive. La commande remplace les trois fichiers studio-0.webp à studio-2.webp. Chaque sortie mesure 1440 × 864 pixels. Conserver ces dimensions pour les tests. Pour refaire le film d’origine, lancer bash bake.sh sans la variable APAM_STUDIO.
+Les caméras 0 à 3 de studio.py correspondent au trois-quarts bas, au capot, à la dérive et à la vue de face. Les deux commandes remplacent les quatre fichiers studio-0.webp à studio-3.webp. Chaque sortie mesure 1440 × 864 pixels. Conserver ces dimensions pour les tests. Pour refaire le film d’origine, lancer bash bake.sh sans la variable APAM_STUDIO.
 
-Le hangar est une création illustrative. Le profil du club guide la livrée côté gauche. Le vitrage opaque réfléchissant et les détails extérieurs sont des approximations. Le côté opposé, le poste de pilotage et l’instrumentation exigent des références supplémentaires avant une visite complète. Aucune maquette tierce payante n’est utilisée.
+Le hangar est une création illustrative. Le profil du club guide la livrée côté gauche. Les fenêtres laissent entrevoir deux sièges, deux commandes et le haut du tableau de bord. Ces volumes sont approximatifs et destinés aux seules vues extérieures. Le hangar, les éclairages, la signalétique et les cales de roue sont des choix de mise en scène. Le côté opposé, le poste de pilotage et l’instrumentation exigent des références supplémentaires avant une visite complète. Aucune maquette tierce payante n’est utilisée.
 
 Exécuter npm run build:closed puis vérifier une prévisualisation Cloudflare. Le script assemble-prototype.js contient la liste des ressources admises en préproduction. Les sources Blender restent hors du site. La publication de cette étude en production nécessiterait une intégration distincte.
