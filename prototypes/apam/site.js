@@ -47,68 +47,59 @@ if('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: red
   document.querySelectorAll('.reveal').forEach(element=>observer.observe(element));
 }
 
-// Native scroll is the clock. No capture of wheel, keys or touch events.
+// Le défilement reste natif. Un seul calcul par image, même en marche arrière.
 (()=>{
  const root=document.documentElement, hero=document.querySelector('.takeoff'),
  runway=document.querySelector('.runway'),stage=runway.querySelector('.fleet-selector'),
- photo=hero.querySelector('.hero-photo img'), copy=hero.querySelector('.hero-copy'),
- foot=hero.querySelector('.hero-foot'),tabs=[...stage.querySelectorAll('[role=tab]')],
- frames=[...stage.querySelectorAll('.plane')].map(el=>({el,img:el.querySelector('img'),type:el.querySelector('.plane-number'),caption:el.querySelector('.plane-caption')}));
- const sky=stage.querySelector('.horizon img'),iris=hero.querySelector('.iris');
+ photo=hero.querySelector('.hero-photo img'),tabs=[...stage.querySelectorAll('[role=tab]')],
+ room=stage.querySelector('.horizon img'),doors=stage.querySelectorAll('.gates div');
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
- const clamp=x=>Math.min(1,Math.max(0,x)),ease=x=>x*x*(3-2*x);
- let raf=0,active=-1,film=false,track=false,stopped=false;
+ const loader=document.querySelector('.loader');
+ const skip=()=>loader.remove();
+ if(location.hash||reduced.matches||scrollY)skip();
+ else{
+  addEventListener('pointerdown',skip,{once:true});
+  addEventListener('keydown',skip,{once:true});
+  addEventListener('scroll',skip,{once:true});
+  Promise.allSettled([photo.decode(),document.fonts.ready,new Promise(r=>setTimeout(r,970))])
+    .then(()=>loader.classList.add('ready'));
+  setTimeout(skip,2600);
+ }
+ const frames=[...stage.querySelectorAll('.plane')].map(el=>{
+  const img=el.querySelector('img'),profile=document.createElement('div'),mirror=img.cloneNode();
+  mirror.alt='';mirror.className='reflection';profile.className='profile';
+  img.replaceWith(profile);profile.append(mirror,img);
+  return {el,profile,caption:el.querySelector('.plane-caption')};
+ });
+ const clamp=x=>Math.min(1,Math.max(0,x)),ease=x=>{x=clamp(x);return x*x*(3-2*x)};
+ const stop=i=>.24+i*.34;
+ let raf=0,active=-1,film=false,track=false,last=-1;
  function paint(){
   raf=0;
   const bounds=hero.getBoundingClientRect(),rect=runway.getBoundingClientRect();
-  if(film){
-   const p=clamp(-bounds.top/Math.max(1,bounds.height-hero.firstElementChild.offsetHeight));
-   const close=ease(clamp((p-.35)/.61));
-   photo.style.transform='scale('+(1+ease(p)*.68)+')';
-   hero.style.setProperty('--veil',String(1-ease(clamp(p*2))));
-   iris.style.opacity=String(ease(clamp((p-.34)/.28)));
-   iris.style.transform='scale('+Math.pow(6,1-close)+')';
-   copy.style.transform='translate3d(0,'+(-p*105)+'px,0)';
-   copy.style.opacity=String(1-ease(clamp(p*2.5)));
-   foot.style.opacity=String(1-clamp(p*4));
-   foot.style.pointerEvents=p>.24?'none':'';
-   copy.style.pointerEvents=p>.38?'none':'';
-   if(hero.contains(document.activeElement)){copy.style.opacity='1';foot.style.opacity='1';}
-  }
+  if(film&&bounds.bottom>=0)photo.style.transform='scale('+(1+.24*ease(-bounds.top/innerHeight))+')';
   if(!track)return;
   const p=clamp(-rect.top/Math.max(1,rect.height-stage.offsetHeight));
-  const pos=clamp((p-.10)/.80)*2;
-  const approach=ease(clamp(rect.top/innerHeight)),depart=ease(clamp((stage.offsetHeight-rect.bottom)/innerHeight));
-  const travel=(p-.5)*2;
-  sky.style.transform='translate3d('+(-travel*12)+'%,'+((approach-depart)*6)+'%,0) scale('+(1+.1*Math.sin(p*Math.PI))+')';
+  if(p===last)return;
+  last=p;
+  const open=ease(p/.19),pos=ease((p-.29)/.24)+ease((p-.63)/.24);
+  const pull=Math.sin(Math.PI*pos)**2,scale=.78+.22*open-.32*pull;
+  doors.forEach((door,n)=>door.style.transform='translate3d('+((n?1:-1)*101*open)+'%,0,0)');
+  room.style.transform='translate3d('+((1-pos)*24.8)+'%,0,0) scale('+(1+.07*open-.06*pull)+')';
+  stage.style.setProperty('--progress',String((pos+1)/3));
   const i=Math.round(pos);
-  if(i!==active){
-   active=i;
-   frames.forEach(({el},n)=>{
+  frames.forEach(({el,profile,caption},n)=>{
+   const d=n-pos;
+   if(active!==i){
     tabs[n].tabIndex=n===i?0:-1;
     tabs[n].setAttribute('aria-selected',String(n===i));
     el.inert=n!==i;el.setAttribute('aria-hidden',String(n!==i));
-   });
-  }
-  if((rect.bottom<0||rect.top>innerHeight)&&stopped)return;
-  stopped=rect.bottom<0||rect.top>innerHeight;
-  stage.style.setProperty('--progress',String((pos+1)/3));
-  frames.forEach(({el,img,type,caption},n)=>{
-   const d=n-pos, arriving=d>0;
-   const t=ease(clamp((Math.abs(d)-.16)/.68));
-   el.style.visibility=t===1?'hidden':'visible';
-   if(t===1)return;
-   // Le profil sort à droite en passant près de la caméra, le suivant arrive de loin.
-   const x=(arriving?-84:125)*t-approach*65+depart*100;
-   const y=(arriving?18:-23)*t+approach*16-depart*22;
-   const scale=(1+(arriving?-.59:1.08)*t)*(1-.55*approach+.65*depart);
-   img.style.transform='translate3d('+x+'%,'+y+'%,0) scale('+scale+')';
-   img.style.opacity=String(1-ease(clamp((t-.58)/.42)));
-   type.style.transform='translate3d(0,'+((arriving?1:-1)*t*82+approach*30-depart*30)+'%,0) scale('+(1+t*.32)+')';
-   type.style.opacity=String(1-ease(clamp(t*2)));
-   caption.style.opacity=String(1-ease(clamp((Math.abs(d)-.26)/.24)));
-   caption.style.transform='translateY('+((arriving?1:-1)*t*45)+'px)';
+   }
+   profile.style.transform='translate3d('+(-50+d*122*scale)+'%,'+(-pull*8)+'%,0) scale('+scale+')';
+   caption.style.opacity=String(1-ease((Math.abs(d)-.21)/.29));
+   caption.style.transform='translateY('+(Math.min(.5,Math.abs(d))*36)+'px)';
   });
+  active=i;
  }
  function schedule(){if(!raf)raf=requestAnimationFrame(paint);}
  function setup(){
@@ -118,18 +109,17 @@ if('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: red
   if(film&&hero.querySelector('.hero-inner').scrollHeight>hero.firstElementChild.clientHeight+1){
    film=false;root.classList.remove('filming');
   }
+  if(!film)photo.style.transform='';
   track=!reduced.matches&&innerHeight>=650&&innerWidth>=350&&tabs.length===3;
   root.classList.toggle('tracking',track);
-  active=-1;stopped=false;
-  if(track)frames.forEach(({img})=>{img.loading='eager';});
-  if(!film)for(const e of [photo,copy,foot,hero,iris])e.removeAttribute('style');
-  frames.forEach(({el,img,type,caption},n)=>{
+  active=last=-1;
+  frames.forEach(({el,profile,caption},n)=>{
    el.hidden=!track&&n!==Math.max(0,selected);
    el.inert=false;el.removeAttribute('aria-hidden');
-   if(!track)for(const e of [el,img,type,caption])e.removeAttribute('style');
+   if(!track)for(const e of [profile,caption])e.removeAttribute('style');
   });
   window.selectAircraft=track?index=>{
-   const target=runway.getBoundingClientRect().top+scrollY+(runway.offsetHeight-stage.offsetHeight)*(.10+index*.40);
+   const target=runway.getBoundingClientRect().top+scrollY+(runway.offsetHeight-stage.offsetHeight)*stop(index);
    window.scrollTo({top:target,behavior:'instant'});paint();
   }:null;
   paint();
@@ -137,6 +127,9 @@ if('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: red
  addEventListener('scroll',schedule,{passive:true});
  addEventListener('resize',setup);
  reduced.addEventListener('change',setup);
- hero.addEventListener('focusin',schedule);hero.addEventListener('focusout',schedule);
- setup();document.fonts.ready.then(setup);
+ setup();document.fonts.ready.then(()=>{
+  setup();
+  const index=frames.findIndex(({el})=>'#'+el.id===location.hash);
+  if(index>=0)window.selectAircraft?.(index);
+ });
 })();

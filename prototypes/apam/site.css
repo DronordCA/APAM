@@ -125,7 +125,7 @@ a:focus-visible,summary:focus-visible{outline:3px solid var(--focus);outline-off
 .fleet{padding-bottom:0}
 .runway{padding-bottom:70px}
 @media(prefers-reduced-motion:no-preference){
- .filming .takeoff{height:165svh;background:var(--dark)}
+ .filming .takeoff{height:125svh;background:var(--dark)}
  .filming .hero{position:sticky;top:0;height:100svh;min-height:0;overflow:clip}
  .filming .hero-photo img{animation:none;transform-origin:62% 49%}
  .filming .hero-inner{min-height:100%;padding-top:clamp(115px,20svh,220px)}
@@ -133,7 +133,7 @@ a:focus-visible,summary:focus-visible{outline:3px solid var(--focus);outline-off
  .filming .hero-foot{margin-top:24px}
  .filming .hero-copy{max-width:850px}
  .filming .discover{position:relative;background:var(--paper)}
- .tracking .runway{height:310svh;padding:0}
+ .tracking .runway{height:455svh;padding:0}
  .tracking .fleet-selector{position:sticky;top:0;height:100svh;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);padding-block:3svh 4svh}
  .tracking .fleet-switch{position:relative;z-index:2}
  .tracking .fleet-switch:after{content:"";position:absolute;inset:auto 0 -1px;height:3px;background:var(--blue);transform-origin:left;transform:scaleX(var(--progress,0))}
@@ -165,36 +165,47 @@ a:focus-visible,summary:focus-visible{outline:3px solid var(--focus);outline-off
  }
 }
 
-/* Une fenêtre photographique puis un panoramique continu sur la flotte. */
-.iris,.horizon{display:none}
+.loader,.horizon,.gates,.reflection{display:none}
+.profile{display:contents}
 .plane-stage img,#cessna172 .plane-stage img{width:90%;max-width:100%}
-#tb200 .plane-stage img{position:relative;bottom:1.7%}
 @media(prefers-reduced-motion:no-preference){
- .filming .takeoff{height:210svh}
- .filming .iris{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;mix-blend-mode:multiply;background:var(--dark);font:400 min(47vw,78svh)/1 var(--display);color:var(--white);opacity:0;transform-origin:50% 50%}
- .filming .hero-photo:after{opacity:var(--veil,1)}
- .tracking .runway{height:395svh}
- .tracking .fleet-selector{isolation:isolate;width:100%;max-width:none;overflow:clip;padding-inline:max(var(--gutter),(100% - 1440px)/2)}
- .tracking .horizon{position:absolute;inset:0;z-index:-3;display:block;overflow:hidden}
- .tracking .horizon img{position:absolute;width:140%;height:116%;max-width:none;inset:-8% auto auto -20%;object-fit:cover}
- .tracking .horizon:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(245,248,250,.83),transparent 27%,transparent 61%,rgba(6,20,34,.88) 94%)}
- .tracking .plane{position:relative;isolation:isolate}
- .tracking .plane-stage{overflow:visible}
- .tracking .plane-stage:before,.tracking .plane-stage:after{display:none}
- .tracking .plane-stage img,.tracking #cessna172 .plane-stage img{width:88%;max-width:100%;height:100%;filter:drop-shadow(0 18px 17px rgba(18,32,44,.16))}
- .tracking .plane-number{align-items:start;padding-top:1svh;color:rgba(255,255,255,.63);font-size:min(37vw,52svh,560px);line-height:.89}
- .tracking .plane-caption{color:var(--white);border-bottom:0;border-top:1px solid rgba(255,255,255,.5);padding-bottom:8px}
- .tracking .plane-caption p,.tracking .plane-caption span{color:var(--white)}
- .tracking .plane-caption .button{border-color:var(--white);color:var(--white)}
- .tracking .plane-caption .button:hover{background:var(--white);color:var(--ink)}
- .tracking .plane-caption .button span{color:inherit}
- .tracking .fleet-switch{border-color:rgba(14,35,64,.32)}
- .tracking .fleet-switch small{color:var(--ink)}
- .tracking .fleet-switch a[aria-selected=true]{color:var(--blue-hover)}
- @media(max-width:850px){
-  .tracking .plane-stage img,.tracking #cessna172 .plane-stage img{width:106%;max-width:106%}
-  .tracking .horizon:after{background:linear-gradient(180deg,rgba(245,248,250,.9),transparent 26%,transparent 47%,rgba(6,20,34,.85) 73%)}
-  .tracking .plane-number{font-size:43vw;padding-top:5svh}
-  .tracking .plane-caption{align-content:center}
- }
+ html:not(:has(:target)) .loader{display:grid;position:fixed;inset:0;place-items:center;background:var(--paper);z-index:100;pointer-events:none;animation:unveil .52s 2s var(--ease) forwards}
+ .loader.ready{animation-name:fade-intro!important;animation-delay:0s!important}
+ .loader span{position:relative;font:400 min(44vw,70svh)/1 var(--display);color:#dbe2ed}
+ .loader span:before{content:"APAM";position:absolute;inset:0;color:var(--blue);animation:fill-logo .95s cubic-bezier(.55,.03,.26,1) both}
+ @keyframes fill-logo{from{clip-path:inset(100% 0 0)}to{clip-path:inset(0)}}
+ @keyframes unveil{to{opacity:0;visibility:hidden;transform:scale(1.09)}}
+ @keyframes fade-intro{to{opacity:0;visibility:hidden;transform:scale(1.09)}}
+}
+.tracking .fleet-selector{isolation:isolate;width:100%;max-width:none;overflow:clip;background:#070a0e;color:white;padding-inline:max(var(--gutter),(100% - 1440px)/2)}
+.tracking .horizon{position:absolute;inset:0;z-index:-3;display:block;overflow:hidden}
+.tracking .horizon img{position:absolute;width:204%;height:86%;max-width:none;left:-52%;top:0;transform-origin:50% 70%}
+.tracking .fleet-selector:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(#03070bf5,transparent 21%,transparent 63%,#06090efc 86%),radial-gradient(ellipse,transparent 40%,#01040880);z-index:1}
+.tracking .gates{display:flex;position:absolute;inset:0;pointer-events:none;z-index:1}
+.gates div{position:relative;overflow:hidden;width:50%;box-shadow:0 0 45px #000}
+.gates img{position:absolute;width:200%;max-width:none;height:100%;object-fit:cover;left:0}
+.gates div+div img{left:-100%}
+.gates div:after{content:"AP";position:absolute;top:50%;right:1.2vw;transform:translateY(-50%);font:400 min(27vw,44svh)/1 var(--display);color:#e3e9efb0;mix-blend-mode:overlay}
+.gates div+div:after{content:"AM";right:auto;left:1.2vw}
+.tracking .plane-stage{position:absolute;inset:0;overflow:visible;isolation:auto;pointer-events:none}
+.tracking .plane-number,.tracking .plane-stage:before,.tracking .plane-stage:after{display:none}
+.tracking .profile{--ground:83.2%;display:block;position:absolute;width:min(82vw,119svh);aspect-ratio:2;left:50%;top:67%;transform-origin:50% 0;will-change:transform}
+#tb200 .profile{--ground:87.7%}
+#cessna172 .profile{--ground:84.2%}
+.tracking .plane .profile img,.tracking #cessna172 .profile img{position:absolute;width:100%;height:100%;top:calc(-1 * var(--ground));filter:brightness(.87) contrast(1.08) saturate(.8);animation:none}
+.tracking .plane .profile img.reflection,.tracking #cessna172 .profile img.reflection{display:block;transform-origin:50% var(--ground);transform:scaleY(-1);opacity:.31;filter:blur(3px);mask-image:linear-gradient(transparent 46%,black 85%)}
+.tracking .profile:before{content:"";position:absolute;inset:-6% 2% auto;height:12%;background:radial-gradient(ellipse,#000d,transparent 69%)}
+.tracking .plane-caption{position:relative;grid-row:2;z-index:2;color:white;border:0;border-top:1px solid #ffffff55;padding-bottom:8px}
+.tracking .plane-caption p,.tracking .plane-caption span,.tracking .fleet-switch small{color:#edf2fa}
+.tracking .plane-caption .button{border-color:white;color:white}
+.tracking .plane-caption .button:hover{background:white;color:var(--ink)}
+.tracking .plane-caption .button span{color:inherit}
+.tracking .fleet-switch{border-color:#ffffff55}
+.tracking .fleet-switch a[aria-selected=true],.tracking .fleet-switch a:hover{color:#8ebcff}
+.tracking .fleet-switch:after{background:#77acff}
+@media(max-width:850px){
+ .tracking .profile{width:96vw;top:56%}
+ .tracking .horizon img{height:70%;width:280%;left:-90%;top:1%}
+ .tracking .fleet-selector:after{background:linear-gradient(#03070b,transparent 22%,transparent 53%,#06090e 70%)}
+ .tracking .plane-caption{align-content:center;padding-block:12px}
 }
