@@ -17,6 +17,7 @@ Préproduction : [APAM Test](https://apam-v4-preview.pages.dev/). **Données fic
 5. Resynchroniser la branche de test par avance rapide/merge depuis la production uniquement si nécessaire. Ne pas copier de données ni de secrets entre environnements.
 
 ## Références
+- [Revue Unslop et qualité visuelle](docs/13-revue-unslop.md) : étape de revue des changements visuels avant promotion.
 - [Procédure de livraison et séparation des environnements](docs/11-cycle-de-livraison.md) : référence actuelle.
 - [Architecture](docs/01-architecture.md), [accès](docs/03-acces-et-exploitation.md), [mise en production et compatibilité PWA](docs/10-application-publique.md).
 - `assets/apam-v4/` : application ; `assets/public-v4.*` : site ; `functions/` : API ; `db/` : schéma ; `scripts/` : build ; `tests/` : tests ; `docs/` : documentation technique.
