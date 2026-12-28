@@ -11,13 +11,13 @@
 <script src="./studio.js" defer></script>
 </head>
 <body>
-<header><a href="./#flotte"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m8-8-8 8 8 8"/></svg>La flotte</a><span>APAM <i></i> L’AIGLE</span></header>
+<header><a href="./#flotte"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m8-8-8 8 8 8"/></svg>La flotte</a><span>APAM <i></i> L’AIGLE</span><a class="tour-link" href="./visite.mp4"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1 11 6 2 11Z"/></svg>Entrer dans le cockpit</a></header>
 <main>
 <div class="heading"><div>F-GHKE</div><h1>Cessna 152</h1></div>
 <div class="gallery" tabindex="0" role="region" aria-label="Vues du Cessna 152, faites défiler horizontalement">
 <a id="profil" href="./detail-0.webp" aria-label="Agrandir la vue de trois quarts"><picture><source media="(min-width: 960px), (min-width: 700px) and (min-resolution: 2dppx)" srcset="./detail-0.webp"><img src="./studio-0.webp" width="1440" height="864" alt="Le Cessna blanc et bleu, roue avant calée, sous les projecteurs du hangar." fetchpriority="high"></picture></a>
 <a id="nez" href="./detail-1.webp" aria-label="Agrandir la vue du capot"><picture><source media="(min-width: 960px), (min-width: 700px) and (min-resolution: 2dppx)" srcset="./detail-1.webp"><img src="./studio-1.webp" width="1440" height="864" alt="Vue rapprochée de l’hélice, du capot moteur et du train avant."></picture></a>
-<a id="derive" href="./studio-2.webp" aria-label="Agrandir la vue arrière"><img src="./studio-2.webp" width="1440" height="864" alt="La dérive aux couleurs de l’APAM et l’immatriculation F-GHKE."></a>
+<a id="derive" href="./detail-2.webp" aria-label="Agrandir la vue arrière"><picture><source media="(min-width: 960px), (min-width: 700px) and (min-resolution: 2dppx)" srcset="./detail-2.webp"><img src="./studio-2.webp" width="1440" height="864" alt="La dérive aux couleurs de l’APAM et l’immatriculation F-GHKE."></picture></a>
 <a id="face" href="./studio-3.webp" aria-label="Agrandir la vue de face"><img src="./studio-3.webp" width="1440" height="864" alt="Le Cessna 152 de face, les deux ailes en entier sous les projecteurs."></a>
 <a id="cockpit" href="./detail-4.webp" aria-label="Agrandir le cockpit reconstitué"><picture><source media="(min-width: 960px), (min-width: 700px) and (min-resolution: 2dppx)" srcset="./detail-4.webp"><img src="./studio-4.webp" width="1440" height="864" alt="Poste de pilotage illustratif du Cessna 152 II, instruments analogiques et doubles commandes."></picture></a>
 </div>
@@ -33,6 +33,16 @@
 <dialog aria-label="Vue agrandie du F-GHKE">
 <div class="detail"><img alt=""></div>
 <div class="controls"><button type="button" aria-label="Vue précédente">←</button><button type="button" aria-pressed="false">Agrandir</button><button type="button" aria-label="Vue suivante">→</button><button type="button" autofocus>Fermer</button></div>
+</dialog>
+<dialog id="tour" aria-label="Du hangar au cockpit">
+ <div class="tour-head"><span>F-GHKE &nbsp; / &nbsp; Cessna 152</span><button type="button" autofocus>Fermer</button></div>
+ <video playsinline muted preload="none" poster="./studio-0.webp" aria-label="Travelling silencieux vers les commandes du Cessna, à travers la fenêtre droite"></video>
+ <div class="tour-bar">
+  <button type="button" class="toggle">Lire</button>
+  <input type="range" min="0" max="1000" step="1" value="0" aria-label="Avancer vers le cockpit">
+  <button type="button" class="inside">Cockpit 4K</button>
+ </div>
+ <p role="status" hidden>La visite n’a pas pu charger. Le cockpit reste accessible en photo.</p>
 </dialog>
 </body>
 </html>

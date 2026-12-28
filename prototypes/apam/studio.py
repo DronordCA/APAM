@@ -33,8 +33,8 @@ def ring(x,y,z,r,t,c):
  curve([(x+r*m.cos(k*m.pi/32),y,z+r*m.sin(k*m.pi/32)) for k in range(65)],t,c)
 chrome=mat("bbc9cd")
 cement=mat('373d47',.26)
-noise=grain(cement,2.4,.29,.015)
-t=cement.node_tree;r=t.nodes.new('ShaderNodeValToRGB');r.color_ramp.elements[0].position=.21;r.color_ramp.elements[0].color=(.24,.24,.24,1);r.color_ramp.elements[1].position=.79;r.color_ramp.elements[1].color=(.62,.62,.62,1)
+noise=grain(cement,2.4,.13,.009)
+t=cement.node_tree;r=t.nodes.new('ShaderNodeValToRGB');r.color_ramp.elements[0].position=.21;r.color_ramp.elements[0].color=(.435,.435,.435,1);r.color_ramp.elements[1].position=.79;r.color_ramp.elements[1].color=(.68,.68,.68,1)
 t.links.new(noise.outputs[0],r.inputs[0]);t.links.new(r.outputs[0],surface(cement)['Roughness'])
 box(0,0,-.11,50,54,.22,cement)
 for i in range(-5,6):
@@ -81,11 +81,11 @@ text('01',-.81,7.66,3.04,1.45,steel)
 text('A P A M',.98,7.66,2.92,.37,rim)
 def soft(pos,tar,power,w,h,col):
  light(*pos,tar,power,w,col);l=s.objects[-1].data;l.shape='RECTANGLE';l.size_y=h
-soft((-.8,-2.5,5.6),(0,0,1),270,6,.68,(.81,.9,1))
+soft((-.8,-2.5,5.6),(0,0,1),215,6,1.1,(.81,.9,1))
 soft((-3,5,4.1),(-.73,0,1),435,4,1,(.46,.65,1))
-soft((4.7,-3.8,2.4),(1,0,1),152,3,.47,(.84,.91,1))
+soft((4.7,-3.8,2.4),(1,0,1),115,3,.82,(.84,.91,1))
 soft((-6,-2.8,3.7),(-2,0,1),165,.75,3,(.39,.64,1))
-soft((4,3,3.5),(0,0,1),415,1,3,(1,.58,.29))
+soft((4,3,3.5),(0,0,1),305,1.3,3,(1,.58,.29))
 soft((-.2,1.6,1.8),(-.1,0,1.4),13,.76,.51,(1,.83,.69))
 soft((.31,-.1,1.737),(0,0,1.3),1.1,.45,.11,(1,.78,.54))
 soft((.4,-2,.36),(0,0,.25),10,2,.31,(.61,.74,1))
@@ -105,7 +105,7 @@ for side in [-1,1]:
  for y in [-.1,.1]:box(1.6+side*.2,y,.094,.143,.033,.003,black)
 soft((.02,0,1.72),(.76,0,1.31),5,.5,.16,(1,.91,.82))
 soft((.28,.35,1.66),(.74,.16,1.32),1.3,.32,.06,(.77,.89,1))
-soft((2.8,-3.9,3.7),(.25,0,1.56),118,3.7,.15,(.71,.84,1))
+soft((2.8,-3.9,3.7),(.25,0,1.56),68,3.7,.39,(.71,.84,1))
 soft((-.4,3.2,4.1),(-2,0,1.3),215,3,.36,(.98,.79,.59))
 # Confine the haze to the back of the bay.
 haze=mat('253547')
@@ -113,20 +113,16 @@ tree=haze.node_tree
 output=tree.nodes.get('Material Output')
 tree.links.remove(output.inputs['Surface'].links[0])
 scatter=tree.nodes.new('ShaderNodeVolumeScatter')
-scatter.inputs['Density'].default_value=.018
+scatter.inputs['Density'].default_value=.012
 scatter.inputs['Anisotropy'].default_value=.36
 tree.links.new(scatter.outputs[0],output.inputs['Volume'])
 box(0,5.65,3.35,24,4,6.6,haze)
 shots=[((8.85,-11.9,.565),(-.18,0,1.38),51),((6.7,-4.15,2.24),(1.21,0,1.22),50),((-6.4,-7.4,2.55),(-2.37,0,1.45),55),((14.7,0,1.0),(0,0,1.48),43),((.14,.184,1.603),(.772,.055,1.334),21.3)]
-s.use_nodes=True
-nt=s.node_tree;nt.nodes.clear()
-src=nt.nodes.new('CompositorNodeRLayers')
-glow=nt.nodes.new('CompositorNodeGlare');glow.glare_type='FOG_GLOW';glow.quality='HIGH';glow.threshold=1.3;glow.size=7;glow.mix=-.78
-nt.links.new(src.outputs[0],glow.inputs[0]);nt.links.new(glow.outputs[0],nt.nodes.new('CompositorNodeComposite').inputs[0])
+s.use_nodes=False
 if os.getenv("APAM_TRAVEL"):
  runpy.run_path("travel.py",init_globals=globals())
 for i in () if os.getenv('APAM_TRAVEL') else map(int,os.getenv('SHOTS','0').split(',')):
  pos,target,lens=shots[i];cam.location=pos;cam.data.lens=lens;v=V(target)-V(pos);cam.rotation_euler=v.to_track_quat('-Z','Y').to_euler()
  cam.data.dof.use_dof=i!=4;cam.data.dof.focus_distance=v.length-.6;cam.data.dof.aperture_fstop=10
- s.render.filepath=os.path.abspath('detail-'+str(i)+'.webp')
+ s.render.filepath=os.path.join(os.getenv('APAM_OUTPUT',os.getcwd()),'detail-'+str(i)+'.webp')
  b.ops.render.render(write_still=True)

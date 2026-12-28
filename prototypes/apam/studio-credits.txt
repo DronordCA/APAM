@@ -10,7 +10,7 @@ https://github.com/awall086/c152/tree/2cd4b722b11ca44652d0fbd8da3958212d792ef3
 
 Adaptation APAM du 28 décembre 2026
 Import AC3D statique, livrée blanche et bleue, immatriculation F-GHKE,
-éclairage et rendus Blender. Les cinq vues dérivées sont proposées sous
+éclairage et rendus Blender. Les cinq vues et le travelling sont proposés sous
 licence GNU GPL version 2, sans garantie.
 Sources et instructions de reproduction
 https://github.com/DronordCA/APAM/tree/v4-development/prototypes/apam

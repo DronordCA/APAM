@@ -66,3 +66,18 @@ Les vues 0 à 4 correspondent à l’avion entier, au capot, à la dérive, à l
 ### Revue APAM Test
 
 Le cinquième lien tient sur téléphone grâce au libellé « Avion ». Essais Chromium avec réduction des mouvements en 320 × 568, 390 × 844, 844 × 390 et 1440 × 900. Vérifications de l’ancre du cockpit, des largeurs des liens, du zoom, des flèches et du retour à la galerie. Aucun essai sur iPhone physique. La galerie et les crédits sont limités au build de prévisualisation. Les sources Blender restent dans le dépôt.
+
+### Définition et travelling du 28 décembre 2026
+
+Sur ordinateur, le navigateur utilise les images de 3 840 pixels directement dans la galerie via picture. Le seuil est de 960 pixels CSS, ou de 700 pixels CSS pour une densité de 2× ou plus. Sur iPhone en portrait, la galerie utilise les images de 1 440 pixels et la visionneuse charge la variante 4K. Le clic ou le toucher cible la zone à agrandir. La souris permet de déplacer la photo agrandie.
+
+Le lien « Entrer dans le cockpit » lance un plan continu de 80 images, sans piste sonore, calculé sous Cycles à 800 × 480 pixels. La caméra traverse la fenêtre droite. Les images fixes conservent une définition plus élevée que la vidéo. Avec la réduction des mouvements, l’utilisateur choisit quand démarrer. La molette et le curseur permettent de parcourir le plan dans la visionneuse. La vidéo est absente du chargement initial.
+
+La révision 23848f6 conserve la scène de départ du travelling et de la photo du cockpit. Pour recalculer la séquence dans un dossier de travail isolé, utiliser cette révision avec travel.py dans sa version de 80 images, activer les variables C152 et APAM_MARKINGS comme indiqué plus haut, puis lancer les commandes suivantes.
+
+```sh
+APAM_STUDIO=1 APAM_TRAVEL="$work/flight" python scene.py
+ffmpeg -framerate 24 -i "$work/flight/%03d.webp" -c:v libx264 -crf 15 -pix_fmt yuv420p -g 6 -movflags +faststart -an visite.mp4
+```
+
+Les vues extérieures satinées utilisent cinq échantillons et le débruitage guidé par les normales et la couleur de surface. Le rendu évite la double surface du vitrage et atténue les reflets du béton. Pour renouveler les quatre angles, utiliser SHOTS=0,1,3,2 et SAMPLES=5. La vue du cockpit utilise SHOTS=4 et SAMPLES=9.

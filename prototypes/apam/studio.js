@@ -15,7 +15,7 @@ links.forEach((a,i)=>a.addEventListener('click',e=>{
 }));
 gallery.addEventListener('scroll',mark,{passive:true});
 window.addEventListener('keydown',e=>{
- if(viewer?.open||e.altKey||e.ctrlKey||e.metaKey)return;
+ if(viewer?.open||tour?.open||e.altKey||e.ctrlKey||e.metaKey)return;
  if(['ArrowLeft','ArrowRight'].includes(e.key)){
   e.preventDefault();select(current()+(e.key==='ArrowLeft'?-1:1));
  }
@@ -71,4 +71,77 @@ if(viewer?.showModal){
   const y=.5+(e.offsetY-photo.clientHeight/2)/(photo.naturalHeight*scale);
   magnify(!detail.classList.contains('zoom'),x,y);
  };
+}
+
+// No movie request until the visitor chooses the tour.
+const tour=document.querySelector('#tour');
+if(tour?.showModal){
+ const film=tour.querySelector('video'),start=document.querySelector('.tour-link');
+ const slider=tour.querySelector('input'),toggle=tour.querySelector('.toggle');
+ const note=tour.querySelector('[role=status]');
+ const update=()=>{
+  slider.value=Math.round(1000*film.currentTime/(film.duration||1));
+  slider.setAttribute('aria-valuetext',Math.round(slider.value/10)+' %');
+  toggle.textContent=film.ended?'Revoir':film.paused?'Lire':'Pause';
+ };
+ function play(){
+  film.play().catch(()=>{if(tour.open)update()});
+ }
+ function seek(value){
+  if(!Number.isFinite(film.duration))return;
+  film.pause();
+  film.currentTime=film.duration*Math.max(0,Math.min(1000,value))/1000;
+  update();
+ }
+ start.onclick=e=>{
+  if(e.ctrlKey||e.shiftKey||e.metaKey||e.altKey)return;
+  e.preventDefault();
+  note.hidden=true;
+  tour.showModal();
+  if(!film.src||film.error){film.src=start.href;film.load()}
+  else film.currentTime=0;
+  film.preload='auto';
+  if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)play();
+  update();
+ };
+ for(const name of ['timeupdate','pause','play','ended','loadedmetadata'])film.addEventListener(name,update);
+ film.onerror=()=>{note.hidden=false};
+ toggle.onclick=()=>film.paused?play():film.pause();
+ slider.oninput=()=>seek(Number(slider.value));
+ tour.onwheel=e=>{
+  if(e.ctrlKey||!e.deltaY)return;
+  e.preventDefault();
+  seek(Number(slider.value)+e.deltaY*(e.deltaMode===1?15:.36));
+ };
+ tour.querySelector('.tour-head button').onclick=()=>tour.close();
+ tour.onclose=()=>film.pause();
+ tour.querySelector('.inside').onclick=()=>{
+  tour.close();
+  select(links.length-1);
+  document.querySelector('#cockpit').click();
+ };
+}
+// Scroll by dragging on desktop. Keep native touch scrolling and pinch zoom.
+if(viewer?.showModal){
+ const stage=viewer.querySelector('.detail');
+ let drag;
+ stage.querySelector('img').draggable=false;
+ stage.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='mouse'||e.button!==0||!stage.classList.contains('zoom'))return;
+  drag={x:e.clientX,y:e.clientY,left:stage.scrollLeft,top:stage.scrollTop};
+ });
+ stage.addEventListener('pointermove',e=>{
+  if(!drag||!(e.buttons&1))return;
+  const x=e.clientX-drag.x,y=e.clientY-drag.y;
+  if(!drag.moved&&Math.hypot(x,y)<5)return;
+  drag.moved=true;
+  stage.setPointerCapture(e.pointerId);
+  stage.scrollTo(drag.left-x,drag.top-y);
+ });
+ stage.addEventListener('click',e=>{
+  if(drag?.moved)e.stopPropagation();
+  drag=null;
+ },true);
+ stage.addEventListener('pointercancel',()=>{drag=null});
+ viewer.addEventListener('close',()=>{drag=null});
 }

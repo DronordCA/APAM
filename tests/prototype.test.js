@@ -9,7 +9,7 @@ test('Prototype : fichiers isolés, aucune diffusion via le build de production'
   try{
     writeFileSync(join(out,'_headers'),'');
     assemblePrototype(out);
-    assert.deepEqual(readdirSync(join(out,'prototype-apam')).sort(),['detail-0.webp','detail-1.webp','detail-4.webp','frames','index.html','poster-038.webp','poster-092.webp','poster-146.webp','site.css','site.js','studio-0.webp','studio-1.webp','studio-2.webp','studio-3.webp','studio-4.webp','studio-credits.txt','studio.css','studio.html','studio.js']);
+    assert.deepEqual(readdirSync(join(out,'prototype-apam')).sort(),['detail-0.webp','detail-1.webp','detail-2.webp','detail-4.webp','frames','index.html','poster-038.webp','poster-092.webp','poster-146.webp','site.css','site.js','studio-0.webp','studio-1.webp','studio-2.webp','studio-3.webp','studio-4.webp','studio-credits.txt','studio.css','studio.html','studio.js','visite.mp4']);
     assert.match(readFileSync(join(out,'_headers'),'utf8'),/noindex, nofollow/);
     for(const p of ['scripts/build-public.js','scripts/assemble-pages.js'])assert.doesNotMatch(readFileSync(p,'utf8'),/assemblePrototype|prototypes\/apam/);
     assert.match(readFileSync('scripts/build-preview.js','utf8'),/assemblePrototype\('dist-preview-ready'\)/);
@@ -67,7 +67,7 @@ test('Studio F-GHKE : cinq rendus autonomes, sans chargement sur l’accueil',()
  }
  assert.ok(bytes<2*1024*1024);
  const hd=Array.from(page.matchAll(/href="\.\/(detail-\d\.webp)"/g),m=>m[1]);
- assert.ok(hd.includes("detail-4.webp"));
+ assert.deepEqual(hd,Array.from(page.matchAll(/srcset="\.\/(detail-\d\.webp)"/g),m=>m[1]));
  for(const name of hd){
   const data=readFileSync("prototypes/apam/"+name);
   assert.equal(data.readUInt16LE(26),3840);
@@ -102,4 +102,15 @@ test('Studio : sélection directe, balayage et flèches du clavier',async()=>{
  assert.deepEqual(selected(),[true,false,false,false,false]);
  window.keydown({key:'ArrowLeft',preventDefault(){}});
  assert.equal(gallery.scrollLeft,0);
+});
+
+test('Visite du cockpit : vidéo locale chargée sur action uniquement',()=>{
+ const file=readFileSync('prototypes/apam/visite.mp4');
+ assert.equal(file.toString('ascii',4,8),'ftyp');
+ assert.ok(file.length<5*1024*1024);
+ const page=readFileSync('prototypes/apam/studio.html','utf8');
+ assert.match(page,/<video playsinline muted preload="none"/);
+ assert.doesNotMatch(page,/<video[^>]*\b(?:autoplay|src=)|<video[^>]*>\s*<source/);
+ assert.match(page,/href="\.\/visite\.mp4"/);
+ assert.doesNotMatch(readFileSync('prototypes/apam/index.html','utf8'),/visite\.mp4|detail-\d.webp/);
 });

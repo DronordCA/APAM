@@ -19,7 +19,9 @@ def material(path,interior):
  link(tex.outputs[0],p['Base Color'])
  link(tex.outputs[1],p['Alpha'])
  if not interior and path.name in ('c152.png','c152-1.png'):
-  coat(c,.06,.24)
+  coat(c,.035,.39)
+  p['Coat Weight'].default_value=.12
+  p['Coat Roughness'].default_value=.32
   # Replace the original warm accent colours only on the exterior UV islands.
   rgb=n('ShaderNodeSeparateColor');link(tex.outputs[0],rgb.inputs[0])
   uv=n('ShaderNodeSeparateXYZ');link(n('ShaderNodeTexCoord').outputs['UV'],uv.inputs[0])
@@ -58,12 +60,14 @@ def material(path,interior):
   # Grazing reflections on curved acrylic.
   p['Alpha'].default_value=.15
   nt.links.remove(p['Alpha'].links[0])
-  p['Roughness'].default_value=.066
+  p['Roughness'].default_value=.19
   p['IOR'].default_value=1.49
+  nt.links.remove(p['Base Color'].links[0])
+  p['Base Color'].default_value=(.035,.066,.093,1)
   edge=n('ShaderNodeFresnel')
   edge.inputs['IOR'].default_value=1.49
   ramp=n('ShaderNodeMapRange')
-  ramp.inputs[3].default_value=.10;ramp.inputs[4].default_value=.76
+  ramp.inputs[3].default_value=.22;ramp.inputs[4].default_value=.53
   link(edge.outputs[0],ramp.inputs[0]);link(ramp.outputs[0],p['Alpha'])
  if 'Instruments' in str(path):
   p['Roughness'].default_value=.37
@@ -76,6 +80,8 @@ def ac(path,offset):
   name=block.split('"')[1]
   if name in ('propellerF','cone','cover','cover2') or 'glass_instr.png' in block:continue
   tex=path.parent/block.split('texture "')[1].split('"')[0] if 'texture "' in block else None
+  # FlightGear uses separate inside and outside panes. Cycles sees both sides.
+  if tex and tex.name=='glass.png' and name.endswith('_int'):continue
   if 'numvert ' not in block:continue
   lines=iter(block.split('numvert ')[1].splitlines())
   vs=[]
@@ -105,9 +111,17 @@ def ac(path,offset):
    spec['Coat Weight'].default_value=.045
    spec['Roughness'].default_value=.71 if name.endswith('_Wheel') else .33
    if name=='Nose_Wheel_Strut':spec['Metallic'].default_value=.8
+  if name=="pilotseat_left":
+   c=mat("886e56",.56)
+   grain(c,190,.09,.00045)
   finish(o,c)
   mesh.set_sharp_from_angle(angle=m.radians(38))
   for f in mesh.polygons:f.use_smooth=True
+  if name=="WindShield":
+   for edge in mesh.edges:edge.use_edge_sharp=False
+   mod=o.modifiers.new("Pare-brise","SUBSURF")
+   mod.boundary_smooth="PRESERVE_CORNERS"
+   mod.render_levels=2
 
 ac(root/'c152.ac',V((0,0,0)))
 for model in ET.parse(root/'c152.xml').findall('model'):
