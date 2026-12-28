@@ -9,7 +9,7 @@ test('Prototype : fichiers isolés, aucune diffusion via le build de production'
   try{
     writeFileSync(join(out,'_headers'),'');
     assemblePrototype(out);
-    assert.deepEqual(readdirSync(join(out,'prototype-apam')).sort(),['detail-0.webp','detail-1.webp','detail-2.webp','detail-3.webp','detail-4.webp','frames','index.html','poster-038.webp','poster-092.webp','poster-146.webp','site.css','site.js','studio-0.webp','studio-1.webp','studio-2.webp','studio-3.webp','studio-4.webp','studio-credits.txt','studio.css','studio.html','studio.js','visite.mp4']);
+    assert.deepEqual(readdirSync(join(out,'prototype-apam')).sort(),['detail-0.webp', 'detail-1.webp', 'detail-172.webp', 'detail-2.webp', 'detail-200.webp', 'detail-3.webp', 'detail-4.webp', 'frames', 'hangar.html', 'index.html', 'poster-038.webp', 'poster-092.webp', 'poster-146.webp', 'site.css', 'site.js', 'studio-0.webp', 'studio-1.webp', 'studio-172.webp', 'studio-2.webp', 'studio-200.webp', 'studio-3.webp', 'studio-4.webp', 'studio-credits.txt', 'studio.css', 'studio.html', 'studio.js', 'visite.mp4']);
     assert.match(readFileSync(join(out,'_headers'),'utf8'),/noindex, nofollow/);
     for(const p of ['scripts/build-public.js','scripts/assemble-pages.js'])assert.doesNotMatch(readFileSync(p,'utf8'),/assemblePrototype|prototypes\/apam/);
     assert.match(readFileSync('scripts/build-preview.js','utf8'),/assemblePrototype\('dist-preview-ready'\)/);
@@ -85,7 +85,7 @@ test('Studio : sélection directe, balayage et flèches du clavier',async()=>{
  const window=target(),links=Array.from({length:5},target);
  const gallery={...target(),scrollLeft:0,clientWidth:390,
   scrollTo({left}){this.scrollLeft=Math.min(1560,Math.max(0,left));this.scroll()}};
- const document={querySelector:()=>gallery,querySelectorAll:()=>links};
+ const document={body:{classList:{contains:()=>false}},querySelector:()=>gallery,querySelectorAll:()=>links};
  runInNewContext(readFileSync('prototypes/apam/studio.js','utf8'),{window,document});
  const selected=()=>links.map(el=>el['aria-current']==='true');
  window.pageshow();
@@ -113,4 +113,25 @@ test('Visite du cockpit : vidéo locale chargée sur action uniquement',()=>{
  assert.doesNotMatch(page,/<video[^>]*\b(?:autoplay|src=)|<video[^>]*>\s*<source/);
  assert.match(page,/href="\.\/visite\.mp4"/);
  assert.doesNotMatch(readFileSync('prototypes/apam/index.html','utf8'),/visite\.mp4|detail-\d.webp/);
+});
+
+test('Hangar : trois profils et trois vues haute définition, liens directs depuis la flotte',()=>{
+ const content=file=>readFileSync('prototypes/apam/'+file,'utf8');
+ const html=content('hangar.html');
+ const home=content('index.html');
+ assert.match(home,/href="\/prototype-apam\/hangar.html"/);
+ assert.match(html,/href="\.\/studio.html"/);
+ for(const [id,reg,n] of [['cessna152','F-GHKE',0],['tb200','F-GSZA',200],['cessna172','F-GBQH',172]]){
+  assert.ok(html.includes('id="'+id+'" href="./detail-'+n+'.webp"'));
+  assert.ok(html.includes('href="#'+id+'"'));
+  assert.ok(html.includes(reg));
+  if(n)assert.ok(home.includes('/prototype-apam/hangar.html#'+id));
+  for(const [prefix,w,h] of [['studio',1440,864],['detail',3840,2304]]){
+   const file=prefix+'-'+n+'.webp';
+   assert.ok(html.includes('./'+file));
+   const bytes=readFileSync('prototypes/apam/'+file);
+   assert.equal(bytes.readUInt16LE(26),w);
+   assert.equal(bytes.readUInt16LE(28),h);
+  }
+ }
 });

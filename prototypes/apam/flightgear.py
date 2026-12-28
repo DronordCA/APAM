@@ -2,7 +2,8 @@
 # Static AC3D importer for awall086/c152, revision in docs/15-prototype-site.md.
 from pathlib import Path
 import xml.etree.ElementTree as ET
-root=Path(os.environ['C152'])
+skyhawk=os.getenv('APAM_AIRCRAFT')=='172'
+root=Path(os.environ['C172' if skyhawk else 'C152'])
 materials={}
 def material(path,interior):
  key=(path,interior)
@@ -56,7 +57,28 @@ def material(path,interior):
   normal.inputs['Strength'].default_value=.68
   link(bump.outputs[0],normal.inputs['Color'])
   link(normal.outputs[0],p['Normal'])
- if path.name=='glass.png':
+ if skyhawk and path.name in ('fuselage.png','tail.png','wing.png'):
+  coat(c,.025,.40)
+  p['Coat Weight'].default_value=.09
+  p['Coat Roughness'].default_value=.36
+  if path.name=='fuselage.png':
+   decal=n('ShaderNodeTexImage')
+   decal.image=b.data.images.load(os.environ['APAM_SKY_MARKINGS'])
+   blend=n('ShaderNodeMixRGB')
+   link(decal.outputs[1],blend.inputs[0])
+   link(tex.outputs[0],blend.inputs[1]);link(decal.outputs[0],blend.inputs[2])
+   link(blend.outputs[0],p['Base Color'])
+  if path.name=='wing.png':
+   # No legacy registration on the wing underside.
+   nt.links.remove(p['Base Color'].links[0])
+   p['Base Color'].default_value=(.77,.79,.83,1)
+  normal=n('ShaderNodeNormalMap')
+  normal.inputs['Strength'].default_value=.43
+  bump=n('ShaderNodeTexImage')
+  bump.image=b.data.images.load(str(path.with_name(path.stem+'-normal.png')))
+  bump.image.colorspace_settings.name='Non-Color'
+  link(bump.outputs[0],normal.inputs['Color']);link(normal.outputs[0],p['Normal'])
+ if path.name in ('glass.png','glass-alpha.png'):
   # Grazing reflections on curved acrylic.
   p['Alpha'].default_value=.15
   nt.links.remove(p['Alpha'].links[0])
@@ -82,6 +104,10 @@ def ac(path,offset):
   tex=path.parent/block.split('texture "')[1].split('"')[0] if 'texture "' in block else None
   # FlightGear uses separate inside and outside panes. Cycles sees both sides.
   if tex and tex.name=='glass.png' and name.endswith('_int'):continue
+  if skyhawk:
+   if 'hotspot' in name.lower() or name in ('Propeller.Fast','PropellerCowlPlugs','panel_blocker','sun_and_view_blocker','glass_panel'):continue
+   if tex and tex.name=='glass-alpha.png' and 'interior' in name:continue
+   if tex:tex=root/tex.name
   if 'numvert ' not in block:continue
   lines=iter(block.split('numvert ')[1].splitlines())
   vs=[]
@@ -89,7 +115,7 @@ def ac(path,offset):
    x,y,z=map(float,next(lines).split())
    if name=="propeller_slow":
     z,y=.36*z-.933*(y-.069),.069+.933*z+.36*(y-.069)
-   vs.append(V((2.43-x,z,y+1.1949))+offset)
+   vs.append(V((.51-x,z,y+1.357)) if skyhawk else V((2.43-x,z,y+1.1949))+offset)
   faces=[];uvs=[]
   for line in lines:
    if not line.startswith('refs '):continue
@@ -114,20 +140,25 @@ def ac(path,offset):
   if name=="pilotseat_left":
    c=mat("886e56",.56)
    grain(c,190,.09,.00045)
+  if skyhawk and name=="Spinner":c=mat("173879",.32)
   finish(o,c)
   mesh.set_sharp_from_angle(angle=m.radians(38))
   for f in mesh.polygons:f.use_smooth=True
-  if name=="WindShield":
+  if name in ("WindShield","glas"):
    for edge in mesh.edges:edge.use_edge_sharp=False
    mod=o.modifiers.new("Pare-brise","SUBSURF")
    mod.boundary_smooth="PRESERVE_CORNERS"
    mod.render_levels=2
 
-ac(root/'c152.ac',V((0,0,0)))
-for model in ET.parse(root/'c152.xml').findall('model'):
- filename=model.findtext('path','').strip()
- if not filename.startswith('Interior/') or 'garmin196' in filename:continue
- xml=root/filename
- acfile=xml.parent/ET.parse(xml).findtext('path').strip()
- x,y,z=[float(model.findtext('offsets/'+axis+'-m','0')) for axis in 'xyz']
- ac(acfile,V((-x,-y,z)))
+if skyhawk:
+ ac(root/'c172-common.ac',V())
+ ac(root/'Interior/Panel/c172p-panel/c172p-interior.ac',V())
+else:
+ ac(root/'c152.ac',V((0,0,0)))
+ for model in ET.parse(root/'c152.xml').findall('model'):
+  filename=model.findtext('path','').strip()
+  if not filename.startswith('Interior/') or 'garmin196' in filename:continue
+  xml=root/filename
+  acfile=xml.parent/ET.parse(xml).findtext('path').strip()
+  x,y,z=[float(model.findtext('offsets/'+axis+'-m','0')) for axis in 'xyz']
+  ac(acfile,V((-x,-y,z)))

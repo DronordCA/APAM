@@ -83,3 +83,24 @@ ffmpeg -framerate 24 -i "$work/flight/%03d.webp" -c:v libx264 -crf 15 -pix_fmt y
 Les vues extérieures satinées utilisent cinq échantillons et le débruitage guidé par les normales et la couleur de surface. Le rendu évite la double surface du vitrage et atténue les reflets du béton. Pour renouveler les quatre angles, utiliser SHOTS=0,1,3,2 et SAMPLES=5. La vue du cockpit utilise SHOTS=4 et SAMPLES=9.
 
 Contrôle du 28 décembre sur Cloudflare Pages avec Chromium et des écrans simulés. En 1 512 × 982 à 2×, les cinq vues chargent des fichiers de 3 840 pixels de large. En 390 × 844 à 3×, les cinq vignettes chargent des fichiers de 1 440 pixels. Le curseur atteint la dernière image et le bouton Cockpit 4K ouvre la photo en pleine définition dans les deux cas. La visionneuse télécharge la vidéo à la demande et la parcourt localement via une URL objet, même si le serveur renvoie un fichier entier. Safari et le matériel Apple réel restent à vérifier.
+
+### Hangar de la flotte
+
+Les liens de la flotte mènent à hangar.html#tb200 et hangar.html#cessna172. Le 152 conserve sa visite dédiée. Les deux vues supplémentaires sont des illustrations extérieures. La base FlightGear 172P adaptée aux couleurs du F-GBQH diffère du 172N réel. Le TB200 est construit dans tobago.py à partir du profil du club. Les crédits et la licence GPL v2 des modèles FlightGear figurent dans studio-credits.txt.
+
+Dans prototypes/apam, avec l’environnement Blender du studio, définir work comme dossier temporaire absolu. Conserver la configuration du 152. Les commandes ci-dessous recalculent les deux vues.
+
+```sh
+git clone https://github.com/c172p-team/c172p "$work/skyhawk"
+git -C "$work/skyhawk" checkout 66ae50bd092ab2487caea3f53fbee7640920cdb9
+export C172="$work/skyhawk/Models" APAM_SKY_MARKINGS="$work/sky.png"
+inkscape skyhawk.svg -o "$APAM_SKY_MARKINGS"
+for n in 172 200; do
+  mkdir -p "$work/$n"
+  APAM_STUDIO=1 APAM_OUTPUT="$work/$n" APAM_AIRCRAFT=$n SIZE=100 SAMPLES=5 SHOTS=0 python scene.py
+  cp "$work/$n/detail-0.webp" "detail-$n.webp"
+  convert "detail-$n.webp" -filter Lanczos -resize 1440x864 -quality 90 "studio-$n.webp"
+done
+```
+
+Contrôle local dans Chromium avec affichage simulé en 320 × 568, 390 × 844, 844 × 390 et 1 512 × 982. Vérification du lien direct, du choix des fichiers, de l’agrandissement et de la navigation. Safari sur iPhone et Mac reste à vérifier.

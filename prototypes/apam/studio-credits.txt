@@ -1,4 +1,4 @@
-APAM • Cessna 152 II — étude du 28 décembre 2026
+APAM • Hangar — étude du 28 décembre 2026
 
 Le cockpit est une illustration. Les instruments et leurs indications ne
 correspondent pas nécessairement à l’équipement du F-GHKE.
@@ -8,9 +8,15 @@ Adrián Fernández (awall086) — modèle et textures
 Gilberto Agostinho (gsagostinho) — textures et développement
 https://github.com/awall086/c152/tree/2cd4b722b11ca44652d0fbd8da3958212d792ef3
 
+Modèle FlightGear C172P, GPL version 2
+Jon Check, thevirtualfer, ludomotico (Juan Vera), gsagostinho et contributeurs
+https://github.com/c172p-team/c172p/tree/66ae50bd092ab2487caea3f53fbee7640920cdb9
+Livrée APAM F-GBQH sur une base 172P pour illustrer le 172N du club.
+Le TB200 est une modélisation indicative construite à partir du profil APAM.
+
 Adaptation APAM du 28 décembre 2026
 Import AC3D statique, livrée blanche et bleue, immatriculation F-GHKE,
-éclairage et rendus Blender. Les cinq vues et le travelling sont proposés sous
+éclairage et rendus Blender. Les vues des Cessna et le travelling sont proposés sous
 licence GNU GPL version 2, sans garantie.
 Sources et instructions de reproduction
 https://github.com/DronordCA/APAM/tree/v4-development/prototypes/apam

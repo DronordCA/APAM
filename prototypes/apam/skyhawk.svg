@@ -1,0 +1,9 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="4096" height="4096">
+<g id="side">
+ <path fill="#f1f1ef" d="M0 28L70 28 148 40 235 41 235 56 143 59 70 60 0 40Z"/>
+ <path fill="#122f6a" d="M0 28H47Q63 28 85 37C54 31 32 34 0 45Z"/>
+ <path fill="#b4222e" d="M34 38 C84 24 111 59 165 46 C115 62 85 29 34 38Z"/>
+ <text x="167" y="52" font-family="DejaVu Sans" font-weight="bold" font-size="14" transform="translate(396 0) scale(-1 1)" fill="#132e60">F-GBQH</text>
+</g>
+<use xlink:href="#side" transform="translate(277 162) scale(-1 1)"/>
+</svg>

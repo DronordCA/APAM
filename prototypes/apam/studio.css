@@ -109,3 +109,23 @@ button:focus-visible,.tour-bar input:focus-visible{outline:2px solid var(--ice);
 @media(max-width:540px){
  #tour video{width:100vw;margin-inline:calc(-1 * var(--edge))}
 }
+
+/* A common camera and one scroll snap point per airframe. */
+.fleet .gallery a{position:relative;overflow:hidden}
+.fleet .heading p{font-size:14px;color:#e6ecf3;margin:10px 0}
+.fleet .gallery img{object-fit:contain}
+.fleet .gallery a:focus-visible{outline-offset:-4px}
+.fleet nav a{white-space:nowrap}
+@media(max-width:540px){
+ .fleet nav a{font-size:clamp(11px,3.4vw,15px)}
+ .fleet h1{font-size:min(17vw,10svh)}
+ .fleet .heading p{font-size:13px}
+}
+@media(max-height:620px) and (orientation:landscape){
+ .fleet .heading p{display:none}
+ .fleet .heading{top:20%}
+ .fleet h1{font-size:clamp(24px,5vw,40px)}
+}
+@media(max-aspect-ratio:5/4){
+ .fleet .gallery img{height:60vw;mask-image:linear-gradient(transparent,#000 14% 82%,transparent)}
+}

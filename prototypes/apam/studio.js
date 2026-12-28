@@ -4,6 +4,14 @@ function current(){return Math.max(0,Math.min(links.length-1,Math.round(gallery.
 function select(i){gallery.scrollTo({left:gallery.clientWidth*i})}
 function mark(){
  const active=current();
+ if(document.body.classList.contains('fleet')){
+  const action=document.querySelector('.tour-link');
+  action.firstChild.nodeValue=active===0?'Explorer le 152 ':'Voir les tarifs ';
+  action.href=active===0?'./studio.html':'/tarifs.html';
+  if(location.hash!==links[active].hash && (active||location.hash)){
+   history.replaceState(null,'',links[active].hash);
+  }
+ }
  links.forEach((link,i)=>{
   if(i===active)link.setAttribute('aria-current','true');
   else link.removeAttribute('aria-current');

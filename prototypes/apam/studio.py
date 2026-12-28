@@ -99,10 +99,11 @@ for x in [-5,1.6]:
 b.ops.object.camera_add()
 cam=b.context.object;s.camera=cam
 import runpy
-runpy.run_path("flightgear.py",init_globals=globals())
+airframe=os.getenv('APAM_AIRCRAFT','152')
+runpy.run_path('tobago.py' if airframe=='200' else 'flightgear.py',init_globals=globals())
 for side in [-1,1]:
- box(1.6+side*.2,0,.047,.155,.32,.092,safety,.013)
- for y in [-.1,.1]:box(1.6+side*.2,y,.094,.143,.033,.003,black)
+ box((1.56 if airframe=="200" else 1.61)+side*(.275 if airframe!="152" else .2),0,.047,.155,.32,.092,safety,.013)
+ for y in [-.1,.1]:box((1.56 if airframe=="200" else 1.61)+side*(.275 if airframe!="152" else .2),y,.094,.143,.033,.003,black)
 soft((.02,0,1.72),(.76,0,1.31),5,.5,.16,(1,.91,.82))
 soft((.28,.35,1.66),(.74,.16,1.32),1.3,.32,.06,(.77,.89,1))
 soft((2.8,-3.9,3.7),(.25,0,1.56),68,3.7,.39,(.71,.84,1))
@@ -118,6 +119,10 @@ scatter.inputs['Anisotropy'].default_value=.36
 tree.links.new(scatter.outputs[0],output.inputs['Volume'])
 box(0,5.65,3.35,24,4,6.6,haze)
 shots=[((8.85,-11.9,.565),(-.18,0,1.38),51),((6.7,-4.15,2.24),(1.21,0,1.22),50),((-6.4,-7.4,2.55),(-2.37,0,1.45),55),((14.7,0,1.0),(0,0,1.48),43),((.14,.184,1.603),(.772,.055,1.334),21.3)]
+if airframe=='172':
+ shots[0]=((8.4,-14.6,.83),(-.28,0,1.4),50)
+if airframe=='200':
+ shots[0]=((7.25,-14.25,2.99),(-.27,0,1.25),51)
 s.use_nodes=False
 if os.getenv("APAM_TRAVEL"):
  runpy.run_path("travel.py",init_globals=globals())
