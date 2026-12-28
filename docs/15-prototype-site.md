@@ -81,3 +81,5 @@ ffmpeg -framerate 24 -i "$work/flight/%03d.webp" -c:v libx264 -crf 15 -pix_fmt y
 ```
 
 Les vues extérieures satinées utilisent cinq échantillons et le débruitage guidé par les normales et la couleur de surface. Le rendu évite la double surface du vitrage et atténue les reflets du béton. Pour renouveler les quatre angles, utiliser SHOTS=0,1,3,2 et SAMPLES=5. La vue du cockpit utilise SHOTS=4 et SAMPLES=9.
+
+Contrôle du 28 décembre sur Cloudflare Pages avec Chromium et des écrans simulés. En 1 512 × 982 à 2×, les cinq vues chargent des fichiers de 3 840 pixels de large. En 390 × 844 à 3×, les cinq vignettes chargent des fichiers de 1 440 pixels. Le curseur atteint la dernière image et le bouton Cockpit 4K ouvre la photo en pleine définition dans les deux cas. La visionneuse télécharge la vidéo à la demande et la parcourt localement via une URL objet, même si le serveur renvoie un fichier entier. Safari et le matériel Apple réel restent à vérifier.
