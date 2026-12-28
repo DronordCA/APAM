@@ -39,6 +39,12 @@ if(viewer?.showModal){
   index=(i+views.length)%views.length;
   const source=views[index].querySelector('img');
   photo.src=source.src;
+  const full=views[index].href;
+  if(full!==source.src){
+   const sharp=new Image();
+   sharp.onload=()=>{if(viewer.open&&views[index].href===full)photo.src=full};
+   sharp.src=full;
+  }
   photo.alt=source.alt;
   magnify(false);
  }

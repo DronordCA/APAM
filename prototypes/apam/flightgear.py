@@ -4,10 +4,11 @@ from pathlib import Path
 import xml.etree.ElementTree as ET
 root=Path(os.environ['C152'])
 materials={}
-def material(path):
- if path in materials:return materials[path]
+def material(path,interior):
+ key=(path,interior)
+ if key in materials:return materials[key]
  c=mat('343436')
- materials[path]=c
+ materials[key]=c
  if not path or not path.is_file():return c
  nt=c.node_tree
  n=nt.nodes.new
@@ -17,8 +18,8 @@ def material(path):
  p=surface(c)
  link(tex.outputs[0],p['Base Color'])
  link(tex.outputs[1],p['Alpha'])
- if path.name in ('c152.png','c152-1.png'):
-  coat(c,.08,.31)
+ if not interior and path.name in ('c152.png','c152-1.png'):
+  coat(c,.06,.24)
   # Replace the original warm accent colours only on the exterior UV islands.
   rgb=n('ShaderNodeSeparateColor');link(tex.outputs[0],rgb.inputs[0])
   uv=n('ShaderNodeSeparateXYZ');link(n('ShaderNodeTexCoord').outputs['UV'],uv.inputs[0])
@@ -50,13 +51,24 @@ def material(path):
   bump.image=b.data.images.load(str(path.with_name(path.stem+'-normal.png')))
   bump.image.colorspace_settings.name='Non-Color'
   normal=n('ShaderNodeNormalMap')
-  normal.inputs['Strength'].default_value=.4
+  normal.inputs['Strength'].default_value=.68
   link(bump.outputs[0],normal.inputs['Color'])
   link(normal.outputs[0],p['Normal'])
  if path.name=='glass.png':
-  p['Alpha'].default_value=.12
+  # Grazing reflections on curved acrylic.
+  p['Alpha'].default_value=.15
   nt.links.remove(p['Alpha'].links[0])
-  p['Roughness'].default_value=.08
+  p['Roughness'].default_value=.066
+  p['IOR'].default_value=1.49
+  edge=n('ShaderNodeFresnel')
+  edge.inputs['IOR'].default_value=1.49
+  ramp=n('ShaderNodeMapRange')
+  ramp.inputs[3].default_value=.10;ramp.inputs[4].default_value=.76
+  link(edge.outputs[0],ramp.inputs[0]);link(ramp.outputs[0],p['Alpha'])
+ if 'Instruments' in str(path):
+  p['Roughness'].default_value=.37
+  link(tex.outputs[0],p['Emission Color'])
+  p['Emission Strength'].default_value=.095
  return c
 
 def ac(path,offset):
@@ -86,7 +98,14 @@ def ac(path,offset):
   for loop,uv in zip(layer.data,uvs):loop.uv=uv
   mesh.update()
   o=b.data.objects.new(name,mesh);s.collection.objects.link(o)
-  finish(o,material(tex))
+  c=material(tex,name.startswith(("cabin","Door-int","pilotseat","panel","CarbHeatMount")) or path.parent!=root)
+  if name.endswith('_Wheel') or name in ('Nose_Wheel_Strut','propeller_slow'):
+   c=c.copy()
+   spec=surface(c)
+   spec['Coat Weight'].default_value=.045
+   spec['Roughness'].default_value=.71 if name.endswith('_Wheel') else .33
+   if name=='Nose_Wheel_Strut':spec['Metallic'].default_value=.8
+  finish(o,c)
   mesh.set_sharp_from_angle(angle=m.radians(38))
   for f in mesh.polygons:f.use_smooth=True
 

@@ -49,7 +49,7 @@ Le modèle et les textures proviennent de [awall086/c152](https://github.com/awa
 
 ### Refaire les vues
 
-Avec Blender 4.3.2, Inkscape et DejaVu Sans Bold, partir du dossier prototypes/apam. Le dépôt amont est utilisé comme source de données statiques. Ne pas le placer dans le dossier publié.
+Avec Python 3.11, bpy 4.3.0 (Cycles CPU avec OpenImageDenoise), NumPy 1.26.4, ImageMagick, Inkscape et DejaVu Sans Bold, partir du dossier prototypes/apam. Le dépôt amont est utilisé comme source de données statiques. Ne pas le placer dans le dossier publié.
 
 ```sh
 work=$(mktemp -d)
@@ -58,10 +58,10 @@ git -C "$work/c152" checkout 2cd4b722b11ca44652d0fbd8da3958212d792ef3
 export C152="$work/c152/Models"
 inkscape markings.svg -o "$work/markings.png"
 export APAM_MARKINGS="$work/markings.png"
-APAM_STUDIO=1 SIZE=80 SAMPLES=52 SHOTS=2,4,0,1,3 blender -b --python-exit-code 1 -P scene.py
+APAM_STUDIO=1 SIZE=100 SAMPLES=9 SHOTS=4,0,1,2,3 python scene.py
 ```
 
-Les vues 0 à 4 correspondent à l’avion entier, au capot, à la dérive, à la face et au cockpit. Chaque WebP mesure 1440 × 864 pixels. Le code de rendu lit les positions et les maillages AC3D sans exécuter les scripts de simulation. La visite fonctionne au balayage, avec les cinq liens ou les flèches du clavier. Sélectionner une image ouvre la visionneuse, Échap la ferme. Les liens directs fonctionnent sans JavaScript.
+Les vues 0 à 4 correspondent à l’avion entier, au capot, à la dérive, à la face et au cockpit. Les rendus detail-N.webp mesurent 3840 × 2304 pixels. Réduire chaque rendu publié en studio-N.webp à 1440 × 864 pixels (filtre Lanczos, qualité 90). La version 4K est demandée uniquement en ouvrant une vue disponible dans la visionneuse. Le code de rendu lit les positions et les maillages AC3D sans exécuter les scripts de simulation. La visite fonctionne au balayage, avec les cinq liens ou les flèches du clavier. Sélectionner une image ouvre la visionneuse, Échap la ferme. Les liens directs fonctionnent sans JavaScript.
 
 ### Revue APAM Test
 

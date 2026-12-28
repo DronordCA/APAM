@@ -61,7 +61,7 @@ dialog{background:#070a0e;border:0;padding:0;width:100%;max-width:none;height:10
 dialog[open]{display:flex;flex-direction:column}
 .detail{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
 .detail img{object-fit:contain;mask-image:none;cursor:zoom-in}
-.detail.zoom img{width:max(1440px,min(200%,300dvh));height:auto;min-height:100%;cursor:zoom-out}
+.detail.zoom img{width:max(1500px,min(250%,3840px));height:auto;min-height:100%;cursor:zoom-out}
 .controls{display:flex;justify-content:center;gap:8px;padding:12px 0 max(16px,env(safe-area-inset-bottom))}
 button{background:#192330;color:white;font:inherit;min-width:44px;min-height:44px;border:1px solid #ffffff30;border-radius:24px;padding:0 12px;cursor:pointer}
 button[aria-pressed=true]{background:var(--ice);color:#070a0e}

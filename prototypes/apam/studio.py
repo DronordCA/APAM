@@ -5,8 +5,12 @@ s.cycles.sample_clamp_indirect=1.35
 s.cycles.blur_glossy=.7
 s.cycles.use_adaptive_sampling=True
 s.cycles.adaptive_threshold=.016
-s.render.resolution_x=1800;s.render.resolution_y=1080
-s.render.image_settings.quality=93
+s.cycles.use_denoising=True
+s.cycles.denoiser='OPENIMAGEDENOISE'
+s.cycles.denoising_input_passes='RGB_ALBEDO_NORMAL'
+s.render.resolution_x=3840;s.render.resolution_y=2304
+s.render.filter_size=1.25
+s.render.image_settings.quality=90
 def surface(c):
  return c.node_tree.nodes.get('Principled BSDF').inputs
 def coat(c,metal=.15,rough=.25):
@@ -99,17 +103,30 @@ runpy.run_path("flightgear.py",init_globals=globals())
 for side in [-1,1]:
  box(1.6+side*.2,0,.047,.155,.32,.092,safety,.013)
  for y in [-.1,.1]:box(1.6+side*.2,y,.094,.143,.033,.003,black)
-soft((.02,0,1.72),(.76,0,1.31),8,.5,.16,(1,.88,.74))
-shots=[((8.85,-11.9,.565),(-.18,0,1.38),51),((6.7,-4.15,2.24),(1.21,0,1.22),50),((-6.4,-7.4,2.55),(-2.37,0,1.45),55),((14.7,0,1.0),(0,0,1.48),43),((.14,.179,1.62),(.772,.048,1.345),21)]
+soft((.02,0,1.72),(.76,0,1.31),5,.5,.16,(1,.91,.82))
+soft((.28,.35,1.66),(.74,.16,1.32),1.3,.32,.06,(.77,.89,1))
+soft((2.8,-3.9,3.7),(.25,0,1.56),118,3.7,.15,(.71,.84,1))
+soft((-.4,3.2,4.1),(-2,0,1.3),215,3,.36,(.98,.79,.59))
+# Confine the haze to the back of the bay.
+haze=mat('253547')
+tree=haze.node_tree
+output=tree.nodes.get('Material Output')
+tree.links.remove(output.inputs['Surface'].links[0])
+scatter=tree.nodes.new('ShaderNodeVolumeScatter')
+scatter.inputs['Density'].default_value=.018
+scatter.inputs['Anisotropy'].default_value=.36
+tree.links.new(scatter.outputs[0],output.inputs['Volume'])
+box(0,5.65,3.35,24,4,6.6,haze)
+shots=[((8.85,-11.9,.565),(-.18,0,1.38),51),((6.7,-4.15,2.24),(1.21,0,1.22),50),((-6.4,-7.4,2.55),(-2.37,0,1.45),55),((14.7,0,1.0),(0,0,1.48),43),((.14,.184,1.603),(.772,.055,1.334),21.3)]
 s.use_nodes=True
 nt=s.node_tree;nt.nodes.clear()
 src=nt.nodes.new('CompositorNodeRLayers')
-blur=nt.nodes.new('CompositorNodeBilateralblur');blur.iterations=2;blur.sigma_space=2.4;blur.sigma_color=.35
-nt.links.new(src.outputs[0],blur.inputs[0]);nt.links.new(src.outputs[0],blur.inputs[1])
 glow=nt.nodes.new('CompositorNodeGlare');glow.glare_type='FOG_GLOW';glow.quality='HIGH';glow.threshold=1.3;glow.size=7;glow.mix=-.78
-nt.links.new(blur.outputs[0],glow.inputs[0]);nt.links.new(glow.outputs[0],nt.nodes.new('CompositorNodeComposite').inputs[0])
-for i in map(int,os.getenv('SHOTS','0').split(',')):
+nt.links.new(src.outputs[0],glow.inputs[0]);nt.links.new(glow.outputs[0],nt.nodes.new('CompositorNodeComposite').inputs[0])
+if os.getenv("APAM_TRAVEL"):
+ runpy.run_path("travel.py",init_globals=globals())
+for i in () if os.getenv('APAM_TRAVEL') else map(int,os.getenv('SHOTS','0').split(',')):
  pos,target,lens=shots[i];cam.location=pos;cam.data.lens=lens;v=V(target)-V(pos);cam.rotation_euler=v.to_track_quat('-Z','Y').to_euler()
- cam.data.dof.use_dof=i!=4;cam.data.dof.focus_distance=v.length-.6;cam.data.dof.aperture_fstop=6.3
- s.render.filepath=os.path.abspath('studio-'+str(i)+'.webp')
+ cam.data.dof.use_dof=i!=4;cam.data.dof.focus_distance=v.length-.6;cam.data.dof.aperture_fstop=10
+ s.render.filepath=os.path.abspath('detail-'+str(i)+'.webp')
  b.ops.render.render(write_still=True)

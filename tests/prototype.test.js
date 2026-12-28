@@ -9,7 +9,7 @@ test('Prototype : fichiers isolés, aucune diffusion via le build de production'
   try{
     writeFileSync(join(out,'_headers'),'');
     assemblePrototype(out);
-    assert.deepEqual(readdirSync(join(out,'prototype-apam')).sort(),['frames','index.html','poster-038.webp','poster-092.webp','poster-146.webp','site.css','site.js','studio-0.webp','studio-1.webp','studio-2.webp','studio-3.webp','studio-4.webp','studio-credits.txt','studio.css','studio.html','studio.js']);
+    assert.deepEqual(readdirSync(join(out,'prototype-apam')).sort(),['detail-4.webp','frames','index.html','poster-038.webp','poster-092.webp','poster-146.webp','site.css','site.js','studio-0.webp','studio-1.webp','studio-2.webp','studio-3.webp','studio-4.webp','studio-credits.txt','studio.css','studio.html','studio.js']);
     assert.match(readFileSync(join(out,'_headers'),'utf8'),/noindex, nofollow/);
     for(const p of ['scripts/build-public.js','scripts/assemble-pages.js'])assert.doesNotMatch(readFileSync(p,'utf8'),/assemblePrototype|prototypes\/apam/);
     assert.match(readFileSync('scripts/build-preview.js','utf8'),/assemblePrototype\('dist-preview-ready'\)/);
@@ -66,6 +66,14 @@ test('Studio F-GHKE : cinq rendus autonomes, sans chargement sur l’accueil',()
   bytes+=data.length;
  }
  assert.ok(bytes<2*1024*1024);
+ const hd=Array.from(page.matchAll(/href="\.\/(detail-\d\.webp)"/g),m=>m[1]);
+ assert.ok(hd.includes("detail-4.webp"));
+ for(const name of hd){
+  const data=readFileSync("prototypes/apam/"+name);
+  assert.equal(data.readUInt16LE(26),3840);
+  assert.equal(data.readUInt16LE(28),2304);
+  assert.ok(data.length<2500000);
+ }
 });
 
 test('Studio : sélection directe, balayage et flèches du clavier',async()=>{
