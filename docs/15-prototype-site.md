@@ -43,19 +43,26 @@ Les vitrages reproduisent les profils extérieurs. Une visite intérieure exige 
 
 ## Étude du F-GHKE sous Cycles
 
-Sur APAM Test, ouvrir /prototype-apam/studio.html ou suivre « Explorer le Cessna 152 » depuis la flotte. Les essais portent sur une seule cellule et un nouveau décor. La galerie indépendante présente quatre angles fixes. Le travelling existant garde ses propres images. Seule la page de la galerie demande les quatre nouveaux fichiers WebP.
+Sur APAM Test, suivre « Explorer le Cessna 152 » depuis la flotte ou ouvrir /prototype-apam/studio#cockpit. Les cinq vues fixes de la galerie utilisent le Cessna 152 II du projet FlightGear. Le travelling conserve son modèle et ses images antérieurs. Aucune dépendance 3D supplémentaire dans le navigateur.
 
-La visite fonctionne au balayage, avec les quatre liens ou avec les touches fléchées. Sélectionner une image ouvre son fichier en pleine résolution. Les ancres et le défilement horizontal fonctionnent sans JavaScript. La préférence de réduction des mouvements supprime les animations et le défilement progressif.
+Le modèle et les textures proviennent de [awall086/c152](https://github.com/awall086/c152/tree/2cd4b722b11ca44652d0fbd8da3958212d792ef3). Adrián Fernández et Gilberto Agostinho sont crédités dans studio-credits.txt avec la licence GPL v2. L’adaptation du 28 décembre 2026 remplace les couleurs et le marquage américains par une interprétation du F-GHKE. Les bandes, les carénages et l’équipement du cockpit peuvent différer de ceux de l’avion du club. Aucun système de vol ni instrument simulé en direct.
 
-Depuis prototypes/apam, lancer sous Blender 4.3.2 avec Cycles CPU et le profil 152.webp présent dans ce dossier.
+### Refaire les vues
+
+Avec Blender 4.3.2, Inkscape et DejaVu Sans Bold, partir du dossier prototypes/apam. Le dépôt amont est utilisé comme source de données statiques. Ne pas le placer dans le dossier publié.
 
 ```sh
-APAM_STUDIO=1 SIZE=80 SAMPLES=88 SHOTS=1,2 blender -b -t 8 --python-exit-code 1 -P scene.py
-APAM_STUDIO=1 SIZE=80 SAMPLES=72 SHOTS=0,3 blender -b -t 8 --python-exit-code 1 -P scene.py
+work=$(mktemp -d)
+git clone https://github.com/awall086/c152.git "$work/c152"
+git -C "$work/c152" checkout 2cd4b722b11ca44652d0fbd8da3958212d792ef3
+export C152="$work/c152/Models"
+inkscape markings.svg -o "$work/markings.png"
+export APAM_MARKINGS="$work/markings.png"
+APAM_STUDIO=1 SIZE=80 SAMPLES=52 SHOTS=2,4,0,1,3 blender -b --python-exit-code 1 -P scene.py
 ```
 
-Les caméras 0 à 3 de studio.py correspondent au trois-quarts bas, au capot, à la dérive et à la vue de face. Les deux commandes remplacent les quatre fichiers studio-0.webp à studio-3.webp. Chaque sortie mesure 1440 × 864 pixels. Conserver ces dimensions pour les tests. Pour refaire le film d’origine, lancer bash bake.sh sans la variable APAM_STUDIO.
+Les vues 0 à 4 correspondent à l’avion entier, au capot, à la dérive, à la face et au cockpit. Chaque WebP mesure 1440 × 864 pixels. Le code de rendu lit les positions et les maillages AC3D sans exécuter les scripts de simulation. La visite fonctionne au balayage, avec les cinq liens ou les flèches du clavier. Sélectionner une image ouvre la visionneuse, Échap la ferme. Les liens directs fonctionnent sans JavaScript.
 
-Le hangar est une création illustrative. Le profil du club guide la livrée côté gauche. Les fenêtres laissent entrevoir deux sièges, deux commandes et le haut du tableau de bord. Ces volumes sont approximatifs et destinés aux seules vues extérieures. Le hangar, les éclairages, la signalétique et les cales de roue sont des choix de mise en scène. Le côté opposé, le poste de pilotage et l’instrumentation exigent des références supplémentaires avant une visite complète. Aucune maquette tierce payante n’est utilisée.
+### Revue APAM Test
 
-Exécuter npm run build:closed puis vérifier une prévisualisation Cloudflare. Le script assemble-prototype.js contient la liste des ressources admises en préproduction. Les sources Blender restent hors du site. La publication de cette étude en production nécessiterait une intégration distincte.
+Le cinquième lien tient sur téléphone grâce au libellé « Avion ». Essais Chromium avec réduction des mouvements en 320 × 568, 390 × 844, 844 × 390 et 1440 × 900. Vérifications de l’ancre du cockpit, des largeurs des liens, du zoom, des flèches et du retour à la galerie. Aucun essai sur iPhone physique. La galerie et les crédits sont limités au build de prévisualisation. Les sources Blender restent dans le dépôt.

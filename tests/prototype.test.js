@@ -9,7 +9,7 @@ test('Prototype : fichiers isolés, aucune diffusion via le build de production'
   try{
     writeFileSync(join(out,'_headers'),'');
     assemblePrototype(out);
-    assert.deepEqual(readdirSync(join(out,'prototype-apam')).sort(),['frames','index.html','poster-038.webp','poster-092.webp','poster-146.webp','site.css','site.js','studio-0.webp','studio-1.webp','studio-2.webp','studio-3.webp','studio.css','studio.html','studio.js']);
+    assert.deepEqual(readdirSync(join(out,'prototype-apam')).sort(),['frames','index.html','poster-038.webp','poster-092.webp','poster-146.webp','site.css','site.js','studio-0.webp','studio-1.webp','studio-2.webp','studio-3.webp','studio-4.webp','studio-credits.txt','studio.css','studio.html','studio.js']);
     assert.match(readFileSync(join(out,'_headers'),'utf8'),/noindex, nofollow/);
     for(const p of ['scripts/build-public.js','scripts/assemble-pages.js'])assert.doesNotMatch(readFileSync(p,'utf8'),/assemblePrototype|prototypes\/apam/);
     assert.match(readFileSync('scripts/build-preview.js','utf8'),/assemblePrototype\('dist-preview-ready'\)/);
@@ -48,7 +48,7 @@ test('Flotte : 160 vues 3D et trois affiches de secours',()=>{
  assert.ok(bytes<10*1024*1024);
 });
 
-test('Studio F-GHKE : quatre rendus autonomes, sans chargement sur l’accueil',()=>{
+test('Studio F-GHKE : cinq rendus autonomes, sans chargement sur l’accueil',()=>{
  const read=file=>readFileSync('prototypes/apam/'+file,'utf8');
  const home=read('index.html'),page=read('studio.html');
  assert.match(home,/href="\/prototype-apam\/studio\.html"/);
@@ -56,7 +56,7 @@ test('Studio F-GHKE : quatre rendus autonomes, sans chargement sur l’accueil',
  assert.doesNotMatch(page,/<iframe|<form|https?:\/\//);
  assert.match(read('studio.css'),/prefers-reduced-motion:no-preference/);
  const images=Array.from(page.matchAll(/<img src="\.\/(studio-\d\.webp)"/g),m=>m[1]);
- assert.deepEqual(images,['studio-0.webp','studio-1.webp','studio-2.webp','studio-3.webp']);
+ assert.deepEqual(images,['studio-0.webp','studio-1.webp','studio-2.webp','studio-3.webp','studio-4.webp']);
  let bytes=0;
  for(const file of images){
   const data=readFileSync('prototypes/apam/'+file);
@@ -74,22 +74,24 @@ test('Studio : sélection directe, balayage et flèches du clavier',async()=>{
   return {addEventListener(type,fn){this[type]=fn},
    setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]}};
  }
- const window=target(),links=[target(),target(),target(),target()];
+ const window=target(),links=Array.from({length:5},target);
  const gallery={...target(),scrollLeft:0,clientWidth:390,
-  scrollTo({left}){this.scrollLeft=Math.min(1170,Math.max(0,left));this.scroll()}};
+  scrollTo({left}){this.scrollLeft=Math.min(1560,Math.max(0,left));this.scroll()}};
  const document={querySelector:()=>gallery,querySelectorAll:()=>links};
  runInNewContext(readFileSync('prototypes/apam/studio.js','utf8'),{window,document});
  const selected=()=>links.map(el=>el['aria-current']==='true');
  window.pageshow();
- assert.deepEqual(selected(),[true,false,false,false]);
+ assert.deepEqual(selected(),[true,false,false,false,false]);
  links[1].click({preventDefault(){}});
  assert.equal(gallery.scrollLeft,390);
  window.keydown({key:'ArrowRight',preventDefault(){}});
- assert.deepEqual(selected(),[false,false,true,false]);
+ assert.deepEqual(selected(),[false,false,true,false,false]);
  window.keydown({key:'ArrowRight',preventDefault(){}});
- assert.deepEqual(selected(),[false,false,false,true]);
+ assert.deepEqual(selected(),[false,false,false,true,false]);
+ window.keydown({key:'ArrowRight',preventDefault(){}});
+ assert.deepEqual(selected(),[false,false,false,false,true]);
  gallery.scrollLeft=150;gallery.scroll();
- assert.deepEqual(selected(),[true,false,false,false]);
+ assert.deepEqual(selected(),[true,false,false,false,false]);
  window.keydown({key:'ArrowLeft',preventDefault(){}});
  assert.equal(gallery.scrollLeft,0);
 });

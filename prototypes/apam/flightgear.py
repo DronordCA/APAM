@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# Static AC3D importer for awall086/c152, revision in docs/15-prototype-site.md.
+from pathlib import Path
+import xml.etree.ElementTree as ET
+root=Path(os.environ['C152'])
+materials={}
+def material(path):
+ if path in materials:return materials[path]
+ c=mat('343436')
+ materials[path]=c
+ if not path or not path.is_file():return c
+ nt=c.node_tree
+ n=nt.nodes.new
+ link=nt.links.new
+ tex=n('ShaderNodeTexImage')
+ tex.image=b.data.images.load(str(path),check_existing=True)
+ p=surface(c)
+ link(tex.outputs[0],p['Base Color'])
+ link(tex.outputs[1],p['Alpha'])
+ if path.name in ('c152.png','c152-1.png'):
+  coat(c,.08,.31)
+  # Replace the original warm accent colours only on the exterior UV islands.
+  rgb=n('ShaderNodeSeparateColor');link(tex.outputs[0],rgb.inputs[0])
+  uv=n('ShaderNodeSeparateXYZ');link(n('ShaderNodeTexCoord').outputs['UV'],uv.inputs[0])
+  def calc(op,a,b):
+   node=n('ShaderNodeMath');node.operation=op
+   link(a,node.inputs[0])
+   if isinstance(b,float):node.inputs[1].default_value=b
+   else:link(b,node.inputs[1])
+   return node.outputs[0]
+  def mix(src,mask,color):
+   node=n('ShaderNodeMixRGB')
+   link(mask,node.inputs[0]);link(src,node.inputs[1])
+   if isinstance(color,tuple):node.inputs[2].default_value=color
+   else:link(color,node.inputs[2])
+   return node.outputs[0]
+  mask=calc('GREATER_THAN',calc('SUBTRACT',rgb.outputs[0],rgb.outputs[2]),.16)
+  mask=calc('MULTIPLY',mask,calc('GREATER_THAN',uv.outputs[1],.255))
+  color=mix(tex.outputs[0],mask,(.008,.068,.38,1))
+  if path.name=='c152-1.png':
+   decal=n('ShaderNodeTexImage');decal.image=b.data.images.load(os.environ['APAM_MARKINGS'])
+   color=mix(color,decal.outputs[1],decal.outputs[0])
+  else:
+   for x,y in [(.866,.537),(.876,.425)]:
+    u=calc('LESS_THAN',calc('ABSOLUTE',calc('SUBTRACT',uv.outputs[0],x),0.),.014)
+    v=calc('LESS_THAN',calc('ABSOLUTE',calc('SUBTRACT',uv.outputs[1],y),0.),.009)
+    color=mix(color,calc('MULTIPLY',u,v),(.81,.8,.78,1))
+  link(color,p['Base Color'])
+  bump=n('ShaderNodeTexImage')
+  bump.image=b.data.images.load(str(path.with_name(path.stem+'-normal.png')))
+  bump.image.colorspace_settings.name='Non-Color'
+  normal=n('ShaderNodeNormalMap')
+  normal.inputs['Strength'].default_value=.4
+  link(bump.outputs[0],normal.inputs['Color'])
+  link(normal.outputs[0],p['Normal'])
+ if path.name=='glass.png':
+  p['Alpha'].default_value=.12
+  nt.links.remove(p['Alpha'].links[0])
+  p['Roughness'].default_value=.08
+ return c
+
+def ac(path,offset):
+ for block in path.read_text(errors='replace').split('OBJECT poly')[1:]:
+  name=block.split('"')[1]
+  if name in ('propellerF','cone','cover','cover2') or 'glass_instr.png' in block:continue
+  tex=path.parent/block.split('texture "')[1].split('"')[0] if 'texture "' in block else None
+  if 'numvert ' not in block:continue
+  lines=iter(block.split('numvert ')[1].splitlines())
+  vs=[]
+  for j in range(int(next(lines))):
+   x,y,z=map(float,next(lines).split())
+   if name=="propeller_slow":
+    z,y=.36*z-.933*(y-.069),.069+.933*z+.36*(y-.069)
+   vs.append(V((2.43-x,z,y+1.1949))+offset)
+  faces=[];uvs=[]
+  for line in lines:
+   if not line.startswith('refs '):continue
+   face=[next(lines).split() for j in range(int(line.split()[1]))]
+   if len(face)<3:continue
+   faces.append([int(q[0]) for q in face])
+   uvs.extend([(float(q[1]),float(q[2])) for q in face])
+  if not faces:continue
+  mesh=b.data.meshes.new(name)
+  mesh.from_pydata(vs,[],faces)
+  layer=mesh.uv_layers.new()
+  for loop,uv in zip(layer.data,uvs):loop.uv=uv
+  mesh.update()
+  o=b.data.objects.new(name,mesh);s.collection.objects.link(o)
+  finish(o,material(tex))
+  mesh.set_sharp_from_angle(angle=m.radians(38))
+  for f in mesh.polygons:f.use_smooth=True
+
+ac(root/'c152.ac',V((0,0,0)))
+for model in ET.parse(root/'c152.xml').findall('model'):
+ filename=model.findtext('path','').strip()
+ if not filename.startswith('Interior/') or 'garmin196' in filename:continue
+ xml=root/filename
+ acfile=xml.parent/ET.parse(xml).findtext('path').strip()
+ x,y,z=[float(model.findtext('offsets/'+axis+'-m','0')) for axis in 'xyz']
+ ac(acfile,V((-x,-y,z)))
