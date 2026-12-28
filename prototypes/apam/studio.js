@@ -93,12 +93,33 @@ if(tour?.showModal){
   film.currentTime=film.duration*Math.max(0,Math.min(1000,value))/1000;
   update();
  }
- start.onclick=e=>{
+ // Pages can deliver a full 200 response instead of byte ranges. A local
+ // object URL lets the player seek in that single, user-requested download.
+ let clip;
+ async function localClip(){
+  const response=await fetch(start.href,{credentials:'omit',mode:'same-origin',redirect:'error'});
+  if(!response.ok)throw Error();
+  return URL.createObjectURL(await response.blob());
+ }
+ start.onclick=async e=>{
   if(e.ctrlKey||e.shiftKey||e.metaKey||e.altKey)return;
   e.preventDefault();
   note.hidden=true;
   tour.showModal();
-  if(!film.src||film.error){film.src=start.href;film.load()}
+  if(!film.src||film.error){
+   toggle.disabled=slider.disabled=true;
+   toggle.textContent='…';
+   try{
+    clip??=localClip();
+    film.src=await clip;
+   }catch{
+    clip=null;
+    film.src=start.href;
+   }
+   toggle.disabled=slider.disabled=false;
+   if(!tour.open)return;
+   film.load();
+  }
   else film.currentTime=0;
   film.preload='auto';
   if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)play();
