@@ -61,7 +61,7 @@ export APAM_MARKINGS="$work/markings.png"
 APAM_STUDIO=1 SIZE=100 SAMPLES=9 SHOTS=4,0,1,2,3 python scene.py
 ```
 
-Les vues 0 à 4 correspondent à l’avion entier, au capot, à la dérive, à la face et au cockpit. Les rendus detail-N.webp mesurent 3840 × 2304 pixels. Réduire chaque rendu publié en studio-N.webp à 1440 × 864 pixels (filtre Lanczos, qualité 90). La version 4K est demandée uniquement en ouvrant une vue disponible dans la visionneuse. Le code de rendu lit les positions et les maillages AC3D sans exécuter les scripts de simulation. La visite fonctionne au balayage, avec les cinq liens ou les flèches du clavier. Sélectionner une image ouvre la visionneuse, Échap la ferme. Les liens directs fonctionnent sans JavaScript.
+Les vues 0 à 4 correspondent à l’avion entier, au capot, à la dérive, à la face et au cockpit. Les rendus detail-N.webp mesurent 3840 × 2304 pixels. Réduire chaque rendu publié en studio-N.webp à 1440 × 864 pixels (filtre Lanczos, qualité 90). La galerie sélectionne la 4K sur ordinateur et tablette haute densité dès qu’elle existe. Sur petit écran elle reste réservée à la visionneuse. Le code de rendu lit les positions et les maillages AC3D sans exécuter les scripts de simulation. La visite fonctionne au balayage, avec les cinq liens ou les flèches du clavier. Sélectionner une image ouvre la visionneuse, Échap la ferme. Les liens directs fonctionnent sans JavaScript.
 
 ### Revue APAM Test
 

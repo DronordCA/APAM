@@ -38,9 +38,9 @@ if(viewer?.showModal){
  function display(i){
   index=(i+views.length)%views.length;
   const source=views[index].querySelector('img');
-  photo.src=source.src;
+  photo.src=source.currentSrc||source.src;
   const full=views[index].href;
-  if(full!==source.src){
+  if(full!==photo.src){
    const sharp=new Image();
    sharp.onload=()=>{if(viewer.open&&views[index].href===full)photo.src=full};
    sharp.src=full;
