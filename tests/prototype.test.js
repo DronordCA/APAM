@@ -9,7 +9,7 @@ test('Prototype : fichiers isolés, aucune diffusion via le build de production'
   try{
     writeFileSync(join(out,'_headers'),'');
     assemblePrototype(out);
-    assert.deepEqual(readdirSync(join(out,'prototype-apam')).sort(),['detail-4.webp','frames','index.html','poster-038.webp','poster-092.webp','poster-146.webp','site.css','site.js','studio-0.webp','studio-1.webp','studio-2.webp','studio-3.webp','studio-4.webp','studio-credits.txt','studio.css','studio.html','studio.js']);
+    assert.deepEqual(readdirSync(join(out,'prototype-apam')).sort(),['detail-0.webp','detail-4.webp','frames','index.html','poster-038.webp','poster-092.webp','poster-146.webp','site.css','site.js','studio-0.webp','studio-1.webp','studio-2.webp','studio-3.webp','studio-4.webp','studio-credits.txt','studio.css','studio.html','studio.js']);
     assert.match(readFileSync(join(out,'_headers'),'utf8'),/noindex, nofollow/);
     for(const p of ['scripts/build-public.js','scripts/assemble-pages.js'])assert.doesNotMatch(readFileSync(p,'utf8'),/assemblePrototype|prototypes\/apam/);
     assert.match(readFileSync('scripts/build-preview.js','utf8'),/assemblePrototype\('dist-preview-ready'\)/);
