@@ -71,13 +71,13 @@ Le cinquième lien tient sur téléphone grâce au libellé « Avion ». Essais 
 
 Sur ordinateur, le navigateur utilise les images de 3 840 pixels directement dans la galerie via picture. Le seuil est de 960 pixels CSS, ou de 700 pixels CSS pour une densité de 2× ou plus. Sur iPhone en portrait, la galerie utilise les images de 1 440 pixels et la visionneuse charge la variante 4K. Le clic ou le toucher cible la zone à agrandir. La souris permet de déplacer la photo agrandie.
 
-Le lien « Entrer dans le cockpit » lance un plan continu de 80 images, sans piste sonore, calculé sous Cycles à 800 × 480 pixels. La caméra traverse la fenêtre droite. Les images fixes conservent une définition plus élevée que la vidéo. Avec la réduction des mouvements, l’utilisateur choisit quand démarrer. La molette et le curseur permettent de parcourir le plan dans la visionneuse. La vidéo est absente du chargement initial.
+Le lien « Entrer dans le cockpit » lance un plan continu de 80 images, sans piste sonore, calculé sous Cycles à 1 440 × 864 pixels. La caméra traverse la fenêtre droite. Les images fixes conservent une définition plus élevée que la vidéo. Avec la réduction des mouvements, l’utilisateur choisit quand démarrer. La molette et le curseur permettent de parcourir le plan dans la visionneuse. La vidéo est absente du chargement initial.
 
-La révision 23848f6 conserve la scène de départ du travelling et de la photo du cockpit. Pour recalculer la séquence dans un dossier de travail isolé, utiliser cette révision avec travel.py dans sa version de 80 images, activer les variables C152 et APAM_MARKINGS comme indiqué plus haut, puis lancer les commandes suivantes.
+Pour recalculer la séquence de 80 images depuis prototypes/apam, activer les variables C152 et APAM_MARKINGS comme indiqué plus haut. Laisser APAM_AIRCRAFT et KEYS sans valeur.
 
 ```sh
 APAM_STUDIO=1 APAM_TRAVEL="$work/flight" python scene.py
-ffmpeg -framerate 24 -i "$work/flight/%03d.webp" -c:v libx264 -crf 15 -pix_fmt yuv420p -g 6 -movflags +faststart -an visite.mp4
+ffmpeg -framerate 24 -i "$work/flight/%03d.webp" -c:v libx264 -preset slow -crf 18 -pix_fmt yuv420p -g 12 -movflags +faststart -an visite.mp4
 ```
 
 Les vues extérieures satinées utilisent cinq échantillons et le débruitage guidé par les normales et la couleur de surface. Le rendu évite la double surface du vitrage et atténue les reflets du béton. Pour renouveler les quatre angles, utiliser SHOTS=0,1,3,2 et SAMPLES=5. La vue du cockpit utilise SHOTS=4 et SAMPLES=9.
@@ -104,3 +104,10 @@ done
 ```
 
 Contrôle local dans Chromium avec affichage simulé en 320 × 568, 390 × 844, 844 × 390 et 1 512 × 982. Vérification du lien direct, du choix des fichiers, de l’agrandissement et de la navigation. Safari sur iPhone et Mac reste à vérifier.
+
+
+### Instruments du 152
+
+Depuis la vue agrandie du cockpit ou le bouton « Cockpit 4K », choisir « Découvrir les instruments ». Les six gros plans utilisent la même image detail-4.webp. Le tableau gauges de studio.js repère les centres des cadrans sur une grille de 960 × 576. Si le cadrage change, vérifier les six centres avant publication. Les indications sont illustratives. Le guide se parcourt avec les boutons ou les flèches du clavier et se ferme avec Retour ou Échap.
+
+Les six cadrans, le retour au cockpit et le changement de vue ont été testés dans Chromium aux quatre formats ci-dessus.

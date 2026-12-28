@@ -33,6 +33,7 @@
 <dialog aria-label="Vue agrandie du F-GHKE">
 <div class="detail"><img alt=""></div>
 <div class="controls"><button type="button" aria-label="Vue précédente">←</button><button type="button" aria-pressed="false">Agrandir</button><button type="button" aria-label="Vue suivante">→</button><button type="button" autofocus>Fermer</button></div>
+<button type="button" class="instruments" hidden>Découvrir les instruments</button>
 </dialog>
 <dialog id="tour" aria-label="Du hangar au cockpit">
  <div class="tour-head"><span>F-GHKE &nbsp; / &nbsp; Cessna 152</span><button type="button" autofocus>Fermer</button></div>
@@ -43,6 +44,16 @@
   <button type="button" class="inside">Cockpit 4K</button>
  </div>
  <p role="status" hidden>La visite n’a pas pu charger. Le cockpit reste accessible en photo.</p>
+</dialog>
+<dialog id="guide" aria-label="Les instruments du Cessna 152">
+ <div class="tour-head"><span>F-GHKE · Cockpit illustratif</span><button autofocus>Retour</button></div>
+ <div class="lesson">
+  <div class="lens"><img alt=""></div>
+  <div aria-live="polite" aria-atomic="true">
+   <span></span><h2></h2><p></p>
+  </div>
+ </div>
+ <div class="controls"><button aria-label="Instrument précédent">←</button><button aria-label="Instrument suivant">→</button></div>
 </dialog>
 </body>
 </html>

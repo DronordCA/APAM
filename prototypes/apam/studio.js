@@ -54,6 +54,8 @@ if(viewer?.showModal){
    sharp.src=full;
   }
   photo.alt=source.alt;
+  const instruments=viewer.querySelector('.instruments');
+  if(instruments)instruments.hidden=views[index].id!=='cockpit';
   magnify(false);
  }
  views.forEach((a,i)=>a.addEventListener('click',e=>{
@@ -173,4 +175,41 @@ if(viewer?.showModal){
  },true);
  stage.addEventListener('pointercancel',()=>{drag=null});
  viewer.addEventListener('close',()=>{drag=null});
+}
+
+const guide=document.querySelector('#guide');
+if(guide?.showModal){
+ const gauges=[
+  [138,256,'Anémomètre','Il indique la vitesse de l’avion par rapport à l’air, en nœuds.'],
+  [225,250,'Horizon artificiel','Il montre si le nez de l’avion pointe vers le haut ou le bas et si les ailes sont inclinées.'],
+  [381,242,'Altimètre','Il utilise la pression de l’air pour indiquer une altitude en pieds, selon la référence choisie.'],
+  [242,340,'Conservateur de cap','Sa rose graduée indique la direction vers laquelle pointe le nez de l’avion.'],
+  [389,326,'Variomètre','Il indique à quelle vitesse l’avion monte ou descend, en pieds par minute.'],
+  [716,222,'Compte-tours','Il indique le régime du moteur en tours par minute.']
+ ];
+ const [back,previous,next]=guide.querySelectorAll('button');
+ const lens=guide.querySelector('img');
+ let position=0;
+ function showGauge(i){
+  position=(i+gauges.length)%gauges.length;
+  const [x,y,name,description]=gauges[position];
+  lens.style.transform='translate('+(-100*x/960)+'%,'+(-100*y/576)+'%)';
+  guide.querySelector('.lesson span').textContent=(position+1)+' / '+gauges.length;
+  guide.querySelector('h2').textContent=name;
+  guide.querySelector('p').textContent=description;
+ }
+ viewer.querySelector('.instruments').onclick=()=>{
+  lens.src=document.querySelector('#cockpit').href;
+  showGauge(0);
+  guide.showModal();
+ };
+ back.onclick=()=>guide.close();
+ previous.onclick=()=>showGauge(position-1);
+ next.onclick=()=>showGauge(position+1);
+ guide.onkeydown=e=>{
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+   e.preventDefault();
+   showGauge(position+(e.key==='ArrowRight'?1:-1));
+  }
+ };
 }

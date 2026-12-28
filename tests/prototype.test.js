@@ -108,6 +108,10 @@ test('Visite du cockpit : vidéo locale chargée sur action uniquement',()=>{
  const file=readFileSync('prototypes/apam/visite.mp4');
  assert.equal(file.toString('ascii',4,8),'ftyp');
  assert.ok(file.length<5*1024*1024);
+ const avc=file.indexOf('avc1',file.indexOf('stsd'));
+ assert.ok(avc>0);
+ assert.equal(file.readUInt16BE(avc+28),1440);
+ assert.equal(file.readUInt16BE(avc+30),864);
  const page=readFileSync('prototypes/apam/studio.html','utf8');
  assert.match(page,/<video playsinline muted preload="none"/);
  assert.doesNotMatch(page,/<video[^>]*\b(?:autoplay|src=)|<video[^>]*>\s*<source/);
@@ -134,4 +138,31 @@ test('Hangar : trois profils et trois vues haute définition, liens directs depu
    assert.equal(bytes.readUInt16LE(28),h);
   }
  }
+});
+
+test('Guide du cockpit : six cadrans sans image supplémentaire, navigation circulaire et retour',async()=>{
+ const {runInNewContext}=await import('node:vm');
+ const back={},previous={},next={},trigger={},lens={style:{}},name={};
+ const guide={
+  querySelectorAll:()=>[back,previous,next],
+  querySelector:key=>key==='img'?lens:key==='h2'?name:{},
+  showModal(){this.open=true},close(){this.open=false}
+ };
+ const elements={'#guide':guide,dialog:{querySelector:()=>trigger},'#cockpit':{href:'detail-4.webp'}};
+ const document={querySelector:key=>elements[key]||{addEventListener(){}},querySelectorAll:()=>[]};
+ runInNewContext(readFileSync('prototypes/apam/studio.js','utf8'),{window:{addEventListener(){}},document});
+ trigger.onclick();
+ assert.equal(guide.open,true);
+ assert.equal(lens.src,'detail-4.webp');
+ assert.equal(name.textContent,'Anémomètre');
+ previous.onclick();
+ assert.equal(name.textContent,'Compte-tours');
+ const angles=new Set();
+ for(let i=0;i<6;i++){
+  next.onclick();
+  angles.add(lens.style.transform);
+ }
+ assert.equal(angles.size,6);
+ back.onclick();
+ assert.equal(guide.open,false);
 });

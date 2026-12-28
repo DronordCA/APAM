@@ -129,3 +129,20 @@ button:focus-visible,.tour-bar input:focus-visible{outline:2px solid var(--ice);
 @media(max-aspect-ratio:5/4){
  .fleet .gallery img{height:60vw;mask-image:linear-gradient(transparent,#000 14% 82%,transparent)}
 }
+.instruments{position:absolute;top:max(14px,env(safe-area-inset-top));right:var(--edge);background:#101c29ed}
+#guide{padding: max(10px,env(safe-area-inset-top)) var(--edge) 0}
+#guide .tour-head span,.lesson span{color:var(--ice);font:13px ui-monospace,monospace}
+.lesson{flex:1;display:flex;align-items:center;justify-content:center;gap:6vw}
+.lesson>div:last-child{width:min(38vw,420px)}
+.lesson h2{font:400 clamp(36px,5vw,84px)/1 Swiss,Impact,sans-serif;text-transform:uppercase;margin:12px 0}
+.lesson p{line-height:1.5;color:#d5e2f1;margin:0;font-size:clamp(15px,1.4vw,20px)}
+.lens{width:min(42vw,52svh,480px);aspect-ratio:1;position:relative;border-radius:50%;overflow:hidden;box-shadow:0 0 0 1px #91c4ff85,0 0 80px #91c4ff14}
+.lens img{position:absolute;top:50%;left:50%;width:800%;height:auto;mask-image:none}
+#guide .controls{gap:22px}
+#guide .controls button{width:72px;font-size:22px}
+@media(max-aspect-ratio:1/1){
+ .lesson{flex-direction:column;gap:4svh}
+ .lesson>div:last-child{width:min(90vw,420px);min-height:155px;text-align:center}
+ .lens{width:min(74vw,40svh,410px)}
+ .lesson h2{font-size:clamp(36px,10vw,62px)}
+}

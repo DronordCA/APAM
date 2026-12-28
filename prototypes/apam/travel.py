@@ -15,9 +15,9 @@ def path(t):
  look=(-.18+.72*smooth(t/.82)+.232*smooth((t-.68)/.32),.055*smooth((t-.55)/.45),
        1.38+.09*smooth(t/.55)-.136*smooth((t-.55)/.45))
  return (x,y,z),look,51-29.7*smooth((t-.04)/.69)
-s.render.resolution_x=800;s.render.resolution_y=480
+s.render.resolution_x=1440;s.render.resolution_y=864
 s.render.resolution_percentage=100
-s.render.image_settings.quality=95
+s.render.image_settings.quality=98
 cam.data.clip_start=.008
 cam.data.dof.use_dof=False
 s.cycles.samples=2
