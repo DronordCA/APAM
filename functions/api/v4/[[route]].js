@@ -29,6 +29,29 @@ const stmt=(db,sql,...args)=>db.prepare(sql).bind(...args);
 const audit=(db,u,action,target,detail='')=>stmt(db,'INSERT INTO audit(actor,action,target,detail) VALUES(?,?,?,?)',u.uid,action,target,detail);
 async function body(req){const size=Number(req.headers.get('Content-Length')||0);if(size>1500000)fail(413,'Fichier trop volumineux.');if(!req.headers.get('Content-Type')?.startsWith('application/json'))fail(415,'JSON requis.');const t=await req.text();if(t.length>1500000)fail(413,'Fichier trop volumineux.');try{const b=JSON.parse(t);if(!b||typeof b!=='object'||Array.isArray(b))throw Error();return b}catch{fail(400,'Requête invalide.')}}
 async function rate(db,key,max,seconds){const bucket=Math.floor(now()/seconds);const row=await db.prepare('INSERT INTO rate_limits(key,bucket,count) VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN bucket=excluded.bucket THEN count+1 ELSE 1 END,bucket=excluded.bucket RETURNING count').bind(key,bucket).first();if(row.count>max)fail(429,'Trop de tentatives. Réessayez plus tard.');}
+// Firebase identities that have not supplied proof of email ownership have
+// no member record, no session and no link to any privileged action.
+const registrationTable=db=>stmt(db,`CREATE TABLE IF NOT EXISTS registration_waiting(
+ uid TEXT PRIMARY KEY,email TEXT NOT NULL,name TEXT NOT NULL,seen INTEGER NOT NULL)`);
+async function trackRegistration(db,uid,email,name){
+ if(!uid)return;
+ try{
+  await db.batch([registrationTable(db),
+   stmt(db,'DELETE FROM registration_waiting WHERE seen<?',now()-30*86400),
+   stmt(db,`INSERT INTO registration_waiting(uid,email,name,seen)
+    SELECT ?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM members WHERE uid=? OR email=? COLLATE NOCASE)
+    ON CONFLICT(uid) DO UPDATE SET email=excluded.email,name=excluded.name,seen=excluded.seen`,
+    uid,email,typeof name==='string'?name.trim().slice(0,100):'',now(),uid,email)]);
+ }catch{console.warn('APAM registration tracking unavailable')}
+}
+async function waitingList(db){
+ try{
+  if(!await first(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='registration_waiting'"))return [];
+  await run(db,'DELETE FROM registration_waiting WHERE seen<?',now()-30*86400);
+  return await all(db,`SELECT w.name,w.email FROM registration_waiting w WHERE NOT EXISTS
+   (SELECT 1 FROM members m WHERE m.uid=w.uid OR m.email=w.email COLLATE NOCASE) ORDER BY w.seen DESC LIMIT 100`);
+ }catch{return null}
+}
 async function verification(db,env,idToken,email,created){
  const prefix=created?'Compte créé. ':'';
  const pending=(reason,message)=>{
@@ -99,7 +122,7 @@ export async function onRequest({request:req,env}){try{
  const rosterAvailable=async()=>!previewHost||!!await first(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy_roster'");
  if(path==='health'&&method==='GET'){
   await first(db,'SELECT id FROM tank WHERE id=1');
-  return json({ok:true,version:'4.0.2',registration:await rosterAvailable()?'standard':'manual'});
+  return json({ok:true,version:'4.0.3',registration:await rosterAvailable()?'standard':'manual'});
  }
  if(path==='public/posts'&&method==='GET')return json({posts:await all(db,'SELECT id,title,body,event_at,event_place,created_at,CASE WHEN photo IS NULL THEN 0 ELSE 1 END has_photo FROM posts WHERE hidden=0 AND visibility=\'public\' ORDER BY created_at DESC LIMIT 50')});
  if(path.startsWith('public/photo/')&&method==='GET'){const p=await first(db,"SELECT photo,photo_mime FROM posts WHERE id=? AND hidden=0 AND visibility='public'",id(path.split('/').pop()));if(!p?.photo)fail(404,'Image introuvable.');return binary(p.photo,p.photo_mime)}
@@ -113,16 +136,17 @@ export async function onRequest({request:req,env}){try{
   if(path==='reset'){try{await firebase(env,'sendOobCode',{requestType:'PASSWORD_RESET',email})}catch(e){if(e.status===503)throw e}return json({message:'Si un compte existe, un e-mail de réinitialisation sera envoyé.'})}
   const password=b.password;if(typeof password!=='string'||!password.length||password.length>128)fail(400,'Mot de passe invalide.');if(path==='register'){
    const name=str(b.name,100);if(password.length<12)fail(400,'12 caractères minimum.');const j=await firebase(env,'signUp',{email,password,displayName:name,returnSecureToken:true});
-   // Never show an unverified registration to the bureau. Firebase retains the name.
+   await trackRegistration(db,j.localId,email,name);
    return await verification(db,env,j.idToken,email,true);
   }
   const j=await firebase(env,'signInWithPassword',{email,password,returnSecureToken:true});const info=await firebase(env,'lookup',{idToken:j.idToken});const account=info.users?.[0];if(!account||account.localId!==j.localId||typeof account.email!=='string'||account.email.toLowerCase()!==email)fail(401,'Connexion invalide.');
   if(pilot&&account.localId!==env.APAM_PILOT_UID)fail(403,'Accès réservé.');
-  if(path==='resend'){
-   if(account.emailVerified===true)return json({alreadyVerified:true,message:'Adresse déjà vérifiée. Tu peux te connecter avec ton mot de passe.'});
-   return await verification(db,env,j.idToken,email,false);
+  if(account.emailVerified!==true){
+   if(!pilot)await trackRegistration(db,j.localId,email,account.displayName);
+   if(path==='resend')return await verification(db,env,j.idToken,email,false);
+   fail(403,'Adresse à vérifier. Si aucun message n’arrive après quelques minutes, utilise « Renvoyer la vérification e-mail » ci-dessous.');
   }
-  if(account.emailVerified!==true)fail(403,'Adresse à vérifier. Si aucun message n’arrive après quelques minutes, utilise « Renvoyer la vérification e-mail » ci-dessous.');
+  if(pilot&&path==='resend')return json({alreadyVerified:true,message:'Adresse déjà vérifiée. Tu peux te connecter.'});
   if(pilot){
    // Initialisation unique : aucune élévation d'un compte existant, aucune liste importée.
    await db.batch([
@@ -146,6 +170,11 @@ export async function onRequest({request:req,env}){try{
    u=await first(db,'SELECT * FROM members WHERE uid=?',u.uid);
   }
   if(u.state==='suspended')fail(403,'Compte suspendu. Contactez le bureau.');
+  try{
+   if(await first(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='registration_waiting'"))
+    await run(db,'DELETE FROM registration_waiting WHERE uid=? OR email=? COLLATE NOCASE',u.uid,email);
+  }catch{console.warn('APAM waiting list cleanup deferred')}
+  if(path==='resend')return json({alreadyVerified:true,message:u.state==='pending'?'Adresse vérifiée. Ton inscription est en attente de validation par le bureau.':'Adresse déjà vérifiée. Tu peux te connecter avec ton mot de passe.'});
   if(u.state==='active'&&isManager(u))await db.batch([moveDraft(db)]);
   // Rectification unique de l’ancienne flotte de test, uniquement lors d’une connexion validée.
   // Les mouvements de carburant conservent leur immatriculation d’origine.
@@ -165,7 +194,7 @@ export async function onRequest({request:req,env}){try{
  if(path==='comments'&&method==='GET'){const post=id(url.searchParams.get('post'));if(!await first(db,'SELECT id FROM posts WHERE id=? AND hidden=0',post))fail(404,'Publication introuvable.');return json({comments:await all(db,'SELECT c.id,c.body,c.created_at,(c.uid=?) is_author,m.name author FROM comments c JOIN members m ON m.uid=c.uid WHERE c.post_id=? AND c.hidden=0 ORDER BY c.created_at LIMIT 200',u.uid,post)})}
  if(path.startsWith('photo/')&&method==='GET'){const p=await first(db,'SELECT photo,photo_mime FROM posts WHERE id=? AND hidden=0',id(path.split('/').pop()));if(!p?.photo)fail(404,'Image introuvable.');return binary(p.photo,p.photo_mime)}
  if(path.startsWith('document/')&&method==='GET'){checkRole(u,docRoles);const d=await first(db,'SELECT content FROM documents WHERE id=? AND hidden=0',id(path.split('/').pop()));if(!d)fail(404,'Document introuvable.');return binary(d.content,'application/pdf','document-apam.pdf')}
- if(path==='admin'&&method==='GET'){checkRole(u,managers);return json({members:await all(db,'SELECT uid,name,email,role,state,created_at FROM members ORDER BY state,name'),audit:await all(db,'SELECT a.action,a.target,a.detail,a.created_at,m.name actor FROM audit a JOIN members m ON m.uid=a.actor ORDER BY a.id DESC LIMIT 100'),site:JSON.parse((await first(db,"SELECT value FROM settings WHERE key IN ('site_draft','site') ORDER BY key='site_draft' DESC LIMIT 1"))?.value||'{}')})}
+ if(path==='admin'&&method==='GET'){checkRole(u,managers);return json({waiting:await waitingList(db),members:await all(db,'SELECT uid,name,email,role,state,created_at FROM members ORDER BY state,name'),audit:await all(db,'SELECT a.action,a.target,a.detail,a.created_at,m.name actor FROM audit a JOIN members m ON m.uid=a.actor ORDER BY a.id DESC LIMIT 100'),site:JSON.parse((await first(db,"SELECT value FROM settings WHERE key IN ('site_draft','site') ORDER BY key='site_draft' DESC LIMIT 1"))?.value||'{}')})}
  if(method!=='POST')fail(404,'Action inconnue.');await rate(db,'write:'+u.uid,120,60);const b=await body(req);
  const pushAllowed=!pilot&&url.protocol==='https:'&&((host==='apam-v4-preview.pages.dev'&&env.APAM_ENV==='preview')||(['aeroclubapam.fr','www.aeroclubapam.fr','apam-v4-production.pages.dev'].includes(host)&&env.APAM_ENV==='production'));
  if(path.startsWith('push/')){

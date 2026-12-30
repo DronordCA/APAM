@@ -155,3 +155,29 @@ test('Vérification en production, échec puis renvoi et adresse déjà validée
  }
  verified=true;assert.equal((await (await call('resend',p)).json()).alreadyVerified,true);assert.equal(sent,4);
 });
+test('Bureau : inscription visible immédiatement, reprise Firebase et validation sans accès prématuré',async t=>{
+ const {db,call}=setup();
+ db.prepare("INSERT INTO members(uid,email,name,role,state) VALUES(?,?,?,'admin','active')").run(uid,email,'Admin');
+ db.prepare("INSERT INTO audit(actor,action,target,detail) VALUES(?,'admin.bootstrap',?,'verified-pilot')").run(uid,uid);
+ const p={...payload,email:'nouveau@example.invalid',name:'Essai'};
+ let current=uid,verified=false;
+ t.mock.method(globalThis,'fetch',async(url,opts)=>{
+  const path=new URL(url).pathname;
+  if(path==='/v1/projects')return Response.json({projectId:'555049301732'});
+  if(path.endsWith(':lookup'))return Response.json({users:[{localId:current,email:current===uid?email:p.email,displayName:p.name,emailVerified:current===uid||verified}]});
+  if(path.endsWith(':sendOobCode'))return Response.json({email:p.email});
+  current=JSON.parse(opts.body).email===email?uid:'new-id';return Response.json({idToken:'fake',localId:current});
+ });
+ const admin=await call('login',payload),cookie=admin.headers.get('set-cookie').split(';')[0];
+ const load=async()=>await(await call('admin',undefined,cookie)).json();
+ assert.equal((await call('register',p)).status,200);
+ assert.deepEqual((await load()).waiting,[{name:p.name,email:p.email}]);
+ assert.equal((await call('member',{uid:'new-id',state:'active',role:'member'},cookie)).status,404);
+ db.exec('DELETE FROM registration_waiting');
+ assert.equal((await call('login',p)).status,403);
+ assert.equal((await load()).waiting.length,1);
+ await call('resend',p);assert.equal((await load()).waiting.length,1);
+ verified=true;const r=await call('resend',p);
+ assert.equal(r.headers.get('set-cookie'),null);assert.equal((await r.json()).alreadyVerified,true);
+ const result=await load();assert.deepEqual(result.waiting,[]);assert.equal(result.members.find(x=>x.uid==='new-id').state,'pending');
+});
