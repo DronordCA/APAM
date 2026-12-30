@@ -474,3 +474,7 @@ body:has(.login,.boot) .ambience { display:none; }
  .primary { transition:background-color .16s ease-out,transform .16s ease-out; }
  .primary:active:not(:disabled) { transform:scale(.99); }
 }
+.push-choice{min-height:48px;padding-block:10px;cursor:pointer}
+.push-prefs{display:grid;gap:16px}
+.push-prefs button{min-height:44px;white-space:normal}
+.push-prefs label{cursor:pointer}
