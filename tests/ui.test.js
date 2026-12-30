@@ -176,12 +176,22 @@ test('Revue design : contraste des textes secondaires et actions principales opa
  assert.match(css,/\.actions button\.liked svg \{ animation:apam-like-pop \.18s ease-out; \}/);
 });
 
-test('Compte 4.0.1 affiche Notifications en premier sur chaque origine stable',async()=>{
+test('Compte 4.0.2 affiche Notifications en premier sur chaque origine stable',async()=>{
  const fixture=await demoApi('data'),current=await demoApi('me');
  for(const hostname of ['apam-v4-preview.pages.dev','apam-v4-production.pages.dev','www.aeroclubapam.fr','aeroclubapam.fr']){
   const ctx=vm.createContext({document:{querySelector:()=>({addEventListener(){},setAttribute(){}}),documentElement:{dataset:{}},addEventListener(){}},location:{hostname},window:{matchMedia:()=>({matches:false})},localStorage:{getItem:()=>null},I:()=>'',fixture,current,Intl,Date,URLSearchParams});
   vm.runInContext(source,ctx);
   const html=vm.runInContext("pilot=false;user=current.user;data=fixture;tab='account';account()",ctx);
-  assert.match(html,/data-action="push".*Notifications.*data-action="appearance".*Version 4\.0\.1/s);
+  assert.match(html,/data-action="push".*Notifications.*data-action="appearance".*Version 4\.0\.2/s);
+ }
+});
+test('Inscription et renvoi sans promesse de livraison',()=>{
+ const h=harness();
+ for(const mode of ['register','resend']){
+  h.context.mode=mode;
+  assert.equal(h.run("verificationMode(mode,{verificationSent:true})"),'verify');
+  assert.equal(h.run("verificationMode(mode,{alreadyVerified:true})"),'login');
+  const html=h.run("loginMode=verificationMode(mode,{verificationSent:false});login()");
+  assert.match(html,/Renvoyer le lien/);assert.doesNotMatch(html,/lien envoyé|J’ai vérifié/);
  }
 });

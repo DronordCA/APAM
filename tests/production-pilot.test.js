@@ -129,3 +129,29 @@ test('Ouverture production : inscription vérifiée, attente de validation et pe
  assert.equal((await call('register',p)).status,503);
  db.close();
 });
+test('Vérification en production, échec puis renvoi et adresse déjà validée',async t=>{
+ const {db,call}=setup();let sent=0,verified=false,mode='refused';
+ db.prepare("INSERT INTO members(uid,email,name,role,state) VALUES(?,?,?,'admin','active')").run(uid,email,'Admin');
+ db.prepare("INSERT INTO audit(actor,action,target,detail) VALUES(?,'admin.bootstrap',?,'verified-pilot')").run(uid,uid);
+ const p={...payload,email:'essai@example.invalid',name:'Test'};
+ t.mock.method(globalThis,'fetch',async url=>{
+  const path=new URL(url).pathname;
+  if(path==='/v1/projects')return Response.json({projectId:'555049301732'});
+  if(path.endsWith(':lookup'))return Response.json({users:[{localId:'test',email:p.email,emailVerified:verified}]});
+  if(path.endsWith(':sendOobCode')){
+   sent++;
+   if(mode==='refused')return Response.json({error:{message:'QUOTA_EXCEEDED'}},{status:400});
+   if(mode==='offline')throw Error();
+   return Response.json(mode==='ok'?{email:p.email}:{});
+  }
+  return Response.json({idToken:'fake',localId:'test'});
+ });
+ const register=await (await call('register',p)).json();
+ assert.equal(register.verificationSent,false);assert.match(register.message,/Compte créé.*limite/);
+ await call('resend',p);assert.equal(sent,1);
+ for(mode of ['offline','empty','ok']){
+  db.exec("UPDATE rate_limits SET bucket=0 WHERE key LIKE 'verify:%'");
+  assert.equal((await (await call('resend',p)).json()).verificationSent,mode==='ok');
+ }
+ verified=true;assert.equal((await (await call('resend',p)).json()).alreadyVerified,true);assert.equal(sent,4);
+});
