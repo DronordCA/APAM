@@ -144,3 +144,19 @@ test('Rectification du TB200 au premier login gestionnaire en préproduction uni
  assert.deepEqual(ledger(),before);
  assert.ok(!db.prepare("SELECT reg FROM aircraft WHERE reg='F-GYJL'").get());
 });
+
+test('APAM Test sans liste de reprise : connexion en attente, validation manuelle et reconnexion',async t=>{
+ db.exec('ALTER TABLE legacy_roster RENAME TO paused_roster');
+ const email='new-test@example.invalid',uid='fresh-test';
+ const login=()=>call('login',null,{email,password:'fictitious-only'});
+ const mock=t.mock.method(globalThis,'fetch',async url=>Response.json(String(url).includes('signInWithPassword')?{idToken:'test',localId:uid}:{users:[{email,localId:uid,emailVerified:true}]}));
+ try{
+  assert.equal((await call('health')).body.registration,'manual');
+  const pending=await login();
+  assert.equal(pending.status,200);assert.equal(pending.body.user.state,'pending');
+  assert.equal((await call('member','admin2',{uid,role:'member',state:'active'})).status,200);
+  assert.equal((await login()).body.user.state,'active');
+  mock.mock.mockImplementation(async()=>Response.json({error:{message:'INVALID_LOGIN_CREDENTIALS'}},{status:400}));
+  assert.match((await login()).body.error,/APAM Test/);
+ }finally{mock.mock.restore();db.exec('ALTER TABLE paused_roster RENAME TO legacy_roster')}
+});
