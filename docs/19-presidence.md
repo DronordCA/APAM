@@ -1,7 +1,11 @@
-# Changement de rôle sur le compte temporaire
+# Présidence et connexion du compte déjà reconnu
 
-Sur l’application officielle 4.0.5, un administrateur doit vérifier directement auprès du titulaire son nom et l’adresse de son compte. Dans Compte → Gérer le club → Gérer les membres, ouvrir Modifier le rôle ou l’accès, choisir Président et conserver Actif. Relire la confirmation puis enregistrer uniquement si les coordonnées correspondent. Le titulaire se reconnecte avec son mot de passe.
+À partir de la version 4.0.6, le compte déjà identifié auprès du club peut se reconnecter sans lien de vérification après le 6 janvier 2027. Une session ouverte avant la mise à jour garde sa date de fin initiale. À l’expiration, se reconnecter avec le même compte. Les nouvelles sessions durent 30 jours au maximum. Ne pas recréer le compte.
 
-Le serveur vérifie l’identité Firebase, la référence individuelle autorisée et la dernière décision de l’administrateur. La confirmation ne valide pas la boîte mail. Sans confirmation de l’adresse, l’accès temporaire et les sessions associées expirent le 6 janvier 2027 à 18 h (Paris). Une connexion après validation du lien Firebase clôt l’exception. Pour retirer les droits, enregistrer le rôle Membre ou suspendre le compte. Le changement invalide les sessions ouvertes.
+L’autorisation exige le mot de passe Firebase, le même identifiant, la même adresse dans le registre, la décision initiale conservée dans l’historique et un compte actif. Elle ne crée aucune fiche et n’accorde aucun rôle. Le rôle Président exige en plus la confirmation explicite de l’administrateur. Les autres rôles privilégiés sont exclus de ce parcours.
 
-Essais sur données fictives avec SQLite et Chromium à 375 px. Contrôle de la confirmation, de l’annulation, de l’absence de débordement de la boîte de dialogue, des refus de modification, de la reconnexion, de la révocation et de l’expiration. Aucun essai sur appareil physique ni changement de compte réel.
+Dans Compte → Gérer le club → Gérer les membres, vérifier directement l’identité et l’adresse du titulaire avant toute promotion. Sélectionner Président et Actif puis confirmer. Si le rôle est déjà correct, aucune intervention. Pour retirer les droits, sélectionner Membre ou suspendre le compte. Toute modification révoque les sessions ouvertes.
+
+Le club reconnaît la personne sans certifier la boîte de réception. Vérifier que le titulaire conserve la maîtrise de cette boîte pour la récupération du mot de passe. En cas de doute, suspendre le compte. Dès que Firebase confirme l’adresse lors d’une connexion, le parcours habituel reprend. L’autorisation ne se réactive pas si cette adresse perd ensuite sa validation.
+
+Les essais utilisent des données fictives. Ils couvrent le changement de date, la fin des sessions, la reconnexion, les refus et la suspension. La connexion réelle du titulaire et le matériel physique restent à vérifier par le club.

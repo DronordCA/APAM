@@ -21,30 +21,35 @@ const candidate='fixture-only';
 const fp=createHash('sha256').update('apam-v4-production/temporary-member/'+candidate).digest('hex');
 const hooks=registerHooks({load(url,context,next){
  const m=next(url,context);
- if(url.endsWith('?temporary-test'))return {...m,source:m.source.toString().replace(/const temporaryFingerprint='[0-9a-f]{64}'/,"const temporaryFingerprint='"+fp+"'")};
+ if(url.endsWith('?temporary-test'))return {...m,source:m.source.toString().replace(/const knownAccountFingerprint='[0-9a-f]{64}'/,"const knownAccountFingerprint='"+fp+"'")};
  return m;
 }});
 const {onRequest}=await import('../functions/api/v4/[[route]].js?temporary-test');
 hooks.deregister();
-test('Exception individuelle limitée au membre déjà inscrit et à la durée autorisée',async t=>{
+test('Identité confirmée par le bureau, accès durable uniquement sur le compte existant',async t=>{
  const {call,db}=setup();
  db.prepare("INSERT INTO members(uid,email,name,role,state) VALUES(?,?,?,'admin','active')").run(uid,email,'Admin');
  db.prepare("INSERT INTO audit(actor,action,target,detail) VALUES(?,'admin.bootstrap',?,'verified-pilot')").run(uid,uid);
  const p={...payload,email:'fixture@example.invalid'};
  db.exec('CREATE TABLE registration_waiting(uid TEXT PRIMARY KEY,email TEXT,name TEXT,seen INTEGER)');
  db.prepare('INSERT INTO registration_waiting VALUES(?,?,?,?)').run(candidate,p.email,'Essai',1e10);
- let id=candidate,valid=false,clock=Date.parse('2026-12-30T17:00:00Z');
+ let id=candidate,valid=false,verified=false,clock=Date.parse('2026-12-30T17:00:00Z');
  t.mock.method(Date,'now',()=>clock);
  t.mock.method(globalThis,'fetch',async url=>{
   const path=new URL(url).pathname;
   if(path==='/v1/projects')return Response.json({projectId:'555049301732'});
-  if(path.endsWith(':lookup'))return Response.json({users:[{localId:id,email:p.email,emailVerified:false}]});
+  if(path.endsWith(':lookup'))return Response.json({users:[{localId:id,email:p.email,emailVerified:verified}]});
   if(path.endsWith(':signInWithPassword'))return valid?Response.json({idToken:'fake',localId:id}):Response.json({error:{message:'INVALID_LOGIN_CREDENTIALS'}},{status:400});
   throw Error('unexpected');
  });
  assert.equal((await call('login',p)).status,400);
  valid=true;id='other';assert.equal((await call('login',p)).status,403);
  id=candidate;
+ assert.equal((await call('login',p)).status,403);
+ assert.equal(db.prepare('SELECT count(*) n FROM members WHERE uid=?').get(id).n,0);
+ db.prepare("INSERT INTO members(uid,email,name,role,state) VALUES(?,?,?,'member','active')").run(id,p.email,'Essai');
+ assert.equal((await call('login',p)).status,403);
+ db.prepare("INSERT INTO audit(actor,action,target,detail) VALUES(?,'member.temporary',?,'fixture')").run(id,id);
  const r=await call('login',p);assert.equal(r.status,200);
  assert.equal((await r.json()).user.role,'member');
  const cookie=r.headers.get('set-cookie').split(';')[0];
@@ -71,6 +76,7 @@ test('Exception individuelle limitée au membre déjà inscrit et à la durée a
  assert.equal((await call('member',{...change,role:'admin'},admin)).status,403);
  assert.equal((await call('member',change,admin)).status,200);
  assert.equal((await call('me',undefined,cookie)).status,401);
+ clock+=16*60*1000;
  const promoted=await call('login',p);assert.equal(promoted.status,200);
  assert.equal((await promoted.json()).user.role,'president');
  const second=promoted.headers.get('set-cookie').split(';')[0];
@@ -85,7 +91,19 @@ test('Exception individuelle limitée au membre déjà inscrit et à la durée a
  assert.equal((await call('login',p)).status,403);
  db.prepare("UPDATE members SET state='active' WHERE uid=?").run(id);
  clock=Date.parse('2027-01-06T17:00:01Z');
+ assert.equal((await call('admin',undefined,latest)).status,200);
+ clock=Date.parse('2027-02-10T17:00:01Z');
  assert.equal((await call('admin',undefined,latest)).status,401);
  assert.equal((await call('me',undefined,cookie)).status,401);
+ const again=await call('login',p);
+ assert.equal(again.status,200);assert.equal((await again.json()).user.role,'president');
+ db.prepare("UPDATE members SET email='different@example.invalid' WHERE uid=?").run(id);
+ assert.equal((await call('login',p)).status,403);
+ db.prepare("UPDATE members SET email=?,role='admin' WHERE uid=?").run(p.email,id);
+ assert.equal((await call('login',p)).status,403);
+ db.prepare("UPDATE members SET role='president' WHERE uid=?").run(id);
+ verified=true;
+ assert.equal((await call('login',p)).status,200);
+ verified=false;
  assert.equal((await call('login',p)).status,403);
 });
