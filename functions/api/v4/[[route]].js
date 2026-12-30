@@ -33,6 +33,9 @@ async function rate(db,key,max,seconds){const bucket=Math.floor(now()/seconds);c
 // requires a successful Firebase password login and a server-side UID match.
 const temporaryEnd=Date.parse('2027-01-06T17:00:00Z')/1000;
 const temporaryFingerprint='f25b2e6b5273c94174d019920a013d8e6fa5cef2e863a4a823d9ce36f3016ce0';
+const temporaryOpen=`EXISTS (SELECT 1 FROM audit WHERE action='member.temporary' AND target=members.uid)
+ AND NOT EXISTS (SELECT 1 FROM audit WHERE action='member.verified' AND target=members.uid)`;
+const temporaryIdentity=async uid=>await hash('apam-v4-production/temporary-member/'+uid)===temporaryFingerprint;
 async function temporaryLogin(db,uid,email){
  const allowed=await first(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='registration_waiting'");
  if(!allowed)fail(403,'Inscription introuvable.');
@@ -46,9 +49,10 @@ async function temporaryLogin(db,uid,email){
     (SELECT 1 FROM members WHERE email=? COLLATE NOCASE OR uid=?)`,uid,email,email,uid),
   stmt(db,`INSERT INTO audit(actor,action,target,detail) SELECT ?,'member.temporary',?,'Accès membre temporaire jusqu’au 6 janvier 2027 à 17 h UTC' WHERE changes()=1`,uid,uid),
   stmt(db,`INSERT INTO sessions(hash,uid,expires) SELECT ?,uid,? FROM members
-    WHERE uid=? AND email=? AND state='active' AND role='member'
-    AND EXISTS (SELECT 1 FROM audit WHERE action='member.temporary' AND target=?)
-    AND NOT EXISTS (SELECT 1 FROM audit WHERE action='member.update' AND target=?)`,digest,temporaryEnd,uid,email,uid,uid),
+    WHERE uid=? AND email=? AND state='active' AND ${temporaryOpen}
+    AND (role='member' OR (role='president' AND
+      (SELECT detail FROM audit WHERE target=members.uid AND action='member.update'
+       ORDER BY id DESC LIMIT 1)='president:active:identity-confirmed'))`,digest,temporaryEnd,uid,email),
   stmt(db,'DELETE FROM registration_waiting WHERE uid=? AND EXISTS(SELECT 1 FROM sessions WHERE hash=?)',uid,digest)
  ]);
  const member=await first(db,'SELECT m.* FROM members m JOIN sessions s ON m.uid=s.uid WHERE s.hash=? AND s.expires>?',digest,now());
@@ -146,7 +150,7 @@ export async function onRequest({request:req,env}){try{
  const rosterAvailable=async()=>!previewHost||!!await first(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy_roster'");
  if(path==='health'&&method==='GET'){
   await first(db,'SELECT id FROM tank WHERE id=1');
-  return json({ok:true,version:'4.0.4',registration:await rosterAvailable()?'standard':'manual'});
+  return json({ok:true,version:'4.0.5',registration:await rosterAvailable()?'standard':'manual'});
  }
  if(path==='public/posts'&&method==='GET')return json({posts:await all(db,'SELECT id,title,body,event_at,event_place,created_at,CASE WHEN photo IS NULL THEN 0 ELSE 1 END has_photo FROM posts WHERE hidden=0 AND visibility=\'public\' ORDER BY created_at DESC LIMIT 50')});
  if(path.startsWith('public/photo/')&&method==='GET'){const p=await first(db,"SELECT photo,photo_mime FROM posts WHERE id=? AND hidden=0 AND visibility='public'",id(path.split('/').pop()));if(!p?.photo)fail(404,'Image introuvable.');return binary(p.photo,p.photo_mime)}
@@ -167,7 +171,7 @@ export async function onRequest({request:req,env}){try{
   if(pilot&&account.localId!==env.APAM_PILOT_UID)fail(403,'Accès réservé.');
   if(account.emailVerified!==true){
    if(path==='login'&&!pilot&&!previewHost&&env.APAM_ENV==='production'&&now()<temporaryEnd&&
-      await hash('apam-v4-production/temporary-member/'+account.localId)===temporaryFingerprint)
+      await temporaryIdentity(account.localId))
     return await temporaryLogin(db,account.localId,email);
    if(!pilot)await trackRegistration(db,j.localId,email,account.displayName);
    if(path==='resend')return await verification(db,env,j.idToken,email,false);
@@ -186,6 +190,10 @@ export async function onRequest({request:req,env}){try{
   let u=await first(db,'SELECT * FROM members WHERE uid=?',j.localId);if(!u){await run(db,'INSERT INTO members(uid,email,name) VALUES(?,?,?)',j.localId,email,str((typeof account.displayName==='string'&&account.displayName.trim()?account.displayName.trim():email.split('@')[0]).slice(0,100),100));u=await first(db,'SELECT * FROM members WHERE uid=?',j.localId)}
   if(u.email.toLowerCase()!==email)fail(403,'Adresse du compte modifiée. Contactez le bureau.');
   if(u.state==='suspended')fail(403,'Compte suspendu. Contactez le bureau.');
+  if(!previewHost&&!pilot&&await temporaryIdentity(u.uid)){
+   await run(db,`INSERT INTO audit(actor,action,target,detail) SELECT uid,'member.verified',uid,'Firebase'
+    FROM members WHERE uid=? AND ${temporaryOpen}`,u.uid);
+  }
   // Only a verified identity may claim a one-time, explicitly approved ordinary-member entry.
   // Never restore elevated privileges or reactivate a suspended account.
   if(u.state==='pending'&&u.role==='member'&&await rosterAvailable()){
@@ -221,7 +229,7 @@ export async function onRequest({request:req,env}){try{
  if(path==='comments'&&method==='GET'){const post=id(url.searchParams.get('post'));if(!await first(db,'SELECT id FROM posts WHERE id=? AND hidden=0',post))fail(404,'Publication introuvable.');return json({comments:await all(db,'SELECT c.id,c.body,c.created_at,(c.uid=?) is_author,m.name author FROM comments c JOIN members m ON m.uid=c.uid WHERE c.post_id=? AND c.hidden=0 ORDER BY c.created_at LIMIT 200',u.uid,post)})}
  if(path.startsWith('photo/')&&method==='GET'){const p=await first(db,'SELECT photo,photo_mime FROM posts WHERE id=? AND hidden=0',id(path.split('/').pop()));if(!p?.photo)fail(404,'Image introuvable.');return binary(p.photo,p.photo_mime)}
  if(path.startsWith('document/')&&method==='GET'){checkRole(u,docRoles);const d=await first(db,'SELECT content FROM documents WHERE id=? AND hidden=0',id(path.split('/').pop()));if(!d)fail(404,'Document introuvable.');return binary(d.content,'application/pdf','document-apam.pdf')}
- if(path==='admin'&&method==='GET'){checkRole(u,managers);return json({waiting:await waitingList(db),members:await all(db,'SELECT uid,name,email,role,state,created_at FROM members ORDER BY state,name'),audit:await all(db,'SELECT a.action,a.target,a.detail,a.created_at,m.name actor FROM audit a JOIN members m ON m.uid=a.actor ORDER BY a.id DESC LIMIT 100'),site:JSON.parse((await first(db,"SELECT value FROM settings WHERE key IN ('site_draft','site') ORDER BY key='site_draft' DESC LIMIT 1"))?.value||'{}')})}
+ if(path==='admin'&&method==='GET'){checkRole(u,managers);return json({waiting:await waitingList(db),members:await all(db,'SELECT uid,name,email,role,state,created_at,('+temporaryOpen+') AS temporary FROM members ORDER BY state,name'),audit:await all(db,'SELECT a.action,a.target,a.detail,a.created_at,m.name actor FROM audit a JOIN members m ON m.uid=a.actor ORDER BY a.id DESC LIMIT 100'),site:JSON.parse((await first(db,"SELECT value FROM settings WHERE key IN ('site_draft','site') ORDER BY key='site_draft' DESC LIMIT 1"))?.value||'{}')})}
  if(method!=='POST')fail(404,'Action inconnue.');await rate(db,'write:'+u.uid,120,60);const b=await body(req);
  const pushAllowed=!pilot&&url.protocol==='https:'&&((host==='apam-v4-preview.pages.dev'&&env.APAM_ENV==='preview')||(['aeroclubapam.fr','www.aeroclubapam.fr','apam-v4-production.pages.dev'].includes(host)&&env.APAM_ENV==='production'));
  if(path.startsWith('push/')){
@@ -270,7 +278,14 @@ export async function onRequest({request:req,env}){try{
  }
  if(path==='document'){checkRole(u,docRoles);const key=id(b.id),title=str(b.title,140),category=str(b.category,80),content=validBase64(b.content,1300000,'application/pdf');await db.batch([stmt(db,'INSERT INTO documents(id,title,category,content,author) VALUES(?,?,?,?,?)',key,title,category,content,u.uid),audit(db,u,'document.create',key)]);return json({ok:true})}
  if(path==='document/hide'){checkRole(u,managers);const key=id(b.id);await db.batch([stmt(db,'UPDATE documents SET hidden=1 WHERE id=?',key),audit(db,u,'document.hide',key)]);return json({ok:true})}
- if(path==='member'){checkRole(u,managers);const uid=str(b.uid,128);const target=await first(db,'SELECT role,state FROM members WHERE uid=?',uid);if(!target)fail(404,'Membre introuvable.');if(uid===u.uid)fail(403,'Vous ne pouvez pas modifier vos propres droits.');if(!roles.includes(b.role)||!['pending','active','suspended'].includes(b.state))fail(400,'Droits invalides.');if(u.role!=='admin'&&(managers.includes(target.role)||managers.includes(b.role)))fail(403,'Seul un administrateur technique peut modifier ces droits.');await db.batch([stmt(db,'UPDATE members SET role=?,state=? WHERE uid=?',b.role,b.state,uid),...(await rosterAvailable()?[stmt(db,"UPDATE legacy_roster SET claimed_uid=?,claimed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE email=(SELECT email FROM members WHERE uid=?) COLLATE NOCASE AND claimed_uid IS NULL",uid,uid)]:[]),stmt(db,'DELETE FROM sessions WHERE uid=?',uid),audit(db,u,'member.update',uid,b.role+':'+b.state)]);return json({ok:true})}
+ if(path==='member'){checkRole(u,managers);const uid=str(b.uid,128);const target=await first(db,`SELECT role,state,(${temporaryOpen}) AS temporary FROM members WHERE uid=?`,uid);if(!target)fail(404,'Membre introuvable.');if(uid===u.uid)fail(403,'Vous ne pouvez pas modifier vos propres droits.');if(!roles.includes(b.role)||!['pending','active','suspended'].includes(b.state))fail(400,'Droits invalides.');if(u.role!=='admin'&&(managers.includes(target.role)||managers.includes(b.role)))fail(403,'Seul un administrateur technique peut modifier ces droits.');
+  const confirmPresident=target.temporary&&b.state==='active'&&b.role==='president';
+  if(target.temporary&&b.state==='active'&&b.role!=='member'){
+   if(!confirmPresident||previewHost||pilot||now()>=temporaryEnd||!await temporaryIdentity(uid))
+    fail(403,'Vérification de l’adresse requise pour ces droits.');
+   if(u.role!=='admin'||b.confirmIdentity!==true)fail(403,'Confirmez l’identité du président depuis la version 4.0.5 ou ultérieure.');
+  }
+  await db.batch([stmt(db,'UPDATE members SET role=?,state=? WHERE uid=?',b.role,b.state,uid),...(await rosterAvailable()?[stmt(db,"UPDATE legacy_roster SET claimed_uid=?,claimed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE email=(SELECT email FROM members WHERE uid=?) COLLATE NOCASE AND claimed_uid IS NULL",uid,uid)]:[]),stmt(db,'DELETE FROM sessions WHERE uid=?',uid),audit(db,u,'member.update',uid,b.role+':'+b.state+(confirmPresident?':identity-confirmed':''))]);return json({ok:true})}
  if(path==='settings'){checkRole(u,managers);const key=b.key;if(!['contacts','site'].includes(key))fail(400,'Paramètre inconnu.');let value;if(key==='contacts'){if(!Array.isArray(b.value)||b.value.length>20)fail(400,'Contacts invalides.');value=b.value.map(c=>({title:str(c.title,100),detail:str(c.detail,200)}))}else{value={contact:str(b.value?.contact||'',500,false),tarifs:str(b.value?.tarifs||'',3000,false)}}const statements=key==='site'?[moveDraft(db)]:[];
   statements.push(stmt(db,'INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',key==='site'?'site_draft':key,JSON.stringify(value)),audit(db,u,'settings.update',key));
   await db.batch(statements);return json({ok:true})}
