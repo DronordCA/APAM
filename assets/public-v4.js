@@ -106,7 +106,14 @@ async function loadPosts(feed) {
     feed.setAttribute("aria-busy", "false");
   }
 }
-document.querySelectorAll("[data-posts-url]").forEach(loadPosts);
+document.querySelectorAll("[data-posts-url]").forEach(feed => {
+  loadPosts(feed);
+  const refresh = () => {
+    if (!document.hidden && feed.getAttribute("aria-busy") !== "true") loadPosts(feed);
+  };
+  document.addEventListener("visibilitychange", refresh);
+  window.addEventListener("pageshow", event => { if (event.persisted) refresh(); });
+});
 
 const contact = document.querySelector("#contact-form");
 if (contact) {
