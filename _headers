@@ -4,10 +4,10 @@
   Permissions-Policy: geolocation=(), microphone=()
 /mon-compte.html
   Cache-Control: no-cache, must-revalidate
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-NxUjoGPUC7Q5bPskgvJ4Sqkw8S5KsRrnkg5YC6dplDs='; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; worker-src 'self'; manifest-src 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-vPVAz45PuOyVsCTyh1uXnCK6zr5u7OOdnIEBpWQPqss='; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; worker-src 'self'; manifest-src 'self'
 /mon-compte
   Cache-Control: no-cache, must-revalidate
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-NxUjoGPUC7Q5bPskgvJ4Sqkw8S5KsRrnkg5YC6dplDs='; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; worker-src 'self'; manifest-src 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-vPVAz45PuOyVsCTyh1uXnCK6zr5u7OOdnIEBpWQPqss='; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; worker-src 'self'; manifest-src 'self'
 /sw.js
   Cache-Control: no-store
 /release.json
