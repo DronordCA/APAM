@@ -10,7 +10,7 @@ for(const hostname of ['aeroclubapam.fr','www.aeroclubapam.fr','apam-v4-producti
   assert.equal(response.headers.get('Cache-Control'),'no-store');assert.equal(response.headers.get('X-Robots-Tag'),'noindex');
   const html=await response.text();
   assert.equal(html,shell.replace(/<script>const APP_VERSION='[^']*';<\/script>/,''));
-  assert.match(html,/\/assets\/apam-v4\/app\.js\?v=/);assert.doesNotMatch(html,/pause-v4\.js|<script>const APP_VERSION/);
+  assert.match(html,/\/assets\/apam-v4\/(?:[a-f0-9]{16}\/)?app\.js\?v=/);assert.doesNotMatch(html,/pause-v4\.js|<script>const APP_VERSION/);
  });
 }
 test('Raccourci historique : HEAD sans corps, POST refusé',async()=>{

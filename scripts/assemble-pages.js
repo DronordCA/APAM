@@ -82,6 +82,18 @@ if(preview){
  // Do not redirect test users to production from a historic cached bridge.
  if(!readFileSync(out+'/install.html','utf8').includes('src="/assets/images/qr-preview.svg"')||readFileSync(out+'/contact.html','utf8').includes('action="https://formsubmit.co/')||!readFileSync(out+'/mon-compte.html','utf8').includes('APAM TEST'))throw Error('Isolation visuelle du test incorrecte.');
 }
+// A CDN can serve a previous asset during deployment even with a new query.
+// Give each release its own physical paths, including relative module imports.
+const stamp=JSON.parse(readFileSync(out+'/release.json','utf8')).release;
+if(!/^[a-f0-9]{16}$/.test(stamp))throw Error('Référence de livraison invalide');
+const prefix='/assets/apam-v4/', scoped=prefix+stamp+'/';
+mkdirSync(out+scoped,{recursive:true});
+for(const name of ['app.css','app.js','icons.js'])copyFileSync(out+prefix+name,out+scoped+name);
+for(const name of ['/mon-compte.html','/sw.js']){
+ const text=readFileSync(out+name,'utf8').replaceAll(prefix,scoped);
+ if(!text.includes(scoped+'app.js?v=')||!text.includes(scoped+'app.css?v='))throw Error('Ressources de version absentes');
+ writeFileSync(out+name,text);
+}
 // Embed the exact static shell in the compatibility Function at Pages build time.
 writeFileSync('scripts/generated-shell.js','// Généré par le build, ne pas modifier.\nexport default '+JSON.stringify(readFileSync(out+'/mon-compte.html','utf8'))+';\n');
 

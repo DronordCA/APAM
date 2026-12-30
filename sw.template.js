@@ -8,12 +8,12 @@ self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method
 
 // Only display locally defined copy, never a supplied URL or private post text.
 self.addEventListener('push',event=>{
- if(!['https://apam-v4-preview.pages.dev','https://aeroclubapam.fr','https://www.aeroclubapam.fr'].includes(self.location.origin))return;
+ if(!['https://apam-v4-preview.pages.dev','https://aeroclubapam.fr','https://www.aeroclubapam.fr','https://apam-v4-production.pages.dev'].includes(self.location.origin))return;
  let kind;
  try{kind=event.data?.json()?.kind}catch{}
  const messages={news:'Une nouvelle actualité est disponible.',fleet:'Le statut d’un avion a changé.',test:'Les notifications fonctionnent sur cet appareil.'};
  const safe=Object.hasOwn(messages,kind)?kind:'test';
- event.waitUntil(self.registration.showNotification(self.location.origin.endsWith('.pages.dev')?'APAM Test':'APAM',{
+ event.waitUntil(self.registration.showNotification(self.location.origin==='https://apam-v4-preview.pages.dev'?'APAM Test':'APAM',{
   body:messages[safe],icon:'/icon-192x192.png',tag:'apam-'+safe,data:{kind:safe}
  }));
 });

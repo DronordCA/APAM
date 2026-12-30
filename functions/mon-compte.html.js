@@ -17,7 +17,7 @@ export async function onRequest({request,env}){
   // The build embeds the exact environment-specific shell in this Function.
   // No asset-binding fetch, no canonical URL redirect, no cookies forwarded.
   const html=shell;
-  if(!html.includes('/assets/apam-v4/app.js?v=')||html.includes('pause-v4.js'))throw Error('Shell incorrect');
+  if(!/\/assets\/apam-v4\/(?:[a-f0-9]{16}\/)?app\.js\?v=/.test(html)||html.includes('pause-v4.js'))throw Error('Shell incorrect');
   // APP_VERSION is unused by the application module; remove the legacy
   // inline declaration so the compatibility entry can use script-src self.
   return new Response(request.method==='HEAD'?null:html.replace(/<script>const APP_VERSION='[^']*';<\/script>/,''),{status:200,headers});
