@@ -29,8 +29,32 @@ const stmt=(db,sql,...args)=>db.prepare(sql).bind(...args);
 const audit=(db,u,action,target,detail='')=>stmt(db,'INSERT INTO audit(actor,action,target,detail) VALUES(?,?,?,?)',u.uid,action,target,detail);
 async function body(req){const size=Number(req.headers.get('Content-Length')||0);if(size>1500000)fail(413,'Fichier trop volumineux.');if(!req.headers.get('Content-Type')?.startsWith('application/json'))fail(415,'JSON requis.');const t=await req.text();if(t.length>1500000)fail(413,'Fichier trop volumineux.');try{const b=JSON.parse(t);if(!b||typeof b!=='object'||Array.isArray(b))throw Error();return b}catch{fail(400,'Requête invalide.')}}
 async function rate(db,key,max,seconds){const bucket=Math.floor(now()/seconds);const row=await db.prepare('INSERT INTO rate_limits(key,bucket,count) VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN bucket=excluded.bucket THEN count+1 ELSE 1 END,bucket=excluded.bucket RETURNING count').bind(key,bucket).first();if(row.count>max)fail(429,'Trop de tentatives. Réessayez plus tard.');}
-// Firebase identities that have not supplied proof of email ownership have
-// no member record, no session and no link to any privileged action.
+// Waiting entries grant no access. A single time-limited member exception
+// requires a successful Firebase password login and a server-side UID match.
+const temporaryEnd=Date.parse('2027-01-06T17:00:00Z')/1000;
+const temporaryFingerprint='f25b2e6b5273c94174d019920a013d8e6fa5cef2e863a4a823d9ce36f3016ce0';
+async function temporaryLogin(db,uid,email){
+ const allowed=await first(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='registration_waiting'");
+ if(!allowed)fail(403,'Inscription introuvable.');
+ const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
+ const digest=await hash(token);
+ // Never convert an existing, suspended or privileged identity. No roster claim.
+ await db.batch([
+  stmt(db,`INSERT OR IGNORE INTO members(uid,email,name,role,state)
+    SELECT uid,email,COALESCE(NULLIF(trim(name),''),substr(email,1,100)),'member','active'
+    FROM registration_waiting WHERE uid=? AND email=? AND NOT EXISTS
+    (SELECT 1 FROM members WHERE email=? COLLATE NOCASE OR uid=?)`,uid,email,email,uid),
+  stmt(db,`INSERT INTO audit(actor,action,target,detail) SELECT ?,'member.temporary',?,'Accès membre temporaire jusqu’au 6 janvier 2027 à 17 h UTC' WHERE changes()=1`,uid,uid),
+  stmt(db,`INSERT INTO sessions(hash,uid,expires) SELECT ?,uid,? FROM members
+    WHERE uid=? AND email=? AND state='active' AND role='member'
+    AND EXISTS (SELECT 1 FROM audit WHERE action='member.temporary' AND target=?)
+    AND NOT EXISTS (SELECT 1 FROM audit WHERE action='member.update' AND target=?)`,digest,temporaryEnd,uid,email,uid,uid),
+  stmt(db,'DELETE FROM registration_waiting WHERE uid=? AND EXISTS(SELECT 1 FROM sessions WHERE hash=?)',uid,digest)
+ ]);
+ const member=await first(db,'SELECT m.* FROM members m JOIN sessions s ON m.uid=s.uid WHERE s.hash=? AND s.expires>?',digest,now());
+ if(!member)fail(403,'Accès temporaire indisponible. Contactez le bureau.');
+ return json({user:memberView(member)},200,{'Set-Cookie':cookie(token,Math.max(0,temporaryEnd-now()))});
+}
 const registrationTable=db=>stmt(db,`CREATE TABLE IF NOT EXISTS registration_waiting(
  uid TEXT PRIMARY KEY,email TEXT NOT NULL,name TEXT NOT NULL,seen INTEGER NOT NULL)`);
 async function trackRegistration(db,uid,email,name){
@@ -122,7 +146,7 @@ export async function onRequest({request:req,env}){try{
  const rosterAvailable=async()=>!previewHost||!!await first(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy_roster'");
  if(path==='health'&&method==='GET'){
   await first(db,'SELECT id FROM tank WHERE id=1');
-  return json({ok:true,version:'4.0.3',registration:await rosterAvailable()?'standard':'manual'});
+  return json({ok:true,version:'4.0.4',registration:await rosterAvailable()?'standard':'manual'});
  }
  if(path==='public/posts'&&method==='GET')return json({posts:await all(db,'SELECT id,title,body,event_at,event_place,created_at,CASE WHEN photo IS NULL THEN 0 ELSE 1 END has_photo FROM posts WHERE hidden=0 AND visibility=\'public\' ORDER BY created_at DESC LIMIT 50')});
  if(path.startsWith('public/photo/')&&method==='GET'){const p=await first(db,"SELECT photo,photo_mime FROM posts WHERE id=? AND hidden=0 AND visibility='public'",id(path.split('/').pop()));if(!p?.photo)fail(404,'Image introuvable.');return binary(p.photo,p.photo_mime)}
@@ -142,6 +166,9 @@ export async function onRequest({request:req,env}){try{
   const j=await firebase(env,'signInWithPassword',{email,password,returnSecureToken:true});const info=await firebase(env,'lookup',{idToken:j.idToken});const account=info.users?.[0];if(!account||account.localId!==j.localId||typeof account.email!=='string'||account.email.toLowerCase()!==email)fail(401,'Connexion invalide.');
   if(pilot&&account.localId!==env.APAM_PILOT_UID)fail(403,'Accès réservé.');
   if(account.emailVerified!==true){
+   if(path==='login'&&!pilot&&!previewHost&&env.APAM_ENV==='production'&&now()<temporaryEnd&&
+      await hash('apam-v4-production/temporary-member/'+account.localId)===temporaryFingerprint)
+    return await temporaryLogin(db,account.localId,email);
    if(!pilot)await trackRegistration(db,j.localId,email,account.displayName);
    if(path==='resend')return await verification(db,env,j.idToken,email,false);
    fail(403,'Adresse à vérifier. Si aucun message n’arrive après quelques minutes, utilise « Renvoyer la vérification e-mail » ci-dessous.');
