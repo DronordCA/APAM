@@ -160,3 +160,16 @@ test('APAM Test sans liste de reprise : connexion en attente, validation manuell
   assert.match((await login()).body.error,/APAM Test/);
  }finally{mock.mock.restore();db.exec('ALTER TABLE paused_roster RENAME TO legacy_roster')}
 });
+
+test('Cloudflare : les redirections Firebase sont refusées sans transmettre les identifiants',async t=>{
+ let sent=0,mode;
+ const mock=t.mock.method(globalThis,'fetch',async(url,opts)=>{
+  sent++;mode=opts.redirect;
+  return new Response(null,{status:307,headers:{Location:'https://example.invalid/'}});
+ });
+ try{
+  const res=await call('login',null,{email:'redirect@example.invalid',password:'unit-test-only'});
+  assert.equal(mode,'manual');assert.equal(sent,1);assert.equal(res.status,503);
+  assert.match(res.body.error,/Redirection/);
+ }finally{mock.mock.restore()}
+});

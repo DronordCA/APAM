@@ -12,7 +12,7 @@ export async function verifyProductionFirebase(env,fetcher=fetch){
  try{
   const url=new URL('https://identitytoolkit.googleapis.com/v1/projects');
   url.searchParams.set('key',env.FIREBASE_API_KEY.trim());
-  const res=await fetcher(url,{method:'GET',redirect:'error',signal:AbortSignal.timeout(10000)});
+  const res=await fetcher(url,{method:'GET',redirect:'manual',signal:AbortSignal.timeout(10000)});
   if(!res.ok)throw Error();
   info=await res.json();
  }catch{
