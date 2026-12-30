@@ -80,7 +80,7 @@ export async function onRequest({request:req,env}){try{
  const rosterAvailable=async()=>!previewHost||!!await first(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy_roster'");
  if(path==='health'&&method==='GET'){
   await first(db,'SELECT id FROM tank WHERE id=1');
-  return json({ok:true,version:'4.0.0',registration:await rosterAvailable()?'standard':'manual'});
+  return json({ok:true,version:'4.0.1',registration:await rosterAvailable()?'standard':'manual'});
  }
  if(path==='public/posts'&&method==='GET')return json({posts:await all(db,'SELECT id,title,body,event_at,event_place,created_at,CASE WHEN photo IS NULL THEN 0 ELSE 1 END has_photo FROM posts WHERE hidden=0 AND visibility=\'public\' ORDER BY created_at DESC LIMIT 50')});
  if(path.startsWith('public/photo/')&&method==='GET'){const p=await first(db,"SELECT photo,photo_mime FROM posts WHERE id=? AND hidden=0 AND visibility='public'",id(path.split('/').pop()));if(!p?.photo)fail(404,'Image introuvable.');return binary(p.photo,p.photo_mime)}
@@ -145,7 +145,7 @@ export async function onRequest({request:req,env}){try{
  if(path.startsWith('document/')&&method==='GET'){checkRole(u,docRoles);const d=await first(db,'SELECT content FROM documents WHERE id=? AND hidden=0',id(path.split('/').pop()));if(!d)fail(404,'Document introuvable.');return binary(d.content,'application/pdf','document-apam.pdf')}
  if(path==='admin'&&method==='GET'){checkRole(u,managers);return json({members:await all(db,'SELECT uid,name,email,role,state,created_at FROM members ORDER BY state,name'),audit:await all(db,'SELECT a.action,a.target,a.detail,a.created_at,m.name actor FROM audit a JOIN members m ON m.uid=a.actor ORDER BY a.id DESC LIMIT 100'),site:JSON.parse((await first(db,"SELECT value FROM settings WHERE key IN ('site_draft','site') ORDER BY key='site_draft' DESC LIMIT 1"))?.value||'{}')})}
  if(method!=='POST')fail(404,'Action inconnue.');await rate(db,'write:'+u.uid,120,60);const b=await body(req);
- const pushAllowed=!pilot&&url.protocol==='https:'&&((host==='apam-v4-preview.pages.dev'&&env.APAM_ENV==='preview')||(['aeroclubapam.fr','www.aeroclubapam.fr'].includes(host)&&env.APAM_ENV==='production'));
+ const pushAllowed=!pilot&&url.protocol==='https:'&&((host==='apam-v4-preview.pages.dev'&&env.APAM_ENV==='preview')||(['aeroclubapam.fr','www.aeroclubapam.fr','apam-v4-production.pages.dev'].includes(host)&&env.APAM_ENV==='production'));
  if(path.startsWith('push/')){
   if(!pushAllowed)fail(404,'Action inconnue.');
   const action=path.slice(5);

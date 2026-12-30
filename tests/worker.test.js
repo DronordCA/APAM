@@ -18,4 +18,5 @@ test('APAM Test : message générique et destination interne imposée',async()=>
  handlers.notificationclick({notification:{...shown[0],close(){}},waitUntil:()=>{}});
  assert.deepEqual(opened,['/mon-compte.html#fleet']);
  context.self.location.origin='https://aeroclubapam.fr';handlers.push(e);assert.equal(shown[1].title,'APAM');
+ context.self.location.origin='https://apam-v4-production.pages.dev';handlers.push(e);assert.equal(shown[2].title,'APAM');
 });
