@@ -7,3 +7,15 @@ test('Worker précharge shell versionné, conserve scope et attend activation',a
 test('Migration du worker historique : activation immédiate après préchargement',async()=>{legacy=true;skipped=false;await event('install');assert.equal(skipped,true)});
 test('Activation supprime uniquement les anciens caches APAM',async()=>{await event('activate');assert.deepEqual(deleted,['apam-cache-v10','apam-v4-old']);assert.equal(claimed,true)});
 test('API, release.json, requêtes POST et sites externes jamais interceptés',()=>{for(const [url,method] of [['https://apam.example/api/v4/data','GET'],['https://apam.example/api/v4/document/a','GET'],['https://apam.example/release.json?check=1','GET'],['https://apam.example/mon-compte.html','POST'],['https://openflyers.com/apam/','GET']]){let intercepted=false;handlers.fetch({request:new Request(url,{method}),respondWith:()=>intercepted=true});assert.equal(intercepted,false)}});
+test('APAM Test : message générique et destination interne imposée',async()=>{
+ const shown=[],opened=[];
+ context.self.registration={showNotification:(title,options)=>shown.push({title,...options})};
+ context.self.clients.openWindow=url=>opened.push(url);
+ const e={data:{json:()=>({kind:'fleet',text:'Donnée privée',url:'https://example.org'})},waitUntil:()=>{}};
+ handlers.push(e);assert.equal(shown.length,0);
+ context.self.location.origin='https://apam-v4-preview.pages.dev';
+ handlers.push(e);assert.equal(shown.length,1);assert.doesNotMatch(JSON.stringify(shown),/privée|example.org/);
+ handlers.notificationclick({notification:{...shown[0],close(){}},waitUntil:()=>{}});
+ assert.deepEqual(opened,['/mon-compte.html#fleet']);
+ context.self.location.origin='https://aeroclubapam.fr';handlers.push(e);assert.equal(shown[1].title,'APAM');
+});

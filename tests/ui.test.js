@@ -13,7 +13,7 @@ const source=fs.readFileSync(new URL('../assets/apam-v4/app.js',import.meta.url)
 function harness(){
  const attrs=new Map(),controlAttrs=new Map(),count={textContent:'12'};
  const button={dataset:{action:'like:test-post'},classList:{toggle:(name,value)=>{button[name]=value}},setAttribute:(k,v)=>controlAttrs.set(k,v),removeAttribute:k=>controlAttrs.delete(k),querySelector:()=>count};
- const app={setAttribute:(k,v)=>attrs.set(k,v),querySelectorAll:()=>[button],addEventListener:()=>{}};
+ const app={querySelector:()=>null,setAttribute:(k,v)=>attrs.set(k,v),querySelectorAll:()=>[button],addEventListener:()=>{}};
  const context=vm.createContext({document:{querySelector:()=>app,documentElement:{dataset:{}},addEventListener:()=>{}},localStorage:{getItem:()=>null,setItem:()=>{}},window:{scrollY:0,scrollTo:()=>{}},location:{hostname:'apam-v4-preview.pages.dev'},I:()=>'<svg aria-hidden="true"></svg>',events:[],button,console,Intl,Date,URLSearchParams});
  vm.runInContext(source,context);
  vm.runInContext("const realRender=render;let p={id:'test-post',likes:12,liked:0};toast=(message,kind)=>events.push(['toast',message,kind]);render=()=>events.push(['render']);load=async()=>events.push(['load']);",context);
@@ -145,4 +145,33 @@ test('PWA autonome : bloque le zoom de page, permet le scroll et préserve le zo
   pwa.listeners.touchmove.cb(event([1,2]));assert.equal(stopped,1);assert.equal(pwa.listeners.touchmove.opts.passive,false);
   for(const type of ['gesturestart','gesturechange','gestureend'])pwa.listeners[type].cb(event([]));assert.equal(stopped,4);
  }
+});
+
+test('Atelier APAM : l’action principale et le tableau de bord restent identifiables',async()=>{
+ const h=harness();demoRole('admin');
+ h.context.fixture=await demoApi('data');h.context.current=await demoApi('me');
+ h.run("user=current.user;data=fixture;realRender()");
+ assert.match(h.app.innerHTML,/data-page="home"/);
+ assert.match(h.app.innerHTML,/class="primary action-card reserve-cta" href="https:\/\/openflyers\.com\/apam\/"/);
+ assert.equal((h.app.innerHTML.match(/aria-current="page"/g)||[]).length,1);
+ h.run("detail='fuel';realRender()");
+ assert.match(h.app.innerHTML,/data-page="fuel"/);
+ assert.match(h.app.innerHTML,/data-form="fuel"/);
+ const css=fs.readFileSync(new URL('../assets/apam-v4/app.css',import.meta.url),'utf8');
+ assert.match(css,/prefers-reduced-motion:no-preference/);
+ assert.match(css,/\.primary\.reserve-cta\s*\{\s*min-height:74px/);
+ assert.match(css,/\.field :is\(input,textarea,select\):focus-visible/);
+ assert.doesNotMatch(css,/https?:\/\//);
+});
+
+test('Revue design : contraste des textes secondaires et actions principales opaques',()=>{
+ const css=fs.readFileSync(new URL('../assets/apam-v4/app.css',import.meta.url),'utf8');
+ const lum=hex=>hex.match(/../g).map(v=>parseInt(v,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0);
+ const ratio=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
+ const roots=[...css.matchAll(/--bg:#([0-9a-fA-F]{6});--card:#([0-9a-fA-F]{6});--card2:#([0-9a-fA-F]{6});[^\n]*\n --text:#[0-9a-fA-F]{6};--text2:#([0-9a-fA-F]{6});--text3:#([0-9a-fA-F]{6});--text4:#([0-9a-fA-F]{6})/g)];
+ assert.equal(roots.length,3);
+ for(const [,bg,card,card2,...texts] of roots) for(const surface of [bg,card,card2]) for(const ink of texts) assert.ok(ratio(surface,ink)>=4.5,`${surface}/${ink}`);
+ assert.match(css,/\.primary\{[^}]*background:var\(--accent-solid\);color:#fff/);
+ assert.match(css,/body:has\(\.login,\.boot\) \.ambience \{ display:none; \}/);
+ assert.match(css,/\.actions button\.liked svg \{ animation:apam-like-pop \.18s ease-out; \}/);
 });
