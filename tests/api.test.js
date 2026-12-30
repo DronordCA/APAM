@@ -11,8 +11,17 @@ test('Stock non initialisé refuse avitaillement',async()=>{assert.equal((await 
 test('Initialisation réservée au responsable',async()=>{const b={id:uuid(),kind:'adjustment',litres:1420,note:'Inventaire initial'};assert.equal((await call('fuel','member',b)).status,403);assert.equal((await call('fuel','admin',b)).status,200);assert.equal(stock(),1420000)});
 test('Avitaillement décimal et répétition idempotente',async()=>{movement={id:uuid(),kind:'flight',reg:'F-GSZA',litres:35.5};assert.equal((await call('fuel','member',movement)).status,200);assert.equal(stock(),1384500);assert.equal((await call('fuel','member',movement)).body.replayed,true);assert.equal(stock(),1384500);assert.equal((await call('fuel','member',{...movement,litres:40})).status,409);assert.equal((await call('fuel','other',movement)).status,409)});
 test('Refus stock négatif et avion inconnu, aucune mutation',async()=>{assert.equal((await call('fuel','member',{id:uuid(),kind:'flight',reg:'F-GSZA',litres:2000})).status,409);assert.notEqual((await call('fuel','member',{id:uuid(),kind:'flight',reg:'F-XXXX',litres:2})).status,200);assert.equal(stock(),1384500)});
-test('Achat exceptionnel : accès, stock, règlement et confidentialité',async()=>{const b={id:uuid(),kind:'purchase',reg:'F-XXXX',litres:10,buyer:'Acheteur test',price_cents:2500};assert.equal((await call('fuel','member',b)).status,403);assert.equal((await call('fuel','admin2',b)).status,200);assert.equal(stock(),1374500);const r=(await call('data','member')).body.fuel.find(x=>x.id===b.id);assert.equal(r.actor,undefined);assert.equal(r.reg,null);assert.equal(r.buyer,undefined);assert.equal(r.price_cents,undefined);assert.equal((await call('fuel/settle','admin2',{id:b.id})).status,200);assert.equal(stock(),1374500);assert.equal(db.prepare('SELECT payment FROM fuel WHERE id=?').get(b.id).payment,'settled')});
+test('Achat exceptionnel : accès, stock, règlement et confidentialité',async()=>{const b={id:uuid(),kind:'purchase',reg:'F-XXXX',litres:10,buyer:'Acheteur test',price_cents:2500};assert.equal((await call('fuel','member',b)).status,403);assert.equal((await call('fuel','admin2',b)).status,200);assert.equal(stock(),1374500);const r=(await call('data','member')).body.fuel.find(x=>x.id===b.id);assert.equal(r.actor,undefined);assert.equal(r.reg,null);assert.equal(r.buyer,undefined);assert.equal(r.price_cents,undefined);assert.equal((await call('fuel/settle','admin2',{id:b.id})).status,200);assert.equal((await call('fuel/settle','admin2',{id:b.id})).status,200);assert.equal(db.prepare("SELECT count(*) n FROM audit WHERE action='fuel.settle' AND target=?").get(b.id).n,1);assert.equal(stock(),1374500);assert.equal(db.prepare('SELECT payment FROM fuel WHERE id=?').get(b.id).payment,'settled')});
 test('Registre non effaçable et non modifiable',()=>{assert.throws(()=>db.prepare('DELETE FROM fuel WHERE id=?').run(movement.id),/ledger_immutable/);assert.throws(()=>db.prepare('UPDATE fuel SET delta_ml=0 WHERE id=?').run(movement.id));assert.equal(stock(),1374500)});
+test('Cuve hors ligne, propriétaire, résolution au ml et réponse perdue',async()=>{
+ const b={kind:'flight',id:uuid(),reg:'F-GHKE',owner:'member',litres:1.001,note:'Saisie appareil 2026-12-30'};
+ const before=stock();
+ assert.equal((await call('fuel','other',b)).status,403);
+ assert.equal((await call('fuel','member',{...b,litres:1.0010000001})).status,400);
+ assert.equal((await call('fuel','member',b)).body.id,b.id);
+ assert.equal((await call('fuel','member',b)).body.replayed,true);
+ assert.equal(stock(),before-1001);
+});
 test('Flotte inconnue par défaut, modification admin2 auditée',async()=>{assert.equal((await call('data','member')).body.aircraft[0].status,'unknown');assert.equal((await call('fleet','admin2',{reg:'F-GHKE',status:'unavailable',note:'Maintenance'})).status,200);assert.equal(db.prepare("SELECT status FROM aircraft WHERE reg='F-GHKE'").get().status,'unavailable')});
 test('Publications privées non exposées au site public',async()=>{post=uuid();privatePost=uuid();for(const [id,visibility] of [[post,'public'],[privatePost,'members']])assert.equal((await call('post','admin',{id,title:'Titre',body:'Texte',visibility})).status,200);const p=(await call('public/posts')).body.posts;assert.equal(p.length,1);assert.equal(p[0].id,post);assert.equal(p[0].author,undefined)});
 test('Like unique et commentaire idempotent; modération',async()=>{await call('like','member',{post,liked:true});await call('like','member',{post,liked:true});assert.equal(db.prepare('SELECT count(*) n FROM likes').get().n,1);const b={id:uuid(),post,body:'Merci'};await call('comment','member',b);await call('comment','member',b);const replies=(await call('comments?post='+post,'member')).body.comments;assert.equal(replies.length,1);assert.equal(replies[0].uid,undefined);assert.equal(replies[0].is_author,1);assert.equal((await call('comments?post='+post,'other')).body.comments[0].is_author,0);assert.equal((await call('comment/hide','other',{id:b.id})).status,403);assert.equal((await call('comment/hide','admin2',{id:b.id})).status,200);assert.equal((await call('comments?post='+post,'member')).body.comments.length,0)});
@@ -143,4 +152,33 @@ test('Rectification du TB200 au premier login gestionnaire en préproduction uni
  assert.equal(db.prepare("SELECT COUNT(*) n FROM audit WHERE action='fleet.correct'").get().n,1);
  assert.deepEqual(ledger(),before);
  assert.ok(!db.prepare("SELECT reg FROM aircraft WHERE reg='F-GYJL'").get());
+});
+
+test('APAM Test sans liste de reprise : connexion en attente, validation manuelle et reconnexion',async t=>{
+ db.exec('ALTER TABLE legacy_roster RENAME TO paused_roster');
+ const email='new-test@example.invalid',uid='fresh-test';
+ const login=()=>call('login',null,{email,password:'fictitious-only'});
+ const mock=t.mock.method(globalThis,'fetch',async url=>Response.json(String(url).includes('signInWithPassword')?{idToken:'test',localId:uid}:{users:[{email,localId:uid,emailVerified:true}]}));
+ try{
+  assert.equal((await call('health')).body.registration,'manual');
+  const pending=await login();
+  assert.equal(pending.status,200);assert.equal(pending.body.user.state,'pending');
+  assert.equal((await call('member','admin2',{uid,role:'member',state:'active'})).status,200);
+  assert.equal((await login()).body.user.state,'active');
+  mock.mock.mockImplementation(async()=>Response.json({error:{message:'INVALID_LOGIN_CREDENTIALS'}},{status:400}));
+  assert.match((await login()).body.error,/APAM Test/);
+ }finally{mock.mock.restore();db.exec('ALTER TABLE paused_roster RENAME TO legacy_roster')}
+});
+
+test('Cloudflare : les redirections Firebase sont refusées sans transmettre les identifiants',async t=>{
+ let sent=0,mode;
+ const mock=t.mock.method(globalThis,'fetch',async(url,opts)=>{
+  sent++;mode=opts.redirect;
+  return new Response(null,{status:307,headers:{Location:'https://example.invalid/'}});
+ });
+ try{
+  const res=await call('login',null,{email:'redirect@example.invalid',password:'unit-test-only'});
+  assert.equal(mode,'manual');assert.equal(sent,1);assert.equal(res.status,503);
+  assert.match(res.body.error,/Redirection/);
+ }finally{mock.mock.restore()}
 });

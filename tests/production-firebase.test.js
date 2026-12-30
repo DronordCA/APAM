@@ -5,7 +5,7 @@ const env={APAM_ENV:'production',FIREBASE_PROJECT_ID:PROD_ID,FIREBASE_API_KEY:'f
 test('La production vérifie le projet réel de sa clé Firebase',async()=>{
  for(const projectId of [PROD_ID,PROD_NUMBER])await verifyProductionFirebase(env,async(url,options)=>{
   assert.equal(url.href,'https://identitytoolkit.googleapis.com/v1/projects?key=fictitious');
-  assert.equal(options.redirect,'error');
+  assert.equal(options.redirect,'manual');
   return Response.json({projectId});
  });
  for(const projectId of ['apam-v4-preproduction','21627040273','apam-81abb','555049301733',undefined,555049301732]){
