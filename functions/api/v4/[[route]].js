@@ -29,7 +29,26 @@ const stmt=(db,sql,...args)=>db.prepare(sql).bind(...args);
 const audit=(db,u,action,target,detail='')=>stmt(db,'INSERT INTO audit(actor,action,target,detail) VALUES(?,?,?,?)',u.uid,action,target,detail);
 async function body(req){const size=Number(req.headers.get('Content-Length')||0);if(size>1500000)fail(413,'Fichier trop volumineux.');if(!req.headers.get('Content-Type')?.startsWith('application/json'))fail(415,'JSON requis.');const t=await req.text();if(t.length>1500000)fail(413,'Fichier trop volumineux.');try{const b=JSON.parse(t);if(!b||typeof b!=='object'||Array.isArray(b))throw Error();return b}catch{fail(400,'Requête invalide.')}}
 async function rate(db,key,max,seconds){const bucket=Math.floor(now()/seconds);const row=await db.prepare('INSERT INTO rate_limits(key,bucket,count) VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN bucket=excluded.bucket THEN count+1 ELSE 1 END,bucket=excluded.bucket RETURNING count').bind(key,bucket).first();if(row.count>max)fail(429,'Trop de tentatives. Réessayez plus tard.');}
-async function firebase(env,action,data){if(!env.FIREBASE_API_KEY)fail(503,'Authentification non configurée.');const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:'+action+'?key='+encodeURIComponent(env.FIREBASE_API_KEY),{method:'POST',redirect:'manual',signal:AbortSignal.timeout(7000),headers:{'Content-Type':'application/json','X-Firebase-Locale':'fr'},body:JSON.stringify(data)}).catch(()=>fail(503,'Le service de connexion ne répond pas. Réessayez dans un instant.'));if(r.status>=300&&r.status<400)fail(503,'Redirection du service de connexion refusée.');const j=await r.json().catch(()=>fail(503,'Réponse du service de connexion indisponible.'));if(!r.ok){if(env.APAM_ENV==='preview'&&['INVALID_LOGIN_CREDENTIALS','INVALID_PASSWORD','EMAIL_NOT_FOUND'].includes(j.error?.message))fail(400,'Vérifiez vos identifiants APAM Test. Les comptes du site officiel sont séparés.');if(r.status>=500)fail(503,'Authentification temporairement indisponible.');fail(400,'Impossible de terminer cette demande. Vérifiez vos informations ou réessayez plus tard.')}return j}
+async function verification(db,env,idToken,email,created){
+ const prefix=created?'Compte créé. ':'';
+ const pending=(reason,message)=>{
+  console.warn('APAM verification',reason);
+  return json({verificationSent:false,message:prefix+message});
+ };
+ try{
+  if(!idToken)return pending('token','Envoi non confirmé. Utilise le renvoi avec tes identifiants.');
+  const key='verify:'+await hash(email);
+  const slot=await first(db,'INSERT INTO rate_limits(key,bucket,count) VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET bucket=excluded.bucket,count=1 WHERE rate_limits.bucket<=excluded.bucket-60 RETURNING bucket',key,now());
+  if(!slot)return json({verificationSent:false,message:prefix+'Une demande a déjà été faite. Attends une minute avant de réessayer.'});
+  const result=await firebase(env,'sendOobCode',{requestType:'VERIFY_EMAIL',idToken});
+  if(result?.email?.toLowerCase()!==email)return pending('unexpected_response','Envoi non confirmé. Vérifie ta boîte mail avant de réessayer dans une minute.');
+  return json({verificationSent:true,message:prefix+'Le service de messagerie a accepté la demande.'});
+ }catch(e){
+  if(e.status===429)return pending('limited','Le service limite les envois. Réessaie plus tard ou contacte le bureau.');
+  return pending(e.status===400?'refused':'unconfirmed',e.status===400?'Le service a refusé l’envoi. Réessaie plus tard ou contacte le bureau.':'Envoi non confirmé. Vérifie ta boîte mail avant de réessayer dans une minute.');
+ }
+}
+async function firebase(env,action,data){if(!env.FIREBASE_API_KEY)fail(503,'Authentification non configurée.');const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:'+action+'?key='+encodeURIComponent(env.FIREBASE_API_KEY),{method:'POST',redirect:'manual',signal:AbortSignal.timeout(7000),headers:{'Content-Type':'application/json','X-Firebase-Locale':'fr'},body:JSON.stringify(data)}).catch(()=>fail(503,'Le service de connexion ne répond pas. Réessayez dans un instant.'));if(r.status>=300&&r.status<400)fail(503,'Redirection du service de connexion refusée.');const j=await r.json().catch(()=>fail(503,'Réponse du service de connexion indisponible.'));if(!r.ok){if(data.requestType==='VERIFY_EMAIL'&&(r.status===429||/^(TOO_MANY_ATTEMPTS_TRY_LATER|QUOTA_EXCEEDED)/.test(j?.error?.message||'')))fail(429,'Limite d’envoi atteinte.');if(env.APAM_ENV==='preview'&&['INVALID_LOGIN_CREDENTIALS','INVALID_PASSWORD','EMAIL_NOT_FOUND'].includes(j.error?.message))fail(400,'Vérifiez vos identifiants APAM Test. Les comptes du site officiel sont séparés.');if(r.status>=500)fail(503,'Authentification temporairement indisponible.');fail(400,'Impossible de terminer cette demande. Vérifiez vos informations ou réessayez plus tard.')}return j}
 async function auth(req,db,allowPending=false){const token=getToken(req);if(!/^[a-f0-9]{64}$/.test(token))fail(401,'Connectez-vous.');const u=await first(db,'SELECT m.uid,m.email,m.name,m.role,m.state FROM sessions s JOIN members m ON m.uid=s.uid WHERE s.hash=? AND s.expires>?',await hash(token),now());if(!u)fail(401,'Session expirée.');if(!allowPending&&u.state!=='active')fail(403,'Compte non actif.');return u}
 const memberView=u=>({uid:u.uid,name:u.name,email:u.email,role:u.role,state:u.state});
 const postQuery=`SELECT p.id,p.title,p.body,p.visibility,p.event_at,p.event_place,p.created_at,m.name author,CASE WHEN p.author=? THEN 1 ELSE 0 END is_author,CASE WHEN p.photo IS NULL THEN 0 ELSE 1 END has_photo,(SELECT count(*) FROM likes l WHERE l.post_id=p.id) likes,(SELECT count(*) FROM comments c WHERE c.post_id=p.id AND c.hidden=0) comments,(SELECT count(*) FROM likes l WHERE l.post_id=p.id AND l.uid=?) liked FROM posts p JOIN members m ON m.uid=p.author WHERE p.hidden=0`;
@@ -80,7 +99,7 @@ export async function onRequest({request:req,env}){try{
  const rosterAvailable=async()=>!previewHost||!!await first(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy_roster'");
  if(path==='health'&&method==='GET'){
   await first(db,'SELECT id FROM tank WHERE id=1');
-  return json({ok:true,version:'4.0.1',registration:await rosterAvailable()?'standard':'manual'});
+  return json({ok:true,version:'4.0.2',registration:await rosterAvailable()?'standard':'manual'});
  }
  if(path==='public/posts'&&method==='GET')return json({posts:await all(db,'SELECT id,title,body,event_at,event_place,created_at,CASE WHEN photo IS NULL THEN 0 ELSE 1 END has_photo FROM posts WHERE hidden=0 AND visibility=\'public\' ORDER BY created_at DESC LIMIT 50')});
  if(path.startsWith('public/photo/')&&method==='GET'){const p=await first(db,"SELECT photo,photo_mime FROM posts WHERE id=? AND hidden=0 AND visibility='public'",id(path.split('/').pop()));if(!p?.photo)fail(404,'Image introuvable.');return binary(p.photo,p.photo_mime)}
@@ -95,12 +114,15 @@ export async function onRequest({request:req,env}){try{
   const password=b.password;if(typeof password!=='string'||!password.length||password.length>128)fail(400,'Mot de passe invalide.');if(path==='register'){
    const name=str(b.name,100);if(password.length<12)fail(400,'12 caractères minimum.');const j=await firebase(env,'signUp',{email,password,displayName:name,returnSecureToken:true});
    // Never show an unverified registration to the bureau. Firebase retains the name.
-   try{await firebase(env,'sendOobCode',{requestType:'VERIFY_EMAIL',idToken:j.idToken});return json({message:'E-mail envoyé. Vérifiez aussi les spams.',verificationSent:true});}catch(e){return json({message:'Compte créé. L’envoi a échoué : utilisez Renvoyer le lien.',verificationSent:false});}
+   return await verification(db,env,j.idToken,email,true);
   }
   const j=await firebase(env,'signInWithPassword',{email,password,returnSecureToken:true});const info=await firebase(env,'lookup',{idToken:j.idToken});const account=info.users?.[0];if(!account||account.localId!==j.localId||typeof account.email!=='string'||account.email.toLowerCase()!==email)fail(401,'Connexion invalide.');
   if(pilot&&account.localId!==env.APAM_PILOT_UID)fail(403,'Accès réservé.');
-  if(path==='resend'){if(account.emailVerified!==true)await firebase(env,'sendOobCode',{requestType:'VERIFY_EMAIL',idToken:j.idToken});return json({message:'Si nécessaire, un e-mail de vérification a été envoyé.'})}
-  if(account.emailVerified!==true)fail(403,'Vérifiez votre adresse e-mail avant de vous connecter. Pensez aux spams.');
+  if(path==='resend'){
+   if(account.emailVerified===true)return json({alreadyVerified:true,message:'Adresse déjà vérifiée. Tu peux te connecter avec ton mot de passe.'});
+   return await verification(db,env,j.idToken,email,false);
+  }
+  if(account.emailVerified!==true)fail(403,'Adresse à vérifier. Si aucun message n’arrive après quelques minutes, utilise « Renvoyer la vérification e-mail » ci-dessous.');
   if(pilot){
    // Initialisation unique : aucune élévation d'un compte existant, aucune liste importée.
    await db.batch([
