@@ -13,7 +13,7 @@ const source=fs.readFileSync(new URL('../assets/apam-v4/app.js',import.meta.url)
 function harness(){
  const attrs=new Map(),controlAttrs=new Map(),count={textContent:'12'};
  const button={dataset:{action:'like:test-post'},classList:{toggle:(name,value)=>{button[name]=value}},setAttribute:(k,v)=>controlAttrs.set(k,v),removeAttribute:k=>controlAttrs.delete(k),querySelector:()=>count};
- const app={setAttribute:(k,v)=>attrs.set(k,v),querySelectorAll:()=>[button],addEventListener:()=>{}};
+ const app={querySelector:()=>null,setAttribute:(k,v)=>attrs.set(k,v),querySelectorAll:()=>[button],addEventListener:()=>{}};
  const context=vm.createContext({document:{querySelector:()=>app,documentElement:{dataset:{}},addEventListener:()=>{}},localStorage:{getItem:()=>null,setItem:()=>{}},window:{scrollY:0,scrollTo:()=>{}},location:{hostname:'apam-v4-preview.pages.dev'},I:()=>'<svg aria-hidden="true"></svg>',events:[],button,console,Intl,Date,URLSearchParams});
  vm.runInContext(source,context);
  vm.runInContext("const realRender=render;let p={id:'test-post',likes:12,liked:0};toast=(message,kind)=>events.push(['toast',message,kind]);render=()=>events.push(['render']);load=async()=>events.push(['load']);",context);

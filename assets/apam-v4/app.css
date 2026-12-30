@@ -478,3 +478,7 @@ body:has(.login,.boot) .ambience { display:none; }
 .push-prefs{display:grid;gap:16px}
 .push-prefs button{min-height:44px;white-space:normal}
 .push-prefs label{cursor:pointer}
+
+.has-update .nav-icon,.has-update .symbol{position:relative}
+.has-update .nav-icon::after,.has-update .symbol::after{content:"";position:absolute;top:-3px;right:-4px;width:10px;height:10px;border:2px solid white;border-radius:50%;background:#d22f43;box-sizing:content-box}
+.fuel-notice{display:block;font-weight:650}

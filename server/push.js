@@ -1,4 +1,4 @@
-// Preview only. No credentials or member content in the compiled app, payload or logs.
+// Separate database per environment. No credentials or member content in the compiled app, payload or logs.
 import {buildPushPayload} from '@block65/webcrypto-web-push';
 const q=(db,sql,...a)=>db.prepare(sql).bind(...a);
 const seconds=()=>Math.floor(Date.now()/1000);
