@@ -25,6 +25,24 @@ for(const file of readdirSync(out).filter(f=>f.endsWith('.html')&&f!=='mon-compt
 }
 // Compatibilité avec un ancien document de transition encore ouvert : rester sur l’origine.
 writeFileSync(out+'/assets/pause-v4.js',"if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(()=>{});location.replace('/mon-compte.html');\n");
+// The closed static fallback deliberately has no API. Restore both parts
+// of the live feed only when assembling a Pages deployment with Functions.
+const liveAsset=readdirSync('dist/assets').find(f=>/^public-v4\.[a-f0-9]{16}\.js$/.test(f));
+if(!liveAsset||!readFileSync('dist/assets/'+liveAsset,'utf8').includes('fetch("/api/v4/public/posts"'))
+ throw Error('Script des actualités publiques absent.');
+copyFileSync('dist/assets/'+liveAsset,out+'/assets/'+liveAsset);
+for(const [file,limit] of [['index.html',3],['activite.html',50]]){
+ const src=readFileSync('dist/'+file,'utf8');
+ const feed=src.match(/<div class="news-list" data-posts-url=[\s\S]*?<\/noscript>/)?.[0];
+ if(!feed?.includes('data-posts-url="/api/v4/public/posts" data-limit="'+limit+'"'))
+  throw Error('Flux public absent dans '+file);
+ const html=readFileSync(out+'/'+file,'utf8')
+  .replace(/<article class="feed-message">[\s\S]*?<\/article>/,()=>feed)
+  .replace(/assets\/public-v4\.[a-f0-9]{16}\.js/,'assets/'+liveAsset);
+ if(!html.includes(feed)||!html.includes('assets/'+liveAsset)||html.includes('Le site du club fait peau neuve'))
+  throw Error('Actualités publiques non raccordées dans '+file);
+ writeFileSync(out+'/'+file,html);
+}
 // Static pages and assets remain unlimited; only these backend routes invoke Functions.
 writeFileSync(out+'/_routes.json',JSON.stringify({version:1,include:['/api/*','/mon-compte.html'],exclude:[]})+'\n');
 const headers=readFileSync(out+'/_headers','utf8');
