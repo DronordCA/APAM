@@ -176,13 +176,13 @@ test('Revue design : contraste des textes secondaires et actions principales opa
  assert.match(css,/\.actions button\.liked svg \{ animation:apam-like-pop \.18s ease-out; \}/);
 });
 
-test('Compte 4.0.2 affiche Notifications en premier sur chaque origine stable',async()=>{
+test('Compte 4.0.3 affiche Notifications en premier sur chaque origine stable',async()=>{
  const fixture=await demoApi('data'),current=await demoApi('me');
  for(const hostname of ['apam-v4-preview.pages.dev','apam-v4-production.pages.dev','www.aeroclubapam.fr','aeroclubapam.fr']){
   const ctx=vm.createContext({document:{querySelector:()=>({addEventListener(){},setAttribute(){}}),documentElement:{dataset:{}},addEventListener(){}},location:{hostname},window:{matchMedia:()=>({matches:false})},localStorage:{getItem:()=>null},I:()=>'',fixture,current,Intl,Date,URLSearchParams});
   vm.runInContext(source,ctx);
   const html=vm.runInContext("pilot=false;user=current.user;data=fixture;tab='account';account()",ctx);
-  assert.match(html,/data-action="push".*Notifications.*data-action="appearance".*Version 4\.0\.2/s);
+  assert.match(html,/data-action="push".*Notifications.*data-action="appearance".*Version 4\.0\.3/s);
  }
 });
 test('Inscription et renvoi sans promesse de livraison',()=>{
@@ -194,4 +194,9 @@ test('Inscription et renvoi sans promesse de livraison',()=>{
   const html=h.run("loginMode=verificationMode(mode,{verificationSent:false});login()");
   assert.match(html,/Renvoyer le lien/);assert.doesNotMatch(html,/lien envoyé|J’ai vérifié/);
  }
+});
+test('E-mail à confirmer reste distinct des inscriptions validables',async()=>{
+ const h=harness();h.context.fixture=await demoApi('data');h.context.current=await demoApi('me');
+ const html=h.run("user=current.user;data=fixture;adminData={members:[],waiting:[{name:'<Test>',email:'test@example.invalid'}]};adminTab='members';admin()");
+ assert.match(html,/E-mail à confirmer/);assert.match(html,/&lt;Test&gt;/);assert.doesNotMatch(html,/data-action="approve:|data-form="member"/);
 });
