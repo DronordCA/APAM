@@ -14,7 +14,7 @@ function harness(){
  const attrs=new Map(),controlAttrs=new Map(),count={textContent:'12'};
  const button={dataset:{action:'like:test-post'},classList:{toggle:(name,value)=>{button[name]=value}},setAttribute:(k,v)=>controlAttrs.set(k,v),removeAttribute:k=>controlAttrs.delete(k),querySelector:()=>count};
  const app={querySelector:()=>null,setAttribute:(k,v)=>attrs.set(k,v),querySelectorAll:()=>[button],addEventListener:()=>{}};
- const context=vm.createContext({document:{querySelector:()=>app,documentElement:{dataset:{}},addEventListener:()=>{}},localStorage:{getItem:()=>null,setItem:()=>{}},window:{scrollY:0,scrollTo:()=>{}},location:{hostname:'apam-v4-preview.pages.dev'},I:()=>'<svg aria-hidden="true"></svg>',events:[],button,console,Intl,Date,URLSearchParams});
+ const context=vm.createContext({document:{querySelector:s=>s==="#app"?app:null,documentElement:{dataset:{}},addEventListener:()=>{}},localStorage:{getItem:()=>null,setItem:()=>{}},window:{scrollY:0,scrollTo:()=>{}},location:{hostname:'apam-v4-preview.pages.dev'},I:()=>'<svg aria-hidden="true"></svg>',events:[],button,navigator:{onLine:true},setTimeout,clearTimeout,console,Intl,Date,URLSearchParams});
  vm.runInContext(source,context);
  vm.runInContext("const realRender=render;let p={id:'test-post',likes:12,liked:0};toast=(message,kind)=>events.push(['toast',message,kind]);render=()=>events.push(['render']);load=async()=>events.push(['load']);",context);
  return {run:s=>vm.runInContext(s,context),context,attrs,controlAttrs,count,button,app};
@@ -176,13 +176,13 @@ test('Revue design : contraste des textes secondaires et actions principales opa
  assert.match(css,/\.actions button\.liked svg \{ animation:apam-like-pop \.18s ease-out; \}/);
 });
 
-test('Compte 4.0.6 affiche Notifications en premier sur chaque origine stable',async()=>{
+test('Compte 4.1.0 affiche Notifications en premier sur chaque origine stable',async()=>{
  const fixture=await demoApi('data'),current=await demoApi('me');
  for(const hostname of ['apam-v4-preview.pages.dev','apam-v4-production.pages.dev','www.aeroclubapam.fr','aeroclubapam.fr']){
   const ctx=vm.createContext({document:{querySelector:()=>({addEventListener(){},setAttribute(){}}),documentElement:{dataset:{}},addEventListener(){}},location:{hostname},window:{matchMedia:()=>({matches:false})},localStorage:{getItem:()=>null},I:()=>'',fixture,current,Intl,Date,URLSearchParams});
   vm.runInContext(source,ctx);
   const html=vm.runInContext("pilot=false;user=current.user;data=fixture;tab='account';account()",ctx);
-  assert.match(html,/data-action="push".*Notifications.*data-action="appearance".*Version 4\.0\.6/s);
+  assert.match(html,/data-action="push".*Notifications.*data-action="appearance".*Version 4\.1\.0/s);
  }
 });
 test('Inscription et renvoi sans promesse de livraison',()=>{

@@ -482,3 +482,35 @@ body:has(.login,.boot) .ambience { display:none; }
 .has-update .nav-icon,.has-update .symbol{position:relative}
 .has-update .nav-icon::after,.has-update .symbol::after{content:"";position:absolute;top:-3px;right:-4px;width:10px;height:10px;border:2px solid white;border-radius:50%;background:#d22f43;box-sizing:content-box}
 .fuel-notice{display:block;font-weight:650}
+
+/* Espace membres sur ordinateur */
+.desktop-brand{display:none}
+.wait-status{position:fixed;inset:auto 50% max(24px,env(safe-area-inset-bottom)) auto;transform:translateX(50%);z-index:90;pointer-events:none;width:max-content;max-width:90vw;padding:12px 20px;background:var(--inv-bg);color:var(--inv-text);border-radius:18px;box-shadow:var(--shadow-l)}
+.view-totals,.view-line{display:grid;align-items:center;gap:12px}
+.view-totals{grid-template-columns:repeat(3,minmax(0,1fr));margin:18px 0}
+.view-totals strong{display:block;font-size:clamp(1.125rem,4vw,2rem);letter-spacing:-.035em;overflow-wrap:anywhere}
+.view-line{grid-template-columns:7em minmax(0,1fr) auto;padding:10px 0;font-size:.875rem}
+.view-line progress{width:100%;height:12px;accent-color:var(--accent-deep)}
+.view-line,.view-totals{font-variant-numeric:tabular-nums}
+@media(min-width:1000px){
+ .shell:not(.admin-mode){max-width:1320px;padding:38px 44px 60px 302px;position:relative}
+ .shell:has(.tabbar.hidden){padding-left:44px}
+ .shell:not(.admin-mode) .content{padding:0;max-width:780px}
+ .shell .tabbar:not(.hidden){position:fixed;inset:44px auto auto max(34px,calc(50% - 622px));width:222px;transform:none;padding:0;max-height:calc(100dvh - 64px);overflow:auto;pointer-events:auto}
+ .desktop-brand{display:flex;align-items:center;gap:12px;margin:0 10px 36px;font-size:1.22rem;font-weight:750}
+ .desktop-brand small{display:block;font-size:.84rem;font-weight:500;color:var(--text2)}
+ .desktop-brand .club-logo{width:52px;height:52px;object-fit:contain}
+ .desktop-brand .club-wordmark{display:none}
+ .tabbar .tabbar-glass{grid-template-columns:1fr;gap:5px;background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;border-radius:0}
+ .tabbar .tabbar-glass button{display:flex;align-items:center;justify-content:flex-start;gap:14px;padding:0 18px;min-height:52px;border-radius:16px;font-size:1rem}
+ .tabbar .tabbar-glass button:hover{background:var(--track)}
+ .tabbar .tabbar-glass button.active{background:var(--accent-soft)}
+ .tabbar .tabbar-glass .nav-icon{width:24px;background:transparent}
+ .shell .content:is([data-page=home],[data-page=club],[data-page=account]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px;align-items:start;max-width:none}
+ .content:is([data-page=home],[data-page=club],[data-page=account])>:not(.section){grid-column:1/-1}
+ .content[data-page=home] .stats{gap:24px;margin-top:24px}
+ .content[data-page=home] .stat{padding:22px;min-height:164px}
+ .content[data-page=home] .reserve-cta{padding:24px}
+ .content[data-page=account] .profile{padding:20px}
+ .admin-menu{max-height:calc(100dvh - 40px);overflow:auto}
+}

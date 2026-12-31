@@ -91,13 +91,14 @@ async function verification(db,env,idToken,email,created){
   return pending(e.status===400?'refused':'unconfirmed',e.status===400?'Le service a refusé l’envoi. Réessaie plus tard ou contacte le bureau.':'Envoi non confirmé. Vérifie ta boîte mail avant de réessayer dans une minute.');
  }
 }
-async function firebase(env,action,data){if(!env.FIREBASE_API_KEY)fail(503,'Authentification non configurée.');const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:'+action+'?key='+encodeURIComponent(env.FIREBASE_API_KEY),{method:'POST',redirect:'manual',signal:AbortSignal.timeout(7000),headers:{'Content-Type':'application/json','X-Firebase-Locale':'fr'},body:JSON.stringify(data)}).catch(()=>fail(503,'Le service de connexion ne répond pas. Réessayez dans un instant.'));if(r.status>=300&&r.status<400)fail(503,'Redirection du service de connexion refusée.');const j=await r.json().catch(()=>fail(503,'Réponse du service de connexion indisponible.'));if(!r.ok){if(data.requestType==='VERIFY_EMAIL'&&(r.status===429||/^(TOO_MANY_ATTEMPTS_TRY_LATER|QUOTA_EXCEEDED)/.test(j?.error?.message||'')))fail(429,'Limite d’envoi atteinte.');if(env.APAM_ENV==='preview'&&['INVALID_LOGIN_CREDENTIALS','INVALID_PASSWORD','EMAIL_NOT_FOUND'].includes(j.error?.message))fail(400,'Vérifiez vos identifiants APAM Test. Les comptes du site officiel sont séparés.');if(r.status>=500)fail(503,'Authentification temporairement indisponible.');fail(400,'Impossible de terminer cette demande. Vérifiez vos informations ou réessayez plus tard.')}return j}
+async function firebase(env,action,data){if(!env.FIREBASE_API_KEY)fail(503,'Authentification non configurée.');const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:'+action+'?key='+encodeURIComponent(env.FIREBASE_API_KEY),{method:'POST',redirect:'manual',signal:AbortSignal.timeout(7000),headers:{'Content-Type':'application/json','X-Firebase-Locale':'fr'},body:JSON.stringify(data)}).catch(()=>fail(503,'Le service de connexion ne répond pas. Réessayez dans un instant.'));if(r.status>=300&&r.status<400)fail(503,'Redirection du service de connexion refusée.');const j=await r.json().catch(()=>fail(503,'Réponse du service de connexion indisponible.'));if(!r.ok){if(r.status===429||/^(TOO_MANY_ATTEMPTS_TRY_LATER|QUOTA_EXCEEDED)/.test(j?.error?.message||''))fail(429,'Limite de demandes atteinte. Réessaie plus tard.');if(action==='signUp'&&r.status===400)fail(400,'Création impossible. Vérifie tes informations. Si tu as déjà créé ton accès, connecte-toi ou demande un renvoi du lien.');if(env.APAM_ENV==='preview'&&['INVALID_LOGIN_CREDENTIALS','INVALID_PASSWORD','EMAIL_NOT_FOUND'].includes(j.error?.message))fail(400,'Vérifiez vos identifiants APAM Test. Les comptes du site officiel sont séparés.');if(r.status>=500)fail(503,'Authentification temporairement indisponible.');fail(400,'Impossible de terminer cette demande. Vérifiez vos informations ou réessayez plus tard.')}return j}
 async function auth(req,db,allowPending=false){const token=getToken(req);if(!/^[a-f0-9]{64}$/.test(token))fail(401,'Connectez-vous.');const u=await first(db,'SELECT m.uid,m.email,m.name,m.role,m.state FROM sessions s JOIN members m ON m.uid=s.uid WHERE s.hash=? AND s.expires>?',await hash(token),now());if(!u)fail(401,'Session expirée.');if(!allowPending&&u.state!=='active')fail(403,'Compte non actif.');return u}
 const memberView=u=>({uid:u.uid,name:u.name,email:u.email,role:u.role,state:u.state});
 const postQuery=`SELECT p.id,p.title,p.body,p.visibility,p.event_at,p.event_place,p.created_at,m.name author,CASE WHEN p.author=? THEN 1 ELSE 0 END is_author,CASE WHEN p.photo IS NULL THEN 0 ELSE 1 END has_photo,(SELECT count(*) FROM likes l WHERE l.post_id=p.id) likes,(SELECT count(*) FROM comments c WHERE c.post_id=p.id AND c.hidden=0) comments,(SELECT count(*) FROM likes l WHERE l.post_id=p.id AND l.uid=?) liked FROM posts p JOIN members m ON m.uid=p.author WHERE p.hidden=0`;
 async function data(db,u){const tank=await first(db,'SELECT stock_ml,updated_at FROM tank WHERE id=1');const aircraft=await all(db,'SELECT reg,model,status,note,updated_at FROM aircraft ORDER BY reg');const posts=await all(db,postQuery+' ORDER BY p.created_at DESC LIMIT 100',u.uid,u.uid);const fuel=await all(db,(isManager(u)?
  'SELECT f.id,f.kind,f.reg,f.delta_ml,f.created_at,m.name actor,f.buyer,f.price_cents,f.payment,f.note':
- "SELECT f.id,f.kind,CASE WHEN f.kind='flight' THEN f.reg END reg,f.delta_ml,f.created_at")+' FROM fuel f JOIN members m ON m.uid=f.actor ORDER BY f.created_at DESC LIMIT 100');const docs=docRoles.includes(u.role)?await all(db,'SELECT id,title,category,created_at FROM documents WHERE hidden=0 ORDER BY created_at DESC'):[];const contacts=JSON.parse((await first(db,"SELECT value FROM settings WHERE key='contacts'"))?.value||'[]');return {tank,aircraft,posts,fuel,docs,contacts,asOf:new Date().toISOString()}}
+ "SELECT f.id,f.kind,CASE WHEN f.kind='flight' THEN f.reg END reg,f.delta_ml,f.created_at")+' FROM fuel f JOIN members m ON m.uid=f.actor ORDER BY f.created_at DESC LIMIT 100');const docs=docRoles.includes(u.role)?await all(db,'SELECT id,title,category,created_at FROM documents WHERE hidden=0 ORDER BY created_at DESC'):[];const contacts=JSON.parse((await first(db,"SELECT value FROM settings WHERE key='contacts'"))?.value||'[]');const outstanding=isManager(u)?await all(db,"SELECT id,buyer,reg,delta_ml,price_cents,created_at FROM fuel WHERE payment='pending' AND kind='purchase' ORDER BY created_at,id"):undefined;
+ return {tank,aircraft,posts,fuel,outstanding,docs,contacts,asOf:new Date().toISOString()}}
 function binary(base64,mime,name){const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));return new Response(bytes,{headers:{'Content-Type':mime,'Content-Disposition':name?'attachment; filename="'+name+'"':'inline','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"}})}
 function validBase64(v,max,mime){if(typeof v!=='string'||v.length>max||v.length%4||!/^[A-Za-z0-9+/]+={0,2}$/.test(v))fail(400,'Fichier invalide ou trop volumineux.');let s;try{s=atob(v.slice(0,24))}catch{fail(400,'Fichier invalide.')}if(mime==='application/pdf'&&!s.startsWith('%PDF-'))fail(400,'PDF requis.');if(mime==='image/jpeg'&&!(s.charCodeAt(0)===255&&s.charCodeAt(1)===216))fail(400,'JPEG invalide.');if(mime==='image/png'&&!s.startsWith('\x89PNG\r\n\x1a\n'))fail(400,'PNG invalide.');if(mime==='image/webp'&&!(s.startsWith('RIFF')&&s.slice(8,12)==='WEBP'))fail(400,'WebP invalide.');return v}
 export async function onRequest({request:req,env}){try{
@@ -142,7 +143,23 @@ export async function onRequest({request:req,env}){try{
  const rosterAvailable=async()=>!previewHost||!!await first(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy_roster'");
  if(path==='health'&&method==='GET'){
   await first(db,'SELECT id FROM tank WHERE id=1');
-  return json({ok:true,version:'4.0.6',registration:await rosterAvailable()?'standard':'manual'});
+  return json({ok:true,version:'4.1.0',registration:await rosterAvailable()?'standard':'manual'});
+ }
+ // One counter per public page and Paris calendar day. Reuse 30 slots per page.
+ const reportingDays=()=>{
+  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(p=>[p.type,p.value]));
+  const utc=Date.UTC(+parts.year,+parts.month-1,+parts.day);
+  return Array.from({length:30},(_,i)=>new Date(utc-(29-i)*86400000).toISOString().slice(0,10));
+ };
+ if(path==='public/view'&&method==='POST'&&!pilot){
+  const {page}=await body(req);
+  if(!['index','activite','tarifs','contact','devenir-pilote','install','cookies','confidentialite','cgu','mentions-legales'].includes(page))fail(400,'Page inconnue.');
+  const day=reportingDays().at(-1),slot=Date.parse(day)/86400000%30;
+  await run(db,'CREATE TABLE IF NOT EXISTS site_views(page TEXT,slot INTEGER,day TEXT,views INTEGER NOT NULL,PRIMARY KEY(page,slot))');
+  await run(db,`INSERT INTO site_views(page,slot,day,views) VALUES(?,?,?,1)
+   ON CONFLICT(page,slot) DO UPDATE SET views=CASE WHEN day=excluded.day THEN views+1 ELSE 1 END,
+   day=excluded.day WHERE day<=excluded.day`,page,slot,day);
+  return json({ok:true});
  }
  if(path==='public/posts'&&method==='GET')return json({posts:await all(db,'SELECT id,title,body,event_at,event_place,created_at,CASE WHEN photo IS NULL THEN 0 ELSE 1 END has_photo FROM posts WHERE hidden=0 AND visibility=\'public\' ORDER BY created_at DESC LIMIT 50')});
  if(path.startsWith('public/photo/')&&method==='GET'){const p=await first(db,"SELECT photo,photo_mime FROM posts WHERE id=? AND hidden=0 AND visibility='public'",id(path.split('/').pop()));if(!p?.photo)fail(404,'Image introuvable.');return binary(p.photo,p.photo_mime)}
@@ -153,7 +170,7 @@ export async function onRequest({request:req,env}){try{
   if(pilot&&email!==env.APAM_PILOT_EMAIL)fail(403,'Accès réservé.');
   await rate(db,'auth-email:'+await hash(email),10,900);
   if(!previewHost){try{await verifyProductionFirebase(env)}catch{fail(503,'Configuration Firebase indisponible.')}}
-  if(path==='reset'){try{await firebase(env,'sendOobCode',{requestType:'PASSWORD_RESET',email})}catch(e){if(e.status===503)throw e}return json({message:'Si un compte existe, un e-mail de réinitialisation sera envoyé.'})}
+  if(path==='reset'){try{await firebase(env,'sendOobCode',{requestType:'PASSWORD_RESET',email})}catch(e){if(e.status===503||e.status===429)throw e}return json({message:'Si un compte existe, un e-mail de réinitialisation sera envoyé.'})}
   const password=b.password;if(typeof password!=='string'||!password.length||password.length>128)fail(400,'Mot de passe invalide.');if(path==='register'){
    const name=str(b.name,100);if(password.length<12)fail(400,'12 caractères minimum.');const j=await firebase(env,'signUp',{email,password,displayName:name,returnSecureToken:true});
    await trackRegistration(db,j.localId,email,name);
@@ -216,6 +233,14 @@ export async function onRequest({request:req,env}){try{
  if(path==='logout'&&method==='POST'){const t=getToken(req);if(t)await run(db,'DELETE FROM sessions WHERE hash=?',await hash(t));return json({ok:true},200,{'Set-Cookie':cookie('',0)})}
  const u=await auth(req,db,path==='me');
  if(pilot&&(u.uid!==env.APAM_PILOT_UID||u.email!==env.APAM_PILOT_EMAIL||u.role!=='admin'||u.state!=='active'))fail(403,'Accès réservé.');
+ const expected=req.headers.get('X-APAM-Account');
+ if(expected&&expected!==u.uid)fail(401,'Compte modifié. Reconnectez-vous.');
+ if(path==='traffic'&&method==='GET'){
+  checkRole(u,managers);
+  const days=reportingDays();
+  const ready=await first(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='site_views'");
+  return json({days,rows:ready?await all(db,'SELECT day,page,views FROM site_views WHERE day BETWEEN ? AND ? ORDER BY day,page',days[0],days[29]):[]});
+ }
  if(path==='me'&&method==='GET')return json({user:memberView(u)});
  if(path==='data'&&method==='GET')return json(await data(db,u));
  if(path==='comments'&&method==='GET'){const post=id(url.searchParams.get('post'));if(!await first(db,'SELECT id FROM posts WHERE id=? AND hidden=0',post))fail(404,'Publication introuvable.');return json({comments:await all(db,'SELECT c.id,c.body,c.created_at,(c.uid=?) is_author,m.name author FROM comments c JOIN members m ON m.uid=c.uid WHERE c.post_id=? AND c.hidden=0 ORDER BY c.created_at LIMIT 200',u.uid,post)})}
@@ -275,7 +300,7 @@ export async function onRequest({request:req,env}){try{
   if(target.temporary&&b.state==='active'&&b.role!=='member'){
    if(!confirmPresident||previewHost||pilot||!await knownAccount(uid))
     fail(403,'Vérification de l’adresse requise pour ces droits.');
-   if(u.role!=='admin'||b.confirmIdentity!==true)fail(403,'Confirmez l’identité du président depuis la version 4.0.6 ou ultérieure.');
+   if(u.role!=='admin'||b.confirmIdentity!==true)fail(403,'Confirmez l’identité du président depuis la version 4.1.0 ou ultérieure.');
   }
   await db.batch([stmt(db,'UPDATE members SET role=?,state=? WHERE uid=?',b.role,b.state,uid),...(await rosterAvailable()?[stmt(db,"UPDATE legacy_roster SET claimed_uid=?,claimed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE email=(SELECT email FROM members WHERE uid=?) COLLATE NOCASE AND claimed_uid IS NULL",uid,uid)]:[]),stmt(db,'DELETE FROM sessions WHERE uid=?',uid),audit(db,u,'member.update',uid,b.role+':'+b.state+(confirmPresident?':identity-confirmed':''))]);return json({ok:true})}
  if(path==='settings'){checkRole(u,managers);const key=b.key;if(!['contacts','site'].includes(key))fail(400,'Paramètre inconnu.');let value;if(key==='contacts'){if(!Array.isArray(b.value)||b.value.length>20)fail(400,'Contacts invalides.');value=b.value.map(c=>({title:str(c.title,100),detail:str(c.detail,200)}))}else{value={contact:str(b.value?.contact||'',500,false),tarifs:str(b.value?.tarifs||'',3000,false)}}const statements=key==='site'?[moveDraft(db)]:[];

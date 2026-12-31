@@ -3,7 +3,7 @@ import json, os, threading, subprocess
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from playwright.sync_api import sync_playwright
 fixtures=json.loads(subprocess.check_output(['node','--input-type=module','-e',"""import {demoApi} from './assets/apam-v4/demo.js';console.log(JSON.stringify({me:await demoApi('me'),data:await demoApi('data')}))"""]))
-attempts=[]
+attempts=[];posts=[]
 class Handler(SimpleHTTPRequestHandler):
  def log_message(self,*args):pass
  def reply(self,body):
@@ -13,6 +13,9 @@ class Handler(SimpleHTTPRequestHandler):
   if self.path.startswith('/release.json'):return self.reply({'release':'future'})
   super().do_GET()
  def do_POST(self):
+  if self.path=='/api/v4/post':
+   posts.append(json.loads(self.rfile.read(int(self.headers['Content-Length']))))
+   return self.reply({'ok':True})
   assert self.path=='/api/v4/fuel'
   b=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
   attempts.append(b)
@@ -33,9 +36,11 @@ with sync_playwright() as p:
  page.wait_for_selector('.has-update[data-action=update]')
  assert not page.locator('.offline [data-action=update]').count()
  page.click('[data-action=home]');page.click('[data-action=fuel]')
+ assert page.locator('[name=reg]').input_value()==''
+ assert not page.locator('[name=reg]').evaluate('(e)=>e.checkValidity()')
  ctx.set_offline(True)
  def add():
-  page.fill('[name=litres]','1.001');page.click('[data-form=fuel] button');page.click('dialog [value=yes]')
+  page.select_option('[name=reg]',index=1);page.fill('[name=litres]','1.001');page.click('[data-form=fuel] button');page.click('dialog [value=yes]')
  add();page.wait_for_selector('[data-action=fuel-sync]')
  page.close();page=start();page.wait_for_selector('[data-action=fuel-sync]')
  assert '1,001' in page.inner_text('body')
@@ -49,5 +54,16 @@ with sync_playwright() as p:
  page.click('[data-action=fuel-sync]');page.wait_for_selector('[data-action=fuel-sync]',state='detached')
  assert len(attempts)==2 and attempts[0]==attempts[1] and attempts[0]['litres']==1.001
  print('OK offline cold restart, duplicates, uid isolation, retry after lost response, dots')
+ page.click('[data-action=news]');page.click('[data-action=compose]')
+ page.fill('[name=title]','Réunion');page.fill('[name=body]','Essai sans réseau')
+ ctx.set_offline(True);page.wait_for_function('!navigator.onLine')
+ page.click('form[data-form=post] button.primary')
+ page.get_by_text('Votre texte est conservé',exact=False).wait_for()
+ assert not posts
+ ctx.set_offline(False);page.wait_for_function('navigator.onLine')
+ page.click('form[data-form=post] button.primary')
+ page.get_by_text('Actualité publiée.',exact=True).wait_for()
+ assert len(posts)==1 and posts[0]['body']=='Essai sans réseau'
+ print('OK brouillon conservé et publié une seule fois après reconnexion')
  browser.close()
 server.shutdown()
