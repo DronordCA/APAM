@@ -71,3 +71,33 @@ test('100 appareils fictifs en lots, interruption temporaire et limite quotidien
  db.exec('UPDATE push_budget SET used=2000');await announce();
  assert.equal((await drain()).body.limited,true);assert.equal(calls.length,101);
 });
+
+test('Inscription vérifiée en attente uniquement, une alerte par appareil du président et de l’admin',async t=>{
+ db.exec("DELETE FROM push_devices; DELETE FROM push_budget; UPDATE members SET role='president' WHERE uid='instructor'");
+ const saves=(user)=>call('push/subscribe',user,{subscription:{...subscription,endpoint:subscription.endpoint+user},registration:true,news:false,fleet:false});
+ for(const user of ['other','admin2'])assert.equal((await saves(user)).status,403);
+ for(const user of ['admin','instructor']){
+  assert.equal((await saves(user)).status,200);
+  assert.equal((await call('push/state',user,{})).body.registration,true);
+ }
+ await call('push/subscribe','admin2',opts);
+ const sent=[];let verified=false,who='applicant';
+ t.mock.method(globalThis,'fetch',async(url,init)=>{
+  if(url.startsWith('https://web.push.apple.com/')){
+   sent.push(url);assert.equal(init.headers['content-encoding'],'aes128gcm');return new Response(null,{status:201});
+  }
+  return Response.json(url.includes('signInWithPassword')?{idToken:'fixture',localId:who}:{users:[{email:who+'@example.invalid',emailVerified:verified,localId:who,displayName:'Alex Dupont'}]});
+ });
+ const login=()=>call('login',null,{email:who+'@example.invalid',password:'fake-password'});
+ assert.equal((await login()).status,403);assert.equal(sent.length,0);
+ verified=true;
+ assert.equal((await login()).body.user.state,'pending');
+ assert.deepEqual(sent.sort(),['admin','instructor'].map(u=>subscription.endpoint+u));
+ await login();assert.equal(sent.length,2);
+ who='auto';
+ db.exec("INSERT INTO legacy_roster(email,name) VALUES('auto@example.invalid','Auto Test')");
+ assert.equal((await login()).body.user.state,'active');assert.equal(sent.length,2);
+ await call('push/off','admin',{});
+ db.exec("UPDATE members SET role='member' WHERE uid='instructor'");
+ who='second';assert.equal((await login()).body.user.state,'pending');assert.equal(sent.length,2);
+});

@@ -1,4 +1,4 @@
-// Separate database per environment. No credentials or member content in the compiled app, payload or logs.
+// Separate database per environment. Never log payloads. Only explicitly opted-in officers receive an applicant name.
 import {buildPushPayload} from '@block65/webcrypto-web-push';
 const q=(db,sql,...a)=>db.prepare(sql).bind(...a);
 const seconds=()=>Math.floor(Date.now()/1000);
@@ -7,12 +7,13 @@ const schema=[
  'CREATE TABLE IF NOT EXISTS push_keys(id INTEGER PRIMARY KEY CHECK(id=1), pub TEXT NOT NULL, priv TEXT NOT NULL)',
  'CREATE TABLE IF NOT EXISTS push_devices(endpoint TEXT PRIMARY KEY, session TEXT UNIQUE NOT NULL REFERENCES sessions(hash) ON DELETE CASCADE, keys TEXT NOT NULL, news INTEGER NOT NULL, fleet INTEGER NOT NULL)',
  'CREATE TABLE IF NOT EXISTS push_jobs(id INTEGER PRIMARY KEY, event TEXT, kind TEXT, endpoint TEXT REFERENCES push_devices(endpoint) ON DELETE CASCADE, created INTEGER, due INTEGER, attempts INTEGER DEFAULT 0, UNIQUE(event,endpoint))',
+ 'CREATE TABLE IF NOT EXISTS push_registration(endpoint TEXT PRIMARY KEY REFERENCES push_devices(endpoint) ON DELETE CASCADE)',
  'CREATE INDEX IF NOT EXISTS push_due ON push_jobs(due)',
  'CREATE INDEX IF NOT EXISTS push_endpoint ON push_jobs(endpoint)',
  'CREATE TABLE IF NOT EXISTS push_budget(day INTEGER PRIMARY KEY, used INTEGER NOT NULL)'
 ];
 async function setup(db){
- if(await q(db,"SELECT name FROM sqlite_master WHERE name='push_keys'").first())return;
+ if(await q(db,"SELECT name FROM sqlite_master WHERE name='push_registration'").first())return;
  await db.batch(schema.map(s=>q(db,s)));
 }
 async function identity(db){
@@ -39,10 +40,10 @@ function allowed(endpoint){
    (h==='updates.push.services.mozilla.com'&&/^\/wpush\/v[12]\/[A-Za-z0-9_-]{12,}$/.test(p));
  }catch{return false}
 }
-async function send(device,kind,keys){
+async function send(device,kind,keys,applicant){
  if(!allowed(device.endpoint))return 400;
  const sub={endpoint:device.endpoint,keys:JSON.parse(device.keys)};
- const init=await buildPushPayload({data:{kind},options:{ttl:900}},sub,keys);
+ const init=await buildPushPayload({data:{kind,applicant},options:{ttl:900}},sub,keys);
  const r=await fetch(sub.endpoint,{...init,redirect:'manual',signal:AbortSignal.timeout(6000)});
  await r.body?.cancel();
  return r.status;
@@ -58,33 +59,51 @@ export async function enqueue(db,kind,event,reg,status){
  const condition=kind==='fleet'?' AND EXISTS(SELECT 1 FROM aircraft WHERE reg=? AND status<>?)':'';
  return q(db,'INSERT OR IGNORE INTO push_jobs(event,kind,endpoint,created,due) SELECT ?,?,d.endpoint,?,?'+eligible+' AND d.'+kind+'=1'+condition,event,kind,now,now,now,...(condition?[reg,status]:[]));
 }
-async function drain(db){
+const officers=" AND m.role IN ('admin','president') AND EXISTS(SELECT 1 FROM push_registration r WHERE r.endpoint=d.endpoint)";
+export async function notifyRegistration(db,uid){
+ await setup(db);
+ const now=seconds();
+ await q(db,`INSERT OR IGNORE INTO push_jobs(event,kind,endpoint,created,due)
+  SELECT ?,'registration',d.endpoint,?,?`+eligible+officers,uid,now,now,now).run();
+ // Pages keeps this work alive after returning the login response.
+ for(let i=0;i<3;i++){
+  const result=await drain(db,true);
+  if(!result.more)break;
+ }
+}
+async function drain(db,onlyRegistrations=false){
  const now=seconds();
  await q(db,'DELETE FROM push_jobs WHERE created<? OR (attempts>=3 AND due<=?)',now-900,now).run();
  await q(db,'DELETE FROM push_devices WHERE session NOT IN (SELECT hash FROM sessions WHERE expires>?)',now).run();
  const jobs=(await q(db,`UPDATE push_jobs SET due=?,attempts=attempts+1 WHERE id IN
-  (SELECT id FROM push_jobs WHERE due<=? ORDER BY due,id LIMIT 4) RETURNING id,kind,endpoint,event,attempts`,now+45,now).all()).results;
+  (SELECT id FROM push_jobs WHERE due<=? ${onlyRegistrations?"AND kind='registration'":''} ORDER BY due,id LIMIT 4) RETURNING id,kind,endpoint,event,attempts`,now+45,now).all()).results;
  if(!jobs.length)return {more:false,retry:!!await q(db,'SELECT id FROM push_jobs WHERE due>? LIMIT 1',now).first()};
  if(!await budget(db,jobs.length))return {more:false,limited:true};
  const keys=await identity(db);
  await Promise.all(jobs.map(async job=>{
-  const d=await q(db,'SELECT d.*'+eligible+' AND d.endpoint=? AND (CASE WHEN ?=\'news\' THEN d.news ELSE d.fleet END)=1',now,job.endpoint,job.kind).first();
-  const valid=d&&(job.kind!=='news'||await q(db,'SELECT id FROM posts WHERE id=? AND hidden=0',job.event).first());
-  const status=valid?await send(d,job.kind,keys).catch(()=>503):204;
+  const registration=job.kind==='registration';
+  const filter=registration?officers:job.kind==='news'?' AND d.news=1':' AND d.fleet=1';
+  const d=await q(db,'SELECT d.*'+eligible+' AND d.endpoint=?'+filter,now,job.endpoint).first();
+  const pending=registration&&d?await q(db,"SELECT CASE WHEN lower(name)<>lower(substr(email,1,instr(email,'@')-1)) THEN name END name FROM members WHERE uid=? AND state='pending' AND role='member'",job.event).first():null;
+  const valid=d&&(!registration||pending)&&(job.kind!=='news'||await q(db,'SELECT id FROM posts WHERE id=? AND hidden=0',job.event).first());
+  const applicant=pending?.name?.trim();
+  const display=applicant&&/^[\p{L}\p{M} ’'.-]{1,70}$/u.test(applicant)?applicant:undefined;
+  const status=valid?await send(d,job.kind,keys,display).catch(()=>503):204;
   if(status===404||status===410)await q(db,'DELETE FROM push_devices WHERE endpoint=?',job.endpoint).run();
   if((status>=500||status===429)&&job.attempts<3)return;
   await q(db,'DELETE FROM push_jobs WHERE id=? AND event=? AND endpoint=?',job.id,job.event,job.endpoint).run();
  }));
  return {more:jobs.length===4,retry:jobs.length<4&&!!await q(db,'SELECT id FROM push_jobs WHERE due>? LIMIT 1',now).first()};
 }
-export async function handlePush({db,action,session,b,fail,manager}){
+export async function handlePush({db,action,session,b,fail,manager,role}){
  if(action==='drain'&&!manager)fail(403,'Responsable requis.');
  await setup(db);
  if(action==='drain')return drain(db);
+ const officer=role==='admin'||role==='president';
  const device=()=>q(db,'SELECT * FROM push_devices WHERE session=?',session).first();
  if(action==='state'){
   const d=await device();
-  return {publicKey:(await identity(db)).publicKey,enabled:!!d,news:!!d?.news,fleet:!!d?.fleet};
+  return {publicKey:(await identity(db)).publicKey,enabled:!!d,registration:!!(officer&&d&&await q(db,'SELECT 1 FROM push_registration WHERE endpoint=?',d.endpoint).first()),news:!!d?.news,fleet:!!d?.fleet};
  }
  if(action==='off'){
   await q(db,'DELETE FROM push_devices WHERE session=?',session).run();
@@ -92,9 +111,11 @@ export async function handlePush({db,action,session,b,fail,manager}){
  }
  if(action==='subscribe'){
   const {endpoint,keys}=b.subscription||{};
-  if(!allowed(endpoint)||!/^B[A-Za-z0-9_-]{86}$/.test(keys?.p256dh||'')||!/^[-_A-Za-z0-9]{22}$/.test(keys?.auth||'')||!(b.news===true||b.fleet===true))fail(400,'Abonnement invalide ou navigateur non pris en charge.');
+  if(b.registration===true&&!officer)fail(403,'Réservé au président et à l’administrateur.');
+  if(!allowed(endpoint)||!/^B[A-Za-z0-9_-]{86}$/.test(keys?.p256dh||'')||!/^[-_A-Za-z0-9]{22}$/.test(keys?.auth||'')||!(b.news===true||b.fleet===true||b.registration===true))fail(400,'Abonnement invalide ou navigateur non pris en charge.');
   await db.batch([q(db,'DELETE FROM push_devices WHERE endpoint=? OR session=?',endpoint,session),
-   q(db,'INSERT INTO push_devices VALUES(?,?,?,?,?)',endpoint,session,JSON.stringify({p256dh:keys.p256dh,auth:keys.auth}),Number(b.news===true),Number(b.fleet===true))]);
+   q(db,'INSERT INTO push_devices VALUES(?,?,?,?,?)',endpoint,session,JSON.stringify({p256dh:keys.p256dh,auth:keys.auth}),Number(b.news===true),Number(b.fleet===true)),
+   ...(b.registration===true?[q(db,'INSERT INTO push_registration(endpoint) VALUES(?)',endpoint)]:[])]);
   return {ok:true};
  }
  if(action==='test'){

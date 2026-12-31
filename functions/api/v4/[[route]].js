@@ -1,4 +1,4 @@
-import {handlePush,enqueue} from '../../../server/push.js';
+import {handlePush,enqueue,notifyRegistration} from '../../../server/push.js';
 import {verifyProductionFirebase,PROD_ID} from '../../../scripts/verify-production-firebase.js';
 // Cloudflare Pages Functions + D1. No legacy PIN, anonymous Firebase or browser database access.
 const roles=['member','instructor','staff','admin2','president','admin'];
@@ -101,7 +101,7 @@ async function data(db,u){const tank=await first(db,'SELECT stock_ml,updated_at 
  return {tank,aircraft,posts,fuel,outstanding,docs,contacts,asOf:new Date().toISOString()}}
 function binary(base64,mime,name){const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));return new Response(bytes,{headers:{'Content-Type':mime,'Content-Disposition':name?'attachment; filename="'+name+'"':'inline','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"}})}
 function validBase64(v,max,mime){if(typeof v!=='string'||v.length>max||v.length%4||!/^[A-Za-z0-9+/]+={0,2}$/.test(v))fail(400,'Fichier invalide ou trop volumineux.');let s;try{s=atob(v.slice(0,24))}catch{fail(400,'Fichier invalide.')}if(mime==='application/pdf'&&!s.startsWith('%PDF-'))fail(400,'PDF requis.');if(mime==='image/jpeg'&&!(s.charCodeAt(0)===255&&s.charCodeAt(1)===216))fail(400,'JPEG invalide.');if(mime==='image/png'&&!s.startsWith('\x89PNG\r\n\x1a\n'))fail(400,'PNG invalide.');if(mime==='image/webp'&&!(s.startsWith('RIFF')&&s.slice(8,12)==='WEBP'))fail(400,'WebP invalide.');return v}
-export async function onRequest({request:req,env}){try{
+export async function onRequest({request:req,env,waitUntil}){try{
  const db=env.APAM_DB;if(!db)fail(503,'Base de données non configurée.');const url=new URL(req.url);const path=url.pathname.replace(/^\/api\/v4\/?/,'').replace(/\/$/,'');const method=req.method;
  // Refuse all API access when the staging domain is bound to an unmarked DB.
  // A label is not a substitute for a dedicated database and a verified key.
@@ -143,7 +143,7 @@ export async function onRequest({request:req,env}){try{
  const rosterAvailable=async()=>!previewHost||!!await first(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy_roster'");
  if(path==='health'&&method==='GET'){
   await first(db,'SELECT id FROM tank WHERE id=1');
-  return json({ok:true,version:'4.1.0',registration:await rosterAvailable()?'standard':'manual'});
+  return json({ok:true,version:'4.1.1',registration:await rosterAvailable()?'standard':'manual'});
  }
  // One counter per public page and Paris calendar day. Reuse 30 slots per page.
  const reportingDays=()=>{
@@ -164,6 +164,7 @@ export async function onRequest({request:req,env}){try{
  if(path==='public/posts'&&method==='GET')return json({posts:await all(db,'SELECT id,title,body,event_at,event_place,created_at,CASE WHEN photo IS NULL THEN 0 ELSE 1 END has_photo FROM posts WHERE hidden=0 AND visibility=\'public\' ORDER BY created_at DESC LIMIT 50')});
  if(path.startsWith('public/photo/')&&method==='GET'){const p=await first(db,"SELECT photo,photo_mime FROM posts WHERE id=? AND hidden=0 AND visibility='public'",id(path.split('/').pop()));if(!p?.photo)fail(404,'Image introuvable.');return binary(p.photo,p.photo_mime)}
  if(path==='public/site')fail(404,'Page introuvable.');
+ const pushAllowed=!pilot&&url.protocol==='https:'&&((host==='apam-v4-preview.pages.dev'&&env.APAM_ENV==='preview')||(['aeroclubapam.fr','www.aeroclubapam.fr','apam-v4-production.pages.dev'].includes(host)&&env.APAM_ENV==='production'));
  if(['login','register','reset','resend'].includes(path)&&method==='POST'){
   const b=await body(req),email=str(b.email,254).toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))fail(400,'Adresse e-mail invalide.');
   const ip=req.headers.get('CF-Connecting-IP')||'unknown';await rate(db,'auth-ip:'+await hash(ip),40,3600);
@@ -196,7 +197,8 @@ export async function onRequest({request:req,env}){try{
    const selected=await first(db,'SELECT uid,email,role,state FROM members WHERE uid=?',j.localId);
    if(!selected||selected.email!==email||selected.role!=='admin'||selected.state!=='active')fail(403,'Compte administrateur non autorisé.');
   }
-  let u=await first(db,'SELECT * FROM members WHERE uid=?',j.localId);if(!u){await run(db,'INSERT INTO members(uid,email,name) VALUES(?,?,?)',j.localId,email,str((typeof account.displayName==='string'&&account.displayName.trim()?account.displayName.trim():email.split('@')[0]).slice(0,100),100));u=await first(db,'SELECT * FROM members WHERE uid=?',j.localId)}
+  let created=false;
+  let u=await first(db,'SELECT * FROM members WHERE uid=?',j.localId);if(!u){created=!!await first(db,'INSERT INTO members(uid,email,name) VALUES(?,?,?) ON CONFLICT(uid) DO NOTHING RETURNING uid',j.localId,email,str((typeof account.displayName==='string'&&account.displayName.trim()?account.displayName.trim():email.split('@')[0]).slice(0,100),100));u=await first(db,'SELECT * FROM members WHERE uid=?',j.localId)}
   if(u.email.toLowerCase()!==email)fail(403,'Adresse du compte modifiée. Contactez le bureau.');
   if(u.state==='suspended')fail(403,'Compte suspendu. Contactez le bureau.');
   if(!previewHost&&!pilot&&await knownAccount(u.uid)){
@@ -218,6 +220,10 @@ export async function onRequest({request:req,env}){try{
    if(await first(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='registration_waiting'"))
     await run(db,'DELETE FROM registration_waiting WHERE uid=? OR email=? COLLATE NOCASE',u.uid,email);
   }catch{console.warn('APAM waiting list cleanup deferred')}
+  if(created&&pushAllowed&&u.state==='pending'&&u.role==='member'){
+   const notify=notifyRegistration(db,u.uid).catch(()=>console.warn('APAM registration notification unavailable'));
+   if(waitUntil)waitUntil(notify);else await notify;
+  }
   if(path==='resend')return json({alreadyVerified:true,message:u.state==='pending'?'Adresse vérifiée. Ton inscription est en attente de validation par le bureau.':'Adresse déjà vérifiée. Tu peux te connecter avec ton mot de passe.'});
   if(u.state==='active'&&isManager(u))await db.batch([moveDraft(db)]);
   // Rectification unique de l’ancienne flotte de test, uniquement lors d’une connexion validée.
@@ -248,12 +254,12 @@ export async function onRequest({request:req,env}){try{
  if(path.startsWith('document/')&&method==='GET'){checkRole(u,docRoles);const d=await first(db,'SELECT content FROM documents WHERE id=? AND hidden=0',id(path.split('/').pop()));if(!d)fail(404,'Document introuvable.');return binary(d.content,'application/pdf','document-apam.pdf')}
  if(path==='admin'&&method==='GET'){checkRole(u,managers);return json({waiting:await waitingList(db),members:await all(db,'SELECT uid,name,email,role,state,created_at,('+manualIdentity+') AS temporary FROM members ORDER BY state,name'),audit:await all(db,'SELECT a.action,a.target,a.detail,a.created_at,m.name actor FROM audit a JOIN members m ON m.uid=a.actor ORDER BY a.id DESC LIMIT 100'),site:JSON.parse((await first(db,"SELECT value FROM settings WHERE key IN ('site_draft','site') ORDER BY key='site_draft' DESC LIMIT 1"))?.value||'{}')})}
  if(method!=='POST')fail(404,'Action inconnue.');await rate(db,'write:'+u.uid,120,60);const b=await body(req);
- const pushAllowed=!pilot&&url.protocol==='https:'&&((host==='apam-v4-preview.pages.dev'&&env.APAM_ENV==='preview')||(['aeroclubapam.fr','www.aeroclubapam.fr','apam-v4-production.pages.dev'].includes(host)&&env.APAM_ENV==='production'));
+
  if(path.startsWith('push/')){
   if(!pushAllowed)fail(404,'Action inconnue.');
   const action=path.slice(5);
   if(action==='test')await rate(db,'push-test:'+u.uid,4,60);
-  return json(await handlePush({db,action,b,session:await hash(getToken(req)),manager:isManager(u),fail}));
+  return json(await handlePush({db,action,b,session:await hash(getToken(req)),manager:isManager(u),role:u.role,fail}));
  }
  if(path==='profile'){await run(db,'UPDATE members SET name=? WHERE uid=?',str(b.name,100),u.uid);return json({ok:true})}
  if(path==='fuel'){
@@ -300,7 +306,7 @@ export async function onRequest({request:req,env}){try{
   if(target.temporary&&b.state==='active'&&b.role!=='member'){
    if(!confirmPresident||previewHost||pilot||!await knownAccount(uid))
     fail(403,'Vérification de l’adresse requise pour ces droits.');
-   if(u.role!=='admin'||b.confirmIdentity!==true)fail(403,'Confirmez l’identité du président depuis la version 4.1.0 ou ultérieure.');
+   if(u.role!=='admin'||b.confirmIdentity!==true)fail(403,'Confirmez l’identité du président depuis la version 4.1.1 ou ultérieure.');
   }
   await db.batch([stmt(db,'UPDATE members SET role=?,state=? WHERE uid=?',b.role,b.state,uid),...(await rosterAvailable()?[stmt(db,"UPDATE legacy_roster SET claimed_uid=?,claimed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE email=(SELECT email FROM members WHERE uid=?) COLLATE NOCASE AND claimed_uid IS NULL",uid,uid)]:[]),stmt(db,'DELETE FROM sessions WHERE uid=?',uid),audit(db,u,'member.update',uid,b.role+':'+b.state+(confirmPresident?':identity-confirmed':''))]);return json({ok:true})}
  if(path==='settings'){checkRole(u,managers);const key=b.key;if(!['contacts','site'].includes(key))fail(400,'Paramètre inconnu.');let value;if(key==='contacts'){if(!Array.isArray(b.value)||b.value.length>20)fail(400,'Contacts invalides.');value=b.value.map(c=>({title:str(c.title,100),detail:str(c.detail,200)}))}else{value={contact:str(b.value?.contact||'',500,false),tarifs:str(b.value?.tarifs||'',3000,false)}}const statements=key==='site'?[moveDraft(db)]:[];

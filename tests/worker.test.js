@@ -20,3 +20,16 @@ test('APAM Test : message générique et destination interne imposée',async()=>
  context.self.location.origin='https://aeroclubapam.fr';handlers.push(e);assert.equal(shown[1].title,'APAM');
  context.self.location.origin='https://apam-v4-production.pages.dev';handlers.push(e);assert.equal(shown[2].title,'APAM');
 });
+test('Inscription avec nom déclaré, sans URL externe ni e-mail, ouvre la gestion des membres',()=>{
+ const shown=[],opened=[];
+ context.self.location.origin='https://apam-v4-preview.pages.dev';
+ context.self.registration={showNotification:(title,options)=>shown.push(options)};
+ context.self.clients.openWindow=url=>opened.push(url);
+ for(const applicant of ['Alex Dupont','alex@example.invalid']){
+  handlers.push({data:{json:()=>({kind:'registration',applicant,url:'https://example.invalid'})},waitUntil(){}});
+ }
+ assert.match(shown[0].body,/Alex Dupont a demandé/);
+ assert.doesNotMatch(JSON.stringify(shown),/example.invalid/);
+ handlers.notificationclick({notification:{...shown[0],close(){}},waitUntil(){}});
+ assert.deepEqual(opened,['/mon-compte.html#members']);
+});

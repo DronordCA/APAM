@@ -1,25 +1,26 @@
 /* APAM V4. Same URL and scope as V3; never cache authenticated data. */
-const RELEASE='11d4deb46596536f',CACHE='apam-v4-'+RELEASE;
+const RELEASE='9bb4c25b4bd905c7',CACHE='apam-v4-'+RELEASE;
 const SHELL=['/mon-compte.html','/assets/apam-v4/app.css?v='+RELEASE,'/assets/apam-v4/app.js?v='+RELEASE,'/assets/apam-v4/icons.js?v='+RELEASE];
 self.addEventListener('install',e=>{e.waitUntil((async()=>{const legacy=(await caches.keys()).some(k=>k.startsWith('apam-cache-'))||Boolean(await caches.match('/assets/pause-v4.js',{ignoreSearch:true}));const c=await caches.open(CACHE);await c.addAll(SHELL.map(u=>new Request(u,{cache:'reload'})));if(legacy)await self.skipWaiting()})())});
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k!==CACHE&&(k.startsWith('apam-cache-')||k.startsWith('apam-v4-')))await caches.delete(k);await self.clients.claim()})()));
 self.addEventListener('message',e=>{if(e.data?.type==='SKIP_WAITING')e.waitUntil(self.skipWaiting());if(e.data?.type==='CLEAR_CACHE')e.waitUntil(caches.delete(CACHE))});
 self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET'||u.origin!==self.location.origin||u.pathname.startsWith('/api/')||u.pathname==='/release.json')return;if(['/mon-compte.html','/mon-compte'].includes(u.pathname)&&r.mode==='navigate'){e.respondWith((async()=>{try{return await fetch(r,{cache:'no-store'})}catch{return (await caches.match('/mon-compte.html',{cacheName:CACHE}))||new Response('APAM : connexion requise.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}})}})());return}if(u.pathname.startsWith('/assets/apam-v4/')&&u.searchParams.get('v')===RELEASE){e.respondWith((async()=>{const c=await caches.open(CACHE);const hit=await c.match(r);return hit||fetch(r)})())}});
 
-// Only display locally defined copy, never a supplied URL or private post text.
+// Only a validated applicant name may enter the local registration message.
 self.addEventListener('push',event=>{
  if(!['https://apam-v4-preview.pages.dev','https://aeroclubapam.fr','https://www.aeroclubapam.fr','https://apam-v4-production.pages.dev'].includes(self.location.origin))return;
- let kind;
- try{kind=event.data?.json()?.kind}catch{}
- const messages={news:'Une nouvelle actualité est disponible.',fleet:'Le statut d’un avion a changé.',test:'Les notifications fonctionnent sur cet appareil.'};
+ let kind,applicant;
+ try{({kind,applicant}=event.data.json())}catch{}
+ const name=typeof applicant==='string'&&/^[\p{L}\p{M} ’'.-]{1,70}$/u.test(applicant)?applicant.trim():'';
+ const messages={registration:name?name+' a demandé à rejoindre le club.':'Une inscription attend votre validation.',news:'Une nouvelle actualité est disponible.',fleet:'Le statut d’un avion a changé.',test:'Les notifications fonctionnent sur cet appareil.'};
  const safe=Object.hasOwn(messages,kind)?kind:'test';
  event.waitUntil(self.registration.showNotification(self.location.origin==='https://apam-v4-preview.pages.dev'?'APAM Test':'APAM',{
-  body:messages[safe],icon:'/icon-192x192.png',tag:'apam-'+safe,data:{kind:safe}
+  body:messages[safe],icon:'/icon-192x192.png',...(safe==='registration'?{}:{tag:'apam-'+safe}),data:{kind:safe}
  }));
 });
 self.addEventListener('notificationclick',event=>{
  event.notification.close();
  const kind=event.notification.data?.kind;
- const hash=kind==='fleet'?'#fleet':kind==='news'?'#news':'#notifications';
+ const hash=kind==='registration'?'#members':kind==='fleet'?'#fleet':kind==='news'?'#news':'#notifications';
  event.waitUntil(self.clients.openWindow('/mon-compte.html'+hash));
 });
