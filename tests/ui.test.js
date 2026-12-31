@@ -200,3 +200,13 @@ test('E-mail à confirmer reste distinct des inscriptions validables',async()=>{
  const html=h.run("user=current.user;data=fixture;adminData={members:[],waiting:[{name:'<Test>',email:'test@example.invalid'}]};adminTab='members';admin()");
  assert.match(html,/E-mail à confirmer/);assert.match(html,/&lt;Test&gt;/);assert.doesNotMatch(html,/data-action="approve:|data-form="member"/);
 });
+
+test('Mise à jour depuis une URL déjà versionnée avec un ancien écran en cache',async()=>{
+ const h=harness(),calls=[];
+ Object.assign(h.context,{fetch:async()=>({ok:true,json:async()=>({release:'future'})}),history:{replaceState:(_a,_b,url)=>calls.push(url)},location:{pathname:'/mon-compte.html',search:'?_v=future',hash:'#notifications',reload:()=>calls.push('reload'),replace:url=>calls.push(url)}});
+ await h.run('updateApp()');
+ assert.deepEqual(calls,['/mon-compte.html?_v=future#notifications','reload']);
+ calls.length=0;h.context.location.search='?_v=old';h.context.location.hash='';
+ await h.run('updateApp()');
+ assert.deepEqual(calls,['/mon-compte.html?_v=future#account']);
+});
