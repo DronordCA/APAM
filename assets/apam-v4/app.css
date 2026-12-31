@@ -514,3 +514,6 @@ body:has(.login,.boot) .ambience { display:none; }
  .content[data-page=account] .profile{padding:20px}
  .admin-menu{max-height:calc(100dvh - 40px);overflow:auto}
 }
+.boot-help{animation:boot-wait 8s step-end;color:var(--text2);font-size:.95rem}
+.boot-help a{margin-top:16px}
+@keyframes boot-wait{from{visibility:hidden}to{visibility:visible}}

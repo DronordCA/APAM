@@ -44,4 +44,12 @@ with sync_playwright() as p:
   assert page.locator('progress').count()==7
  assert not errors,errors
  print('OK stats, origine, cookies exclus, cumul et affichage 320–1440')
+ page.route('**/app.js*',lambda route:route.abort())
+ page.goto(origin+'/mon-compte.html')
+ retry=page.get_by_role('link',name='Réessayer')
+ retry.wait_for(state='visible',timeout=11000)
+ page.unroute('**/app.js*')
+ retry.click()
+ page.wait_for_selector('[data-action=account]')
+ print('OK retour au compte après échec simulé du module')
  b.close()
