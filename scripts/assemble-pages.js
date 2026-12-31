@@ -43,6 +43,15 @@ for(const [file,limit] of [['index.html',3],['activite.html',50]]){
   throw Error('Actualités publiques non raccordées dans '+file);
  writeFileSync(out+'/'+file,html);
 }
+// Add the counter only to public pages backed by the API.
+const viewScript='assets/views-'+JSON.parse(readFileSync(out+'/release.json','utf8')).release+'.js';
+copyFileSync('assets/views.js',out+'/'+viewScript);
+for(const name of ['index','activite','tarifs','contact','devenir-pilote','install','cookies','confidentialite','cgu','mentions-legales']){
+ const path=out+'/'+name+'.html';
+ const html=readFileSync(path,'utf8').replace('</head>',`<script defer src="/${viewScript}"></script></head>`);
+ if(!html.includes(viewScript))throw Error('Statistiques non raccordées sur '+name);
+ writeFileSync(path,html);
+}
 // Static pages and assets remain unlimited; only these backend routes invoke Functions.
 writeFileSync(out+'/_routes.json',JSON.stringify({version:1,include:['/api/*','/mon-compte.html'],exclude:[]})+'\n');
 const headers=readFileSync(out+'/_headers','utf8');
