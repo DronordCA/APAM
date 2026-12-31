@@ -182,3 +182,46 @@ test('Cloudflare : les redirections Firebase sont refusées sans transmettre les
   assert.match(res.body.error,/Redirection/);
  }finally{mock.mock.restore()}
 });
+
+test('Les vues sont agrégées par page publique et réservées à la gestion',async()=>{
+ assert.equal((await call('traffic')).status,401);
+ assert.equal((await call('traffic','member')).status,403);
+ assert.deepEqual((await call('traffic','admin')).body.rows,[]);
+ const view=page=>call('public/view',null,{page});
+ for(const page of ['mon-compte','contact?nom=test','admin','index.html'])assert.equal((await view(page)).status,400);
+ assert.equal((await call('public/view',null,{page:'index'},{headers:{Origin:'https://example.invalid'}})).status,403);
+ for(const page of ['index','contact','index'])assert.equal((await view(page)).status,200);
+ const {days,rows}= (await call('traffic','admin')).body;
+ assert.equal(days.length,30);
+ assert.deepEqual(rows,[{day:days.at(-1),page:'contact',views:1},{day:days.at(-1),page:'index',views:2}]);
+ db.exec("UPDATE site_views SET day='2020-01-01'");
+ assert.deepEqual((await call('traffic','admin')).body.rows,[]);
+ await view('index');
+ assert.equal((await call('traffic','admin')).body.rows[0].views,1);
+});
+test('Changement de compte dans un autre onglet avant une écriture',async()=>{
+ const before=stock();
+ const r=await call('fuel','admin',{id:uuid(),kind:'delivery',litres:1},{headers:{'X-APAM-Account':'other'}});
+ assert.equal(r.status,401);assert.equal(stock(),before);
+});
+test('Réinitialisation limitée et reprise d’inscription sans divulguer le compte',async t=>{
+ const email='reprise@example.invalid',b={email,name:'Alex',password:'mot-de-passe-fictif'};
+ const mock=t.mock.method(globalThis,'fetch',async()=>Response.json({error:{message:'QUOTA_EXCEEDED'}},{status:429}));
+ assert.equal((await call('reset',null,b)).status,429);
+ mock.mock.mockImplementation(async()=>Response.json({error:{message:'EMAIL_EXISTS'}},{status:400}));
+ const r=await call('register',null,b);
+ assert.equal(r.status,400);assert.match(r.body.error,/renvoi/);assert.doesNotMatch(r.body.error,/EMAIL_EXISTS|adresse déjà/);
+});
+test('Un achat ancien reste à régler après 100 mouvements, seul le bureau le voit',async()=>{
+ const id=uuid();
+ assert.equal((await call('fuel','admin',{kind:'purchase',id,litres:1,buyer:'Pilote fictif',reg:'F-TEST',price_cents:215})).status,200);
+ const insert=db.prepare("INSERT INTO fuel(id,kind,delta_ml,actor,created_at) VALUES(?,'delivery',1,'admin','2099-01-01')");
+ for(let i=0;i<101;i++)insert.run(uuid());
+ const data=(await call('data','admin')).body;
+ assert.equal(data.fuel.length,100);
+ assert.ok(!data.fuel.some(f=>f.id===id));
+ assert.ok(data.outstanding.some(f=>f.id===id));
+ assert.equal((await call('data','member')).body.outstanding,undefined);
+ assert.equal((await call('fuel/settle','admin',{id})).status,200);
+ assert.ok(!(await call('data','admin')).body.outstanding.some(f=>f.id===id));
+});
