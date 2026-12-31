@@ -225,3 +225,60 @@ test('Un achat ancien reste à régler après 100 mouvements, seul le bureau le 
  assert.equal((await call('fuel/settle','admin',{id})).status,200);
  assert.ok(!(await call('data','admin')).body.outstanding.some(f=>f.id===id));
 });
+
+test('Participation et vote modifiables, uniques et réservés aux membres actifs',async()=>{
+ const post=uuid(),event_at='2099-06-05T14:00:00.000Z';
+ const b={id:post,title:'Journée club',body:'Quelle date ?',event_at,visibility:'public',poll:{question:'Quand ?',options:['Samedi','Dimanche']}};
+ assert.equal((await call('post','admin',{...b,poll:{question:'?',options:['A','a']}})).status,400);
+ assert.equal((await call('post','admin',b)).status,200);
+ assert.equal((await call('post','admin',b)).body.replayed,true);
+ assert.equal((await call('post','admin',{...b,poll:null})).status,409);
+ const answer=(kind,rest,user='member')=>call('answer',user,{post,kind,...rest});
+ const join={join:true,event_at};
+ assert.equal((await answer('event',join,'pending')).status,403);
+ assert.equal((await answer('event',join)).status,200);
+ await answer('event',join);
+ assert.equal((await answer('poll',{choice:5})).status,400);
+ assert.equal((await answer('poll',{choice:0})).status,200);
+ await answer('poll',{choice:1});
+ const read=async()=> (await call('data','member')).body.posts.find(p=>p.id===post);
+ const p=await read();assert.deepEqual(p.poll.counts,[0,1]);assert.equal(p.poll.mine,1);
+ assert.equal(p.participants,1);assert.equal(p.attending,true);
+ const pub=(await call('public/posts')).body.posts.find(p=>p.id===post);
+ assert.ok(pub&&!pub.poll&&!pub.participants);
+ assert.equal((await answer('close',{})).status,403);
+ assert.equal((await answer('close',{},'admin')).status,200);
+ assert.equal((await answer('poll',{choice:0})).status,409);
+ assert.equal((await answer('event',{join:false})).status,200);
+ assert.ok(!(await read()).attending);
+ await call('post/hide','admin',{id:post});
+ assert.equal((await answer('event',join)).status,409);
+});
+test('Diagnostic sans écriture de stock, références en attente et droits du bureau',async()=>{
+ const ref=uuid(),before=stock();
+ assert.equal((await call('diagnostic','member')).status,403);
+ assert.equal((await call('fuel/pending','member',{refs:[ref]})).status,200);
+ const result=await call('diagnostic','admin2');
+ assert.equal(result.status,200);assert.equal(result.body.signals[0].ref,ref);
+ assert.equal(result.body.tank.ledger,before);assert.equal(stock(),before);
+ await call('fuel','member',{kind:'flight',reg:'F-GHKE',id:ref,litres:1});
+ assert.equal((await call('diagnostic','admin')).body.signals.length,0);
+ assert.equal((await call('report','admin2')).status,403);
+ assert.equal((await call('threshold','member',{litres:1})).status,403);
+ db.exec("UPDATE members SET role='president' WHERE uid='instructor'");
+ for(const user of ['instructor','admin']){
+  assert.equal((await call('threshold',user,{litres:100.001})).status,200);
+  const report=await call('report',user);
+  assert.equal(report.status,200);assert.equal(report.body.threshold,100001);
+  assert.equal(report.body.tank.stock_ml,before-1000);
+  assert.ok(report.body.planes.some(p=>p.reg==='F-GHKE'));
+ }
+ assert.equal((await call('report?month=2026-13','admin')).status,400);
+});
+test('Le compteur conserve deux jours espacés de 30 jours et limite les données anciennes',async()=>{
+ const day=(await call('traffic','admin')).body.days[29];
+ db.prepare("INSERT OR REPLACE INTO site_views VALUES('tarifs',1,date(?,'-30 days'),9)").run(day);
+ await call('public/view',null,{page:'tarifs'});
+ assert.equal(db.prepare("SELECT sum(views) n FROM site_views WHERE page='tarifs'").get().n,10);
+ assert.ok((await call('traffic','admin')).body.months.reduce((n,x)=>n+x.total,0)>=10);
+});
