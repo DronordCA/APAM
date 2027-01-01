@@ -1,3 +1,4 @@
+import {enabled as mailEnabled,sendNotice,history as mailHistory,inspect as inspectMail} from '../../../server/mail.js';
 import {handlePush,enqueue,notifyRegistration} from '../../../server/push.js';
 import {verifyProductionFirebase,PROD_ID} from '../../../scripts/verify-production-firebase.js';
 // Cloudflare Pages Functions + D1. No legacy PIN, anonymous Firebase or browser database access.
@@ -64,17 +65,32 @@ async function trackRegistration(db,uid,email,name){
     uid,email,typeof name==='string'?name.trim().slice(0,100):'',now(),uid,email)]);
  }catch{console.warn('APAM registration tracking unavailable')}
 }
+// Only the last verification request for an outstanding registration. Never store tokens.
+const mailTable=db=>stmt(db,`CREATE TABLE IF NOT EXISTS registration_mail(
+ uid TEXT PRIMARY KEY REFERENCES registration_waiting(uid) ON DELETE CASCADE,
+ outcome TEXT NOT NULL, attempted INTEGER NOT NULL)`);
 async function waitingList(db){
  try{
   if(!await first(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='registration_waiting'"))return [];
   await run(db,'DELETE FROM registration_waiting WHERE seen<?',now()-30*86400);
-  return await all(db,`SELECT w.name,w.email FROM registration_waiting w WHERE NOT EXISTS
+  let tracking=false;
+  try{tracking=!!await first(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='registration_mail'")}catch{}
+  return await all(db,`SELECT w.name,w.email${tracking?',r.outcome,r.attempted':''} FROM registration_waiting w
+   ${tracking?'LEFT JOIN registration_mail r ON r.uid=w.uid':''} WHERE NOT EXISTS
    (SELECT 1 FROM members m WHERE m.uid=w.uid OR m.email=w.email COLLATE NOCASE) ORDER BY w.seen DESC LIMIT 100`);
  }catch{return null}
 }
-async function verification(db,env,idToken,email,created){
+async function verification(db,env,idToken,email,created,uid){
+ const record=async outcome=>{
+  try{
+   await db.batch([mailTable(db),stmt(db,`INSERT INTO registration_mail(uid,outcome,attempted)
+    SELECT uid,?,? FROM registration_waiting WHERE uid=? AND email=?
+    ON CONFLICT(uid) DO UPDATE SET outcome=excluded.outcome,attempted=excluded.attempted`,outcome,now(),uid,email)]);
+  }catch{console.warn('APAM mail tracking unavailable')}
+ };
  const prefix=created?'Compte créé. ':'';
- const pending=(reason,message)=>{
+ const pending=async(reason,message)=>{
+  await record(reason);
   console.warn('APAM verification',reason);
   return json({verificationSent:false,message:prefix+message});
  };
@@ -82,10 +98,15 @@ async function verification(db,env,idToken,email,created){
   if(!idToken)return pending('token','Envoi non confirmé. Utilise le renvoi avec tes identifiants.');
   const key='verify:'+await hash(email);
   const slot=await first(db,'INSERT INTO rate_limits(key,bucket,count) VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET bucket=excluded.bucket,count=1 WHERE rate_limits.bucket<=excluded.bucket-60 RETURNING bucket',key,now());
-  if(!slot)return json({verificationSent:false,message:prefix+'Une demande a déjà été faite. Attends une minute avant de réessayer.'});
+  if(!slot){
+   const last=await first(db,'SELECT bucket FROM rate_limits WHERE key=?',key);
+   const retryAfter=Math.max(1,(last?.bucket??now())+60-now());
+   return json({verificationSent:false,retryAfter,message:prefix+'Demande récente. Aucun nouvel envoi. Réessaie dans '+retryAfter+' s.'});
+  }
   const result=await firebase(env,'sendOobCode',{requestType:'VERIFY_EMAIL',idToken});
   if(result?.email?.toLowerCase()!==email)return pending('unexpected_response','Envoi non confirmé. Vérifie ta boîte mail avant de réessayer dans une minute.');
-  return json({verificationSent:true,message:prefix+'Le service de messagerie a accepté la demande.'});
+  await record('accepted');
+  return json({verificationSent:true,retryAfter:60,message:prefix+'Demande acceptée par Firebase. La réception dans ta boîte mail reste à confirmer.'});
  }catch(e){
   if(e.status===429)return pending('limited','Le service limite les envois. Réessaie plus tard ou contacte le bureau.');
   return pending(e.status===400?'refused':'unconfirmed',e.status===400?'Le service a refusé l’envoi. Réessaie plus tard ou contacte le bureau.':'Envoi non confirmé. Vérifie ta boîte mail avant de réessayer dans une minute.');
@@ -178,7 +199,7 @@ async function clubReport(db,u,month,today){
  const views=await hasTable(db,'site_views')?await first(db,'SELECT sum(views) total FROM site_views WHERE substr(day,1,7)=?',month):null;
  return json({month,current,members,history,totals,planes,tank,guests,views:views?.total??null,threshold:threshold==null?null:Number(threshold)});
 }
-async function diagnostic(db,u){
+async function diagnostic(db,u,env,host){
  checkRole(u,managers);
  await prepareClub(db);
  const tank=await first(db,'SELECT stock_ml,(SELECT sum(delta_ml) FROM fuel) ledger,updated_at FROM tank WHERE id=1');
@@ -186,7 +207,8 @@ async function diagnostic(db,u){
   WHERE s.seen>=? AND NOT EXISTS(SELECT 1 FROM fuel f WHERE f.id=s.ref AND f.actor=s.uid) ORDER BY seen LIMIT 100`,now()-90*86400);
  const push=await hasTable(db,'push_jobs')?await first(db,'SELECT count(*) queued,count(*) FILTER(WHERE attempts>0) retries FROM push_jobs WHERE created>=?',now()-900):null;
  const posts=await first(db,"SELECT count(*) n,max(created_at) latest FROM posts WHERE visibility='public' AND hidden=0");
- return json({tank,signals,push,posts,at:new Date().toISOString()});
+ const mail=['admin','president'].includes(u.role)?await mailHistory(db,env,host).catch(()=>({unavailable:true})):null;
+ return json({tank,signals,push,posts,mail,at:new Date().toISOString()});
 }
 
 const postQuery=`SELECT p.id,p.title,p.body,p.visibility,p.event_at,p.event_place,p.created_at,m.name author,CASE WHEN p.author=? THEN 1 ELSE 0 END is_author,CASE WHEN p.photo IS NULL THEN 0 ELSE 1 END has_photo,(SELECT count(*) FROM likes l WHERE l.post_id=p.id) likes,(SELECT count(*) FROM comments c WHERE c.post_id=p.id AND c.hidden=0) comments,(SELECT count(*) FROM likes l WHERE l.post_id=p.id AND l.uid=?) liked FROM posts p JOIN members m ON m.uid=p.author WHERE p.hidden=0`;
@@ -208,6 +230,11 @@ export async function onRequest({request:req,env,waitUntil}){try{
  const host=url.hostname,previewHost=host==='apam-v4-preview.pages.dev'||host.endsWith('.apam-v4-preview.pages.dev');
  // Release gate: exact stable production host, pinned Firebase, proven first admin.
  // Deployment aliases remain denied; the official domains share the same production database.
+ const notifyMember=(uid,stage)=>{
+  if(!mailEnabled(env,host)||pilot)return;
+  const run=sendNotice(db,env,host,uid,stage).catch(()=>console.warn('APAM club mail unavailable'));
+  if(waitUntil)waitUntil(run);else return run;
+ };
  let pilot=false;
  if(!previewHost){
   const production=['aeroclubapam.fr','www.aeroclubapam.fr','apam-v4-production.pages.dev'].includes(host);
@@ -243,7 +270,7 @@ export async function onRequest({request:req,env,waitUntil}){try{
  const rosterAvailable=async()=>!previewHost||!!await first(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy_roster'");
  if(path==='health'&&method==='GET'){
   await first(db,'SELECT id FROM tank WHERE id=1');
-  return json({ok:true,version:'4.2.1',registration:await rosterAvailable()?'standard':'manual'});
+  return json({ok:true,version:'4.2.3',registration:await rosterAvailable()?'standard':'manual'});
  }
  // One counter per public page and Paris calendar day. Keep the original slots, then assign a distinct slot per new calendar day.
  const reportingDays=()=>{
@@ -276,7 +303,7 @@ export async function onRequest({request:req,env,waitUntil}){try{
   const password=b.password;if(typeof password!=='string'||!password.length||password.length>128)fail(400,'Mot de passe invalide.');if(path==='register'){
    const name=str(b.name,100);if(password.length<12)fail(400,'12 caractères minimum.');const j=await firebase(env,'signUp',{email,password,displayName:name,returnSecureToken:true});
    await trackRegistration(db,j.localId,email,name);
-   return await verification(db,env,j.idToken,email,true);
+   return await verification(db,env,j.idToken,email,true,j.localId);
   }
   const j=await firebase(env,'signInWithPassword',{email,password,returnSecureToken:true});const info=await firebase(env,'lookup',{idToken:j.idToken});const account=info.users?.[0];if(!account||account.localId!==j.localId||typeof account.email!=='string'||account.email.toLowerCase()!==email)fail(401,'Connexion invalide.');
   if(pilot&&account.localId!==env.APAM_PILOT_UID)fail(403,'Accès réservé.');
@@ -285,8 +312,8 @@ export async function onRequest({request:req,env,waitUntil}){try{
       await knownAccount(account.localId))
     return await knownMemberLogin(db,account.localId,email);
    if(!pilot)await trackRegistration(db,j.localId,email,account.displayName);
-   if(path==='resend')return await verification(db,env,j.idToken,email,false);
-   fail(403,'Adresse à vérifier. Si aucun message n’arrive après quelques minutes, utilise « Renvoyer la vérification e-mail » ci-dessous.');
+   if(path==='resend')return await verification(db,env,j.idToken,email,false,j.localId);
+   return json({code:'verify_required',error:'Adresse à vérifier. Ouvre le lien reçu puis reconnecte-toi. Aucun nouvel e-mail n’a été demandé.'},403);
   }
   if(pilot&&path==='resend')return json({alreadyVerified:true,message:'Adresse déjà vérifiée. Tu peux te connecter.'});
   if(pilot){
@@ -321,6 +348,7 @@ export async function onRequest({request:req,env,waitUntil}){try{
    if(await first(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='registration_waiting'"))
     await run(db,'DELETE FROM registration_waiting WHERE uid=? OR email=? COLLATE NOCASE',u.uid,email);
   }catch{console.warn('APAM waiting list cleanup deferred')}
+  if(created&&u.state==='pending'&&u.role==='member')await notifyMember(u.uid,'pending');
   if(created&&pushAllowed&&u.state==='pending'&&u.role==='member'){
    const notify=notifyRegistration(db,u.uid).catch(()=>console.warn('APAM registration notification unavailable'));
    if(waitUntil)waitUntil(notify);else await notify;
@@ -342,7 +370,7 @@ export async function onRequest({request:req,env,waitUntil}){try{
  if(pilot&&(u.uid!==env.APAM_PILOT_UID||u.email!==env.APAM_PILOT_EMAIL||u.role!=='admin'||u.state!=='active'))fail(403,'Accès réservé.');
  const expected=req.headers.get('X-APAM-Account');
  if(expected&&expected!==u.uid)fail(401,'Compte modifié. Reconnectez-vous.');
- if(path==='diagnostic'&&method==='GET')return await diagnostic(db,u);
+ if(path==='diagnostic'&&method==='GET')return await diagnostic(db,u,env,host);
  if(path==='report'&&method==='GET'){
   const today=reportingDays().at(-1);
   return await clubReport(db,u,url.searchParams.get('month')||today.slice(0,7),today);
@@ -353,7 +381,16 @@ export async function onRequest({request:req,env,waitUntil}){try{
   const ready=await first(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='site_views'");
   return json({days,months:ready?await all(db,"SELECT substr(day,1,7) month,sum(views) total FROM site_views WHERE day>=date(?,'-5 years') GROUP BY month ORDER BY month DESC",days[29]):[],rows:ready?await all(db,'SELECT day,page,views FROM site_views WHERE day BETWEEN ? AND ? ORDER BY day,page',days[0],days[29]):[]});
  }
- if(path==='me'&&method==='GET')return json({user:memberView(u)});
+ if(path==='me'&&method==='GET'){
+  const profile=memberView(u);
+  if(u.state==='active'){
+   try{
+    const last=await first(db,"SELECT action,created_at FROM audit WHERE target=? AND action IN ('member.approved','member.update') ORDER BY id DESC LIMIT 1",u.uid);
+    if(last?.action==='member.approved')profile.approvedAt=last.created_at;
+   }catch{console.warn('APAM approval date unavailable')}
+  }
+  return json({user:profile});
+ }
  if(path==='data'&&method==='GET')return json(await data(db,u));
  if(path==='likes'&&method==='GET'){
   const post=id(url.searchParams.get('post'));
@@ -365,7 +402,7 @@ export async function onRequest({request:req,env,waitUntil}){try{
  if(path==='comments'&&method==='GET'){const post=id(url.searchParams.get('post'));if(!await first(db,'SELECT id FROM posts WHERE id=? AND hidden=0',post))fail(404,'Publication introuvable.');return json({comments:await all(db,'SELECT c.id,c.body,c.created_at,(c.uid=?) is_author,m.name author FROM comments c JOIN members m ON m.uid=c.uid WHERE c.post_id=? AND c.hidden=0 ORDER BY c.created_at LIMIT 200',u.uid,post)})}
  if(path.startsWith('photo/')&&method==='GET'){const p=await first(db,'SELECT photo,photo_mime FROM posts WHERE id=? AND hidden=0',id(path.split('/').pop()));if(!p?.photo)fail(404,'Image introuvable.');return binary(p.photo,p.photo_mime)}
  if(path.startsWith('document/')&&method==='GET'){checkRole(u,docRoles);const d=await first(db,'SELECT content FROM documents WHERE id=? AND hidden=0',id(path.split('/').pop()));if(!d)fail(404,'Document introuvable.');return binary(d.content,'application/pdf','document-apam.pdf')}
- if(path==='admin'&&method==='GET'){checkRole(u,managers);return json({waiting:await waitingList(db),members:await all(db,'SELECT uid,name,email,role,state,created_at,('+manualIdentity+') AS temporary FROM members ORDER BY state,name'),audit:await all(db,'SELECT a.action,a.target,a.detail,a.created_at,m.name actor FROM audit a JOIN members m ON m.uid=a.actor ORDER BY a.id DESC LIMIT 100'),site:JSON.parse((await first(db,"SELECT value FROM settings WHERE key IN ('site_draft','site') ORDER BY key='site_draft' DESC LIMIT 1"))?.value||'{}')})}
+ if(path==='admin'&&method==='GET'){checkRole(u,managers);return json({clubMail:mailEnabled(env,host)&&!pilot,waiting:await waitingList(db),members:await all(db,'SELECT uid,name,email,role,state,created_at,('+manualIdentity+') AS temporary FROM members ORDER BY state,name'),audit:await all(db,'SELECT a.action,a.target,a.detail,a.created_at,m.name actor FROM audit a JOIN members m ON m.uid=a.actor ORDER BY a.id DESC LIMIT 100'),site:JSON.parse((await first(db,"SELECT value FROM settings WHERE key IN ('site_draft','site') ORDER BY key='site_draft' DESC LIMIT 1"))?.value||'{}')})}
  if(method!=='POST')fail(404,'Action inconnue.');await rate(db,'write:'+u.uid,120,60);const b=await body(req);
 
  if(path.startsWith('push/')){
@@ -373,6 +410,12 @@ export async function onRequest({request:req,env,waitUntil}){try{
   const action=path.slice(5);
   if(action==='test')await rate(db,'push-test:'+u.uid,4,60);
   return json(await handlePush({db,action,b,session:await hash(getToken(req)),manager:isManager(u),role:u.role,fail}));
+ }
+ if(path==='mail/status'){
+  checkRole(u,['admin','president']);
+  if(pilot||!mailEnabled(env,host))fail(404,'Suivi indisponible.');
+  await rate(db,'mail:check',4,60);
+  return json({updated:await inspectMail(db,env,host,id(b.ref)).catch(()=>false)});
  }
  if(path==='answer')return await answer(db,u,b);
  if(path==='threshold'){
@@ -441,7 +484,10 @@ export async function onRequest({request:req,env,waitUntil}){try{
     fail(403,'Vérification de l’adresse requise pour ces droits.');
    if(u.role!=='admin'||b.confirmIdentity!==true)fail(403,'Confirmez l’identité du président depuis la version 4.2.0 ou ultérieure.');
   }
-  await db.batch([stmt(db,'UPDATE members SET role=?,state=? WHERE uid=?',b.role,b.state,uid),...(await rosterAvailable()?[stmt(db,"UPDATE legacy_roster SET claimed_uid=?,claimed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE email=(SELECT email FROM members WHERE uid=?) COLLATE NOCASE AND claimed_uid IS NULL",uid,uid)]:[]),stmt(db,'DELETE FROM sessions WHERE uid=?',uid),audit(db,u,'member.update',uid,b.role+':'+b.state+(confirmPresident?':identity-confirmed':''))]);return json({ok:true})}
+  await db.batch([stmt(db,'UPDATE members SET role=?,state=? WHERE uid=?',b.role,b.state,uid),...(await rosterAvailable()?[stmt(db,"UPDATE legacy_roster SET claimed_uid=?,claimed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE email=(SELECT email FROM members WHERE uid=?) COLLATE NOCASE AND claimed_uid IS NULL",uid,uid)]:[]),stmt(db,'DELETE FROM sessions WHERE uid=?',uid),audit(db,u,'member.update',uid,b.role+':'+b.state+(confirmPresident?':identity-confirmed':'')),
+   ...(target.state==='pending'&&b.state==='active'?[audit(db,u,'member.approved',uid)]:[])]);
+  if(target.state==='pending'&&b.state==='active'&&!target.temporary)await notifyMember(uid,'active');
+  return json({ok:true})}
  if(path==='settings'){checkRole(u,managers);const key=b.key;if(!['contacts','site'].includes(key))fail(400,'Paramètre inconnu.');let value;if(key==='contacts'){if(!Array.isArray(b.value)||b.value.length>20)fail(400,'Contacts invalides.');value=b.value.map(c=>({title:str(c.title,100),detail:str(c.detail,200)}))}else{value={contact:str(b.value?.contact||'',500,false),tarifs:str(b.value?.tarifs||'',3000,false)}}const statements=key==='site'?[moveDraft(db)]:[];
   statements.push(stmt(db,'INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',key==='site'?'site_draft':key,JSON.stringify(value)),audit(db,u,'settings.update',key));
   await db.batch(statements);return json({ok:true})}

@@ -20,7 +20,7 @@ def intercept(r):
  return r.abort()
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.getenv('APAM_CHROMIUM'),args=['--no-sandbox'])
- p=b.new_page(viewport={'width':390,'height':844},service_workers='block')
+ p=b.new_page(is_mobile=True,has_touch=True,viewport={'width':390,'height':844},service_workers='block')
  p.set_default_timeout(12000)
  p.route('**/*',intercept);p.on('pageerror',lambda e:errors.append(str(e)))
  p.add_init_script("Object.defineProperty(Notification,'permission',{value:'denied'})")
@@ -32,6 +32,30 @@ with sync_playwright() as pw:
  def shot(n):
   if os.getenv('QA_SHOTS'):p.screenshot(path='/tmp/'+n+'.png')
  p.goto(origin+'/mon-compte.html')
+ def tap(a):
+  p.locator('[data-action="'+a+'"]:visible').first.tap()
+  p.wait_for_function('document.querySelector("#app").getAttribute("aria-busy")!=="true"')
+ p.locator('.tank-reading').wait_for()
+ tap('fuel')
+ p.fill('[name=litres]','12.345')
+ p.locator('[data-action="account"]').tap()
+ p.locator('dialog [value=no]').tap()
+ assert p.input_value('[name=litres]')=='12.345'
+ p.fill('[name=litres]','')
+ tap('back')
+ p.set_viewport_size(dict(width=375,height=580))
+ tap('account');p.evaluate('window.scrollTo(0,135)')
+ before=p.evaluate('scrollY');assert before>0
+ tap('news');tap('account')
+ assert abs(p.evaluate('scrollY')-before)<3
+ tap('appearance');tap('theme:dark')
+ p.emulate_media(reduced_motion='reduce',color_scheme='dark')
+ tap('home')
+ assert p.locator('.arrive').first.evaluate("el=>getComputedStyle(el).animationName")=='none'
+ assert p.locator('html').get_attribute('data-theme')=='dark'
+ shot('dark423')
+ tap('account');tap('appearance');tap('theme:light');tap('home')
+ p.emulate_media(reduced_motion='no-preference',color_scheme='light')
  reading=p.locator('.tank-reading')
  reading.wait_for()
  for w in (320,375,390,430,768,1440):
@@ -68,7 +92,20 @@ with sync_playwright() as pw:
  p.get_by_text('Personne n’a encore aimé cette publication.').wait_for()
  p.keyboard.press('Escape')
  act('compose');assert p.input_value('[name=title]')==''
- act('cancel-compose');act('account');act('changes');act('back');act('admin:diagnostic')
+ act('cancel-compose');act('account');act('changes');act('back')
+ p.evaluate('''()=>{const network=window.fetch.bind(window);
+  window.fetch=async(url,options)=>{
+   if(String(url).endsWith('/diagnostic'))await new Promise(r=>setTimeout(r,1300));
+   return network(url,options);
+  }}''')
+ p.evaluate('''()=>{window.waitLabel='';new MutationObserver(()=>{const el=document.querySelector('.wait-status');if(el)window.waitLabel=el.textContent}).observe(document.body,{childList:true})}''')
+ p.locator('[data-action="admin:diagnostic"]:visible').first.tap()
+ p.locator('.tabbar [data-action="news"]').tap()
+ p.wait_for_selector('main[data-page="news"]')
+ tap('account')
+ tap('admin:diagnostic')
+ assert p.evaluate('window.waitLabel')=='Chargement des données du club…'
+ assert not p.locator('.wait-status').count()
  p.get_by_text('Lecture réussie').wait_for();fit();shot('diag42')
  act('admin:overview');act('admin:report')
  p.get_by_text('F-GHKE',exact=True).wait_for()
