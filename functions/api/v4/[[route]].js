@@ -64,17 +64,32 @@ async function trackRegistration(db,uid,email,name){
     uid,email,typeof name==='string'?name.trim().slice(0,100):'',now(),uid,email)]);
  }catch{console.warn('APAM registration tracking unavailable')}
 }
+// Only the last verification request for an outstanding registration. Never store tokens.
+const mailTable=db=>stmt(db,`CREATE TABLE IF NOT EXISTS registration_mail(
+ uid TEXT PRIMARY KEY REFERENCES registration_waiting(uid) ON DELETE CASCADE,
+ outcome TEXT NOT NULL, attempted INTEGER NOT NULL)`);
 async function waitingList(db){
  try{
   if(!await first(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='registration_waiting'"))return [];
   await run(db,'DELETE FROM registration_waiting WHERE seen<?',now()-30*86400);
-  return await all(db,`SELECT w.name,w.email FROM registration_waiting w WHERE NOT EXISTS
+  let tracking=false;
+  try{tracking=!!await first(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='registration_mail'")}catch{}
+  return await all(db,`SELECT w.name,w.email${tracking?',r.outcome,r.attempted':''} FROM registration_waiting w
+   ${tracking?'LEFT JOIN registration_mail r ON r.uid=w.uid':''} WHERE NOT EXISTS
    (SELECT 1 FROM members m WHERE m.uid=w.uid OR m.email=w.email COLLATE NOCASE) ORDER BY w.seen DESC LIMIT 100`);
  }catch{return null}
 }
-async function verification(db,env,idToken,email,created){
+async function verification(db,env,idToken,email,created,uid){
+ const record=async outcome=>{
+  try{
+   await db.batch([mailTable(db),stmt(db,`INSERT INTO registration_mail(uid,outcome,attempted)
+    SELECT uid,?,? FROM registration_waiting WHERE uid=? AND email=?
+    ON CONFLICT(uid) DO UPDATE SET outcome=excluded.outcome,attempted=excluded.attempted`,outcome,now(),uid,email)]);
+  }catch{console.warn('APAM mail tracking unavailable')}
+ };
  const prefix=created?'Compte créé. ':'';
- const pending=(reason,message)=>{
+ const pending=async(reason,message)=>{
+  await record(reason);
   console.warn('APAM verification',reason);
   return json({verificationSent:false,message:prefix+message});
  };
@@ -82,10 +97,15 @@ async function verification(db,env,idToken,email,created){
   if(!idToken)return pending('token','Envoi non confirmé. Utilise le renvoi avec tes identifiants.');
   const key='verify:'+await hash(email);
   const slot=await first(db,'INSERT INTO rate_limits(key,bucket,count) VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET bucket=excluded.bucket,count=1 WHERE rate_limits.bucket<=excluded.bucket-60 RETURNING bucket',key,now());
-  if(!slot)return json({verificationSent:false,message:prefix+'Une demande a déjà été faite. Attends une minute avant de réessayer.'});
+  if(!slot){
+   const last=await first(db,'SELECT bucket FROM rate_limits WHERE key=?',key);
+   const retryAfter=Math.max(1,(last?.bucket??now())+60-now());
+   return json({verificationSent:false,retryAfter,message:prefix+'Demande récente. Aucun nouvel envoi. Réessaie dans '+retryAfter+' s.'});
+  }
   const result=await firebase(env,'sendOobCode',{requestType:'VERIFY_EMAIL',idToken});
   if(result?.email?.toLowerCase()!==email)return pending('unexpected_response','Envoi non confirmé. Vérifie ta boîte mail avant de réessayer dans une minute.');
-  return json({verificationSent:true,message:prefix+'Le service de messagerie a accepté la demande.'});
+  await record('accepted');
+  return json({verificationSent:true,retryAfter:60,message:prefix+'Demande acceptée par Firebase. La réception dans ta boîte mail reste à confirmer.'});
  }catch(e){
   if(e.status===429)return pending('limited','Le service limite les envois. Réessaie plus tard ou contacte le bureau.');
   return pending(e.status===400?'refused':'unconfirmed',e.status===400?'Le service a refusé l’envoi. Réessaie plus tard ou contacte le bureau.':'Envoi non confirmé. Vérifie ta boîte mail avant de réessayer dans une minute.');
@@ -243,7 +263,7 @@ export async function onRequest({request:req,env,waitUntil}){try{
  const rosterAvailable=async()=>!previewHost||!!await first(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy_roster'");
  if(path==='health'&&method==='GET'){
   await first(db,'SELECT id FROM tank WHERE id=1');
-  return json({ok:true,version:'4.2.1',registration:await rosterAvailable()?'standard':'manual'});
+  return json({ok:true,version:'4.2.2',registration:await rosterAvailable()?'standard':'manual'});
  }
  // One counter per public page and Paris calendar day. Keep the original slots, then assign a distinct slot per new calendar day.
  const reportingDays=()=>{
@@ -276,7 +296,7 @@ export async function onRequest({request:req,env,waitUntil}){try{
   const password=b.password;if(typeof password!=='string'||!password.length||password.length>128)fail(400,'Mot de passe invalide.');if(path==='register'){
    const name=str(b.name,100);if(password.length<12)fail(400,'12 caractères minimum.');const j=await firebase(env,'signUp',{email,password,displayName:name,returnSecureToken:true});
    await trackRegistration(db,j.localId,email,name);
-   return await verification(db,env,j.idToken,email,true);
+   return await verification(db,env,j.idToken,email,true,j.localId);
   }
   const j=await firebase(env,'signInWithPassword',{email,password,returnSecureToken:true});const info=await firebase(env,'lookup',{idToken:j.idToken});const account=info.users?.[0];if(!account||account.localId!==j.localId||typeof account.email!=='string'||account.email.toLowerCase()!==email)fail(401,'Connexion invalide.');
   if(pilot&&account.localId!==env.APAM_PILOT_UID)fail(403,'Accès réservé.');
@@ -285,8 +305,8 @@ export async function onRequest({request:req,env,waitUntil}){try{
       await knownAccount(account.localId))
     return await knownMemberLogin(db,account.localId,email);
    if(!pilot)await trackRegistration(db,j.localId,email,account.displayName);
-   if(path==='resend')return await verification(db,env,j.idToken,email,false);
-   fail(403,'Adresse à vérifier. Si aucun message n’arrive après quelques minutes, utilise « Renvoyer la vérification e-mail » ci-dessous.');
+   if(path==='resend')return await verification(db,env,j.idToken,email,false,j.localId);
+   return json({code:'verify_required',error:'Adresse à vérifier. Ouvre le lien reçu puis reconnecte-toi. Aucun nouvel e-mail n’a été demandé.'},403);
   }
   if(pilot&&path==='resend')return json({alreadyVerified:true,message:'Adresse déjà vérifiée. Tu peux te connecter.'});
   if(pilot){
@@ -353,7 +373,16 @@ export async function onRequest({request:req,env,waitUntil}){try{
   const ready=await first(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='site_views'");
   return json({days,months:ready?await all(db,"SELECT substr(day,1,7) month,sum(views) total FROM site_views WHERE day>=date(?,'-5 years') GROUP BY month ORDER BY month DESC",days[29]):[],rows:ready?await all(db,'SELECT day,page,views FROM site_views WHERE day BETWEEN ? AND ? ORDER BY day,page',days[0],days[29]):[]});
  }
- if(path==='me'&&method==='GET')return json({user:memberView(u)});
+ if(path==='me'&&method==='GET'){
+  const profile=memberView(u);
+  if(u.state==='active'){
+   try{
+    const last=await first(db,"SELECT action,created_at FROM audit WHERE target=? AND action IN ('member.approved','member.update') ORDER BY id DESC LIMIT 1",u.uid);
+    if(last?.action==='member.approved')profile.approvedAt=last.created_at;
+   }catch{console.warn('APAM approval date unavailable')}
+  }
+  return json({user:profile});
+ }
  if(path==='data'&&method==='GET')return json(await data(db,u));
  if(path==='likes'&&method==='GET'){
   const post=id(url.searchParams.get('post'));
@@ -441,7 +470,8 @@ export async function onRequest({request:req,env,waitUntil}){try{
     fail(403,'Vérification de l’adresse requise pour ces droits.');
    if(u.role!=='admin'||b.confirmIdentity!==true)fail(403,'Confirmez l’identité du président depuis la version 4.2.0 ou ultérieure.');
   }
-  await db.batch([stmt(db,'UPDATE members SET role=?,state=? WHERE uid=?',b.role,b.state,uid),...(await rosterAvailable()?[stmt(db,"UPDATE legacy_roster SET claimed_uid=?,claimed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE email=(SELECT email FROM members WHERE uid=?) COLLATE NOCASE AND claimed_uid IS NULL",uid,uid)]:[]),stmt(db,'DELETE FROM sessions WHERE uid=?',uid),audit(db,u,'member.update',uid,b.role+':'+b.state+(confirmPresident?':identity-confirmed':''))]);return json({ok:true})}
+  await db.batch([stmt(db,'UPDATE members SET role=?,state=? WHERE uid=?',b.role,b.state,uid),...(await rosterAvailable()?[stmt(db,"UPDATE legacy_roster SET claimed_uid=?,claimed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE email=(SELECT email FROM members WHERE uid=?) COLLATE NOCASE AND claimed_uid IS NULL",uid,uid)]:[]),stmt(db,'DELETE FROM sessions WHERE uid=?',uid),audit(db,u,'member.update',uid,b.role+':'+b.state+(confirmPresident?':identity-confirmed':'')),
+   ...(target.state==='pending'&&b.state==='active'?[audit(db,u,'member.approved',uid)]:[])]);return json({ok:true})}
  if(path==='settings'){checkRole(u,managers);const key=b.key;if(!['contacts','site'].includes(key))fail(400,'Paramètre inconnu.');let value;if(key==='contacts'){if(!Array.isArray(b.value)||b.value.length>20)fail(400,'Contacts invalides.');value=b.value.map(c=>({title:str(c.title,100),detail:str(c.detail,200)}))}else{value={contact:str(b.value?.contact||'',500,false),tarifs:str(b.value?.tarifs||'',3000,false)}}const statements=key==='site'?[moveDraft(db)]:[];
   statements.push(stmt(db,'INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',key==='site'?'site_draft':key,JSON.stringify(value)),audit(db,u,'settings.update',key));
   await db.batch(statements);return json({ok:true})}

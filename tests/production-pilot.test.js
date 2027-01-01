@@ -113,6 +113,7 @@ test('Ouverture production : inscription vérifiée, attente de validation et pe
  assert.equal((await call('data',undefined,cookie)).status,401);
  response=await call('login',p);assert.equal(response.status,200);
  const active=response.headers.get('set-cookie').split(';')[0];
+ assert.ok(Date.parse((await (await call('me',undefined,active)).json()).user.approvedAt));
  assert.equal((await call('data',undefined,active)).status,200);
  assert.equal((await call('admin',undefined,active)).status,403);
  assert.equal((await call('member',{uid,role:'member',state:'suspended'},active)).status,403);
@@ -147,11 +148,13 @@ test('Vérification en production, échec puis renvoi et adresse déjà validée
   return Response.json({idToken:'fake',localId:'test'});
  });
  const register=await (await call('register',p)).json();
+ assert.equal(db.prepare('SELECT outcome FROM registration_mail').get().outcome,'limited');
  assert.equal(register.verificationSent,false);assert.match(register.message,/Compte créé.*limite/);
  await call('resend',p);assert.equal(sent,1);
  for(mode of ['offline','empty','ok']){
   db.exec("UPDATE rate_limits SET bucket=0 WHERE key LIKE 'verify:%'");
   assert.equal((await (await call('resend',p)).json()).verificationSent,mode==='ok');
+  assert.equal(db.prepare('SELECT outcome FROM registration_mail').get().outcome,({offline:'unconfirmed',empty:'unexpected_response',ok:'accepted'})[mode]);
  }
  verified=true;assert.equal((await (await call('resend',p)).json()).alreadyVerified,true);assert.equal(sent,4);
 });
@@ -171,7 +174,12 @@ test('Bureau : inscription visible immédiatement, reprise Firebase et validatio
  const admin=await call('login',payload),cookie=admin.headers.get('set-cookie').split(';')[0];
  const load=async()=>await(await call('admin',undefined,cookie)).json();
  assert.equal((await call('register',p)).status,200);
- assert.deepEqual((await load()).waiting,[{name:p.name,email:p.email}]);
+ const [item]= (await load()).waiting;
+ assert.ok(item.attempted>0);
+ assert.deepEqual(item,{name:p.name,email:p.email,outcome:'accepted',attempted:item.attempted});
+ const blocked=await (await call('resend',p)).json();
+ assert.equal(blocked.verificationSent,false);assert.ok(blocked.retryAfter>0);
+ assert.deepEqual((await load()).waiting,[item]);
  assert.equal((await call('member',{uid:'new-id',state:'active',role:'member'},cookie)).status,404);
  db.exec('DELETE FROM registration_waiting');
  assert.equal((await call('login',p)).status,403);
@@ -179,5 +187,5 @@ test('Bureau : inscription visible immédiatement, reprise Firebase et validatio
  await call('resend',p);assert.equal((await load()).waiting.length,1);
  verified=true;const r=await call('resend',p);
  assert.equal(r.headers.get('set-cookie'),null);assert.equal((await r.json()).alreadyVerified,true);
- const result=await load();assert.deepEqual(result.waiting,[]);assert.equal(result.members.find(x=>x.uid==='new-id').state,'pending');
+ const result=await load();assert.equal(db.prepare("SELECT count(*) n FROM registration_mail").get().n,0);assert.deepEqual(result.waiting,[]);assert.equal(result.members.find(x=>x.uid==='new-id').state,'pending');
 });
