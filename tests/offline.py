@@ -16,6 +16,7 @@ class Handler(SimpleHTTPRequestHandler):
   if self.path=='/api/v4/post':
    posts.append(json.loads(self.rfile.read(int(self.headers['Content-Length']))))
    return self.reply({'ok':True})
+  if self.path=='/api/v4/fuel/pending':return self.reply({'ok':True})
   assert self.path=='/api/v4/fuel'
   b=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
   attempts.append(b)

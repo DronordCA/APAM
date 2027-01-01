@@ -517,3 +517,58 @@ body:has(.login,.boot) .ambience { display:none; }
 .boot-help{animation:boot-wait 8s step-end;color:var(--text2);font-size:.95rem}
 .boot-help a{margin-top:16px}
 @keyframes boot-wait{from{visibility:hidden}to{visibility:visible}}
+
+/* APAM 4.2 */
+@media(prefers-reduced-motion:no-preference){
+ .arrive{animation:enter-page .19s ease-out}
+ @keyframes enter-page{from{opacity:.55}to{opacity:1}}
+ .loading-grid i{animation:loading 1.2s ease-in-out infinite alternate}
+ @keyframes loading{from{opacity:.45}to{opacity:1}}
+}
+.loading-grid{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.loading-grid i{height:102px;background:var(--track);border-radius:20px}
+.loading-grid i:first-child{grid-column:1/-1;height:62px;background:var(--accent-soft)}
+.report-tools,.attend{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 0}
+.report-tools label{display:grid;gap:6px;font-size:.9rem;color:var(--text2);max-width:100%}
+.report-tools input{font:inherit;font-size:1rem;background:var(--card);color:var(--text);border:1px solid var(--glass-line);border-radius:14px;padding:12px;min-height:46px;max-width:100%}
+.report-tools button,.attend button{width:auto;min-height:44px;padding:10px 16px}
+.attend{font-size:.9rem;color:var(--text2)}
+.attend button[aria-pressed=true]{color:var(--text);background:var(--track)}
+.ballot{margin:18px 0;display:grid;gap:8px}
+.ballot h3{margin-bottom:4px}
+.ballot button[data-action^="vote:"]{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;text-align:left;padding:12px 14px;min-height:52px;border:1px solid transparent;border-radius:15px;background:var(--field);color:var(--text);font-size:1rem;overflow-wrap:anywhere}
+.ballot button[aria-pressed=true]{border-color:var(--accent-deep);background:var(--accent-soft)}
+.ballot button:disabled{opacity:1;cursor:default}
+.ballot svg{width:16px;height:16px;vertical-align:middle;margin-right:6px}
+.ballot progress{grid-column:1/-1;width:100%;height:8px;accent-color:var(--accent-deep)}
+.ballot .link-btn{justify-self:start;min-height:44px}
+[data-draft]{font-size:.85rem;line-height:1.4}
+.report-grid>*{min-width:0}
+.admin-main .view-line{grid-template-columns:minmax(0,1fr) minmax(34px,1fr) auto;overflow-wrap:anywhere}
+.admin-main .view-totals strong{font-size:clamp(1.05rem,2vw,1.65rem)}
+.admin-main .row>strong{max-width:46%;text-align:right;overflow-wrap:anywhere}
+.admin-main .row .fill{overflow-wrap:anywhere}
+@media(min-width:1100px){
+ .report-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+ .admin-main:has(.report-grid){max-width:none}
+}
+@media print{
+ .admin-menu,.admin-mobile-nav,.report-tools,.no-print,.ambience,.toast,.demo-tag{display:none!important}
+ .shell.wide,.admin-shell,.admin-main{display:block!important;width:100%!important;max-width:none!important;padding:0!important;margin:0!important}
+ .admin-main .section{break-inside:avoid;margin-top:16px}
+ body,.admin-main,.card,.row,.group{background:white!important;color:black!important;box-shadow:none!important}
+}
+.stock-warning{color:var(--red);font-weight:700}
+
+.stat[data-action="fuel"]{grid-template-columns:minmax(0,1fr)}
+.tank-reading{display:block;min-width:0;width:100%;white-space:nowrap;overflow-wrap:normal}
+.tank-reading span{font-size:min(.95rem,.72em)}
+.actions .reaction{display:flex;align-items:center;margin-inline-start:-10px}
+.actions .reaction button{min-width:44px;justify-content:center}
+.actions .like-count{font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.reactions form,.reactions li{display:flex;align-items:center;gap:12px}
+.reactions form{justify-content:space-between;margin-bottom:12px}
+.reactions form button{width:auto;min-height:44px}
+.reactions ul{list-style:none;padding:0;margin:0}
+.reactions li{padding:9px 0;overflow-wrap:anywhere}
+.reactions li+li{border-top:1px solid var(--glass-line)}
