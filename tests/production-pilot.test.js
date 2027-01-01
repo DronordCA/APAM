@@ -189,3 +189,33 @@ test('Bureau : inscription visible immédiatement, reprise Firebase et validatio
  assert.equal(r.headers.get('set-cookie'),null);assert.equal((await r.json()).alreadyVerified,true);
  const result=await load();assert.equal(db.prepare("SELECT count(*) n FROM registration_mail").get().n,0);assert.deepEqual(result.waiting,[]);assert.equal(result.members.find(x=>x.uid==='new-id').state,'pending');
 });
+
+test('Parcours complet de courrier simulé, uniquement sur les deux transitions autorisées',async t=>{
+ const {db,env,call:request}=setup();
+ const host='https://aeroclubapam.fr',call=(path,b,cookie)=>request(path,b,cookie,host);
+ Object.assign(env,{APAM_CLUB_MAIL:'enabled',APAM_BREVO_KEY:'secret-fictif'});
+ db.prepare("INSERT INTO members(uid,email,name,role,state) VALUES(?,?,?,'admin','active')").run(uid,email,'Admin');
+ db.prepare("INSERT INTO audit(actor,action,target,detail) VALUES(?,'admin.bootstrap',?,'verified-pilot')").run(uid,uid);
+ const p={...payload,email:'pilot2@example.invalid',name:'Membre'};
+ let current=uid,verified=false;
+ const messages=[];
+ t.mock.method(globalThis,'fetch',async(url,opts)=>{
+  const path=new URL(url).pathname;
+  if(path==='/v3/smtp/email'){messages.push(JSON.parse(opts.body));return Response.json({messageId:'test-'+messages.length},{status:201})}
+  if(path==='/v1/projects')return Response.json({projectId:'555049301732'});
+  if(path.endsWith(':lookup'))return Response.json({users:[{localId:current,email:current===uid?email:p.email,displayName:p.name,emailVerified:current===uid||verified}]});
+  if(path.endsWith(':sendOobCode'))return Response.json({email:p.email});
+  current=JSON.parse(opts.body).email===email?uid:'new-id';return Response.json({idToken:'fake',localId:current});
+ });
+ const admin=await call('login',payload),cookie=admin.headers.get('set-cookie').split(';')[0];
+ await call('register',p);await call('login',p);assert.equal(messages.length,0);
+ verified=true;await call('login',p);await call('login',p);assert.equal(messages.length,1);
+ for(let i=0;i<2;i++)assert.equal((await call('member',{uid:'new-id',state:'active',role:'member'},cookie)).status,200);
+ assert.equal(messages.length,2);
+ assert.deepEqual(messages.map(x=>x.to[0].email),[p.email,p.email]);
+ assert.match(messages[0].subject,/demande/);assert.match(messages[1].subject,/accès/);
+ const info=await (await call('diagnostic',undefined,cookie)).json();
+ assert.equal(info.mail.rows.length,2);
+ const session=(await call('login',p)).headers.get('set-cookie').split(';')[0];
+ assert.equal((await call('mail/status',{ref:info.mail.rows[0].ref},session)).status,403);
+});

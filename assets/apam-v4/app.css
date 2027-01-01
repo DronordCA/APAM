@@ -572,3 +572,40 @@ body:has(.login,.boot) .ambience { display:none; }
 .reactions ul{list-style:none;padding:0;margin:0}
 .reactions li{padding:9px 0;overflow-wrap:anywhere}
 .reactions li+li{border-top:1px solid var(--glass-line)}
+
+/* Tactile : conserver les dimensions et la position pendant le chargement. */
+.link-btn,.icon-btn,.seg button,.post summary,.member-card summary,.ballot button{min-height:44px}
+.icon-btn,.seg button,.post summary{min-width:44px}
+:where(input,textarea,select,button,summary,a){scroll-margin-block:80px 124px}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+button[aria-busy=true]:not([data-action^="like:"])::after{display:none}
+button[aria-busy=true]:not([data-action^="like:"]){cursor:progress;opacity:.78;box-shadow:inset 0 -3px var(--accent)}
+#app[aria-busy=true]::after{content:"";position:fixed;top:env(safe-area-inset-top,0px);left:0;height:3px;background:var(--accent);width:100%;pointer-events:none;z-index:85}
+.wait-status{bottom:max(110px,calc(84px + var(--app-safe-bottom)));text-align:center;line-height:1.4}
+.toast{pointer-events:none}
+.touch-down:not(:disabled),.row.touch-down,.stat.touch-down{background-color:var(--card2)}
+.primary.touch-down,.tabbar button.touch-down,.actions button.touch-down{background-color:inherit;filter:brightness(.92)}
+.primary.touch-down{background-color:var(--accent-solid)}
+.tabbar button.touch-down .nav-icon{background:var(--accent-soft)}
+@media(prefers-reduced-motion:no-preference){
+ #app[aria-busy=true]::after{width:36%;opacity:0;animation:apam-progress 1.18s .18s ease-in-out infinite}
+ @keyframes apam-progress{from{opacity:1;transform:translateX(-100%)}to{opacity:1;transform:translateX(280%)}}
+ .arrive> :not(dialog){animation:apam-enter .18s cubic-bezier(.2,.75,.2,1)}
+ .arrive.forward{--dx:12px}.arrive.return{--dx:-12px}
+ @keyframes apam-enter{from{opacity:.72;translate:var(--dx,0) 0}to{opacity:1;translate:0 0}}
+ .dialog[open]{animation:apam-open .17s ease-out}
+ @keyframes apam-open{from{opacity:.6;translate:0 8px;scale:.98}}
+ .tabbar button.active .nav-icon{animation:apam-select .2s ease-out}
+ @keyframes apam-select{from{scale:.93}to{scale:1}}
+ button,a.row,a.primary,summary,.stat{transition:transform .16s ease-out,background-color .14s ease-out,opacity .14s ease-out}
+ button:active,.touch-down:not(:disabled),.stat.touch-down,a.row:active,summary:active{transform:scale(.978);transition-duration:.055s}
+ .tabbar button.touch-down,.icon-btn.touch-down{transform:scale(.94)}
+}
+@media(prefers-reduced-motion:reduce){
+ button:active,a.row:active,a.primary:active,summary:active,.primary:active:not(:disabled){transform:none}
+}
+
+.tabbar button.queued-tab .nav-icon{background:var(--accent-soft);color:var(--accent-deep)}
+@media(prefers-reduced-motion:no-preference){
+ .tabbar button.queued-tab .nav-icon{animation:loading .5s ease-in-out alternate infinite}
+}
