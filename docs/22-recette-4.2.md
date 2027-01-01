@@ -15,3 +15,9 @@
 102 tests Node, compilation fermée et assemblage de préproduction. Parcours Chromium avec SQLite en mémoire et données fictives, formulaire récupéré après actualisation, participation, vote, diagnostic, rapport de 320 à 1440 px, seuil et historique mensuel. Contrôle visuel de la publication, du diagnostic et du tableau de bord. Tests complémentaires hors ligne, permissions simulées, restauration locale et statistiques. Adaptation au mouvement réduit et présentation en colonnes sur ordinateur. Pas d’envoi externe.
 
 Les tables club_polls, club_answers, club_months et club_signals sont créées à la demande. Prévoir une sauvegarde D1 avant promotion. Tester sur appareils réels, notamment clavier et impression, stockage longue durée, navigation en mode sombre et scénario avec deux téléphones et un compte responsable. Vérifier le seuil et le relevé mensuel avec le bureau. Aucune modification de production.
+
+## 4.2.1 — 1er janvier 2027
+
+- Le stock théorique de l’accueil, du registre et de la gestion garde ses décimales et son unité sur une ligne. Aucun changement des calculs ni de la synchronisation.
+- Dans Actualités, le cœur modifie la réaction. Le nombre ouvre la liste nominative réservée aux membres actifs, y compris pour les réactions antérieures sur des publications publiques. Prévenir les membres avant la mise en service.
+- Revue locale sur données fictives dans Chromium. Contrôle de la carte à 320, 375, 390, 430, 768 et 1440 pixels, avec 1 522,875 L. Liste ouverte et vide, fermeture au clavier et au bouton. Vérifier aussi sur iPhone installé, en mode sombre et avec texte agrandi avant promotion.

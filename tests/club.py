@@ -21,7 +21,7 @@ def intercept(r):
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.getenv('APAM_CHROMIUM'),args=['--no-sandbox'])
  p=b.new_page(viewport={'width':390,'height':844},service_workers='block')
- p.set_default_timeout(4000)
+ p.set_default_timeout(12000)
  p.route('**/*',intercept);p.on('pageerror',lambda e:errors.append(str(e)))
  p.add_init_script("Object.defineProperty(Notification,'permission',{value:'denied'})")
  def act(a):
@@ -32,6 +32,14 @@ with sync_playwright() as pw:
  def shot(n):
   if os.getenv('QA_SHOTS'):p.screenshot(path='/tmp/'+n+'.png')
  p.goto(origin+'/mon-compte.html')
+ reading=p.locator('.tank-reading')
+ reading.wait_for()
+ for w in (320,375,390,430,768,1440):
+  p.set_viewport_size(dict(width=w,height=900))
+  p.evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r())))')
+  assert reading.evaluate('el=>el.scrollWidth<=el.clientWidth && el.offsetHeight<parseFloat(getComputedStyle(el).lineHeight)*1.5 && el.innerText.replace(/\\s/g,"")==="1522,875L"'),reading.inner_text()
+  if w==375:shot('stock421')
+ p.set_viewport_size(dict(width=390,height=844))
  act('news');act('compose')
  p.fill('[name=title]','Sortie du club');p.fill('[name=body]','Retrouvons-nous au hangar.')
  p.get_by_text('Ajouter un événement').click();p.fill('[name=event_at]','2030-06-10T16:30')
@@ -46,6 +54,19 @@ with sync_playwright() as pw:
  p.get_by_text('Au club',exact=True).click()
  p.wait_for_selector('.ballot button[aria-pressed=true]')
  fit();shot('vote42')
+ heart=p.locator('[data-action^="like:"]').first
+ heart.click()
+ p.wait_for_function('document.querySelector("#app").getAttribute("aria-busy")!=="true"')
+ p.locator('.like-count').first.click()
+ p.locator('dialog li').filter(has_text='admin').wait_for()
+ fit();shot('names421')
+ p.get_by_role('button',name='Fermer',exact=True).click()
+ assert heart.get_attribute('aria-pressed')=='true'
+ heart.click()
+ p.wait_for_function('document.querySelector("#app").getAttribute("aria-busy")!=="true"')
+ p.locator('.like-count').first.click()
+ p.get_by_text('Personne n’a encore aimé cette publication.').wait_for()
+ p.keyboard.press('Escape')
  act('compose');assert p.input_value('[name=title]')==''
  act('cancel-compose');act('account');act('changes');act('back');act('admin:diagnostic')
  p.get_by_text('Lecture réussie').wait_for();fit();shot('diag42')

@@ -559,3 +559,16 @@ body:has(.login,.boot) .ambience { display:none; }
  body,.admin-main,.card,.row,.group{background:white!important;color:black!important;box-shadow:none!important}
 }
 .stock-warning{color:var(--red);font-weight:700}
+
+.stat[data-action="fuel"]{grid-template-columns:minmax(0,1fr)}
+.tank-reading{display:block;min-width:0;width:100%;white-space:nowrap;overflow-wrap:normal}
+.tank-reading span{font-size:min(.95rem,.72em)}
+.actions .reaction{display:flex;align-items:center;margin-inline-start:-10px}
+.actions .reaction button{min-width:44px;justify-content:center}
+.actions .like-count{font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.reactions form,.reactions li{display:flex;align-items:center;gap:12px}
+.reactions form{justify-content:space-between;margin-bottom:12px}
+.reactions form button{width:auto;min-height:44px}
+.reactions ul{list-style:none;padding:0;margin:0}
+.reactions li{padding:9px 0;overflow-wrap:anywhere}
+.reactions li+li{border-top:1px solid var(--glass-line)}

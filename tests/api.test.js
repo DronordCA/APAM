@@ -24,6 +24,16 @@ test('Cuve hors ligne, propriétaire, résolution au ml et réponse perdue',asyn
 });
 test('Flotte inconnue par défaut, modification admin2 auditée',async()=>{assert.equal((await call('data','member')).body.aircraft[0].status,'unknown');assert.equal((await call('fleet','admin2',{reg:'F-GHKE',status:'unavailable',note:'Maintenance'})).status,200);assert.equal(db.prepare("SELECT status FROM aircraft WHERE reg='F-GHKE'").get().status,'unavailable')});
 test('Publications privées non exposées au site public',async()=>{post=uuid();privatePost=uuid();for(const [id,visibility] of [[post,'public'],[privatePost,'members']])assert.equal((await call('post','admin',{id,title:'Titre',body:'Texte',visibility})).status,200);const p=(await call('public/posts')).body.posts;assert.equal(p.length,1);assert.equal(p[0].id,post);assert.equal(p[0].author,undefined)});
+test('Les réactions ne révèlent que les noms aux membres actifs',async()=>{
+ const path='likes?post='+post;
+ assert.equal((await call(path)).status,401);
+ assert.equal((await call(path,'pending')).status,403);
+ await call('like','member',{post,liked:true});
+ assert.deepEqual((await call(path,'other')).body,{names:['member']});
+ await call('like','member',{post,liked:false});
+ assert.deepEqual((await call(path,'other')).body,{names:[]});
+ assert.equal((await call('likes?post='+uuid(),'member')).status,404);
+});
 test('Like unique et commentaire idempotent; modération',async()=>{await call('like','member',{post,liked:true});await call('like','member',{post,liked:true});assert.equal(db.prepare('SELECT count(*) n FROM likes').get().n,1);const b={id:uuid(),post,body:'Merci'};await call('comment','member',b);await call('comment','member',b);const replies=(await call('comments?post='+post,'member')).body.comments;assert.equal(replies.length,1);assert.equal(replies[0].uid,undefined);assert.equal(replies[0].is_author,1);assert.equal((await call('comments?post='+post,'other')).body.comments[0].is_author,0);assert.equal((await call('comment/hide','other',{id:b.id})).status,403);assert.equal((await call('comment/hide','admin2',{id:b.id})).status,200);assert.equal((await call('comments?post='+post,'member')).body.comments.length,0)});
 test('Documents : refus membre, upload instructeur, téléchargement protégé',async()=>{doc=uuid();const b={id:doc,title:'Checklist',category:'Interne',content:Buffer.from('%PDF-1.4\nTest').toString('base64')};assert.equal((await call('document','member',b)).status,403);assert.equal((await call('document','instructor',b)).status,200);assert.equal((await call('data','member')).body.docs.length,0);assert.equal((await call('data','instructor')).body.docs.length,1);assert.equal((await call('document/'+doc,'member')).status,403);const r=await onRequest({request:new Request(origin+'/api/v4/document/'+doc,{headers:{Cookie:'__Host-apam_session='+token.instructor}}),env});assert.equal(r.status,200);assert.equal(r.headers.get('Content-Type'),'application/pdf');assert.match(r.headers.get('Cache-Control'),/no-store/)});
 test('Admin2 ne peut pas s’élever ni modifier un admin; révocation session',async()=>{assert.equal((await call('member','admin2',{uid:'member',role:'admin',state:'active'})).status,403);assert.equal((await call('member','admin2',{uid:'admin',role:'member',state:'suspended'})).status,403);assert.equal((await call('member','admin2',{uid:'other',role:'member',state:'suspended'})).status,200);assert.equal((await call('data','other')).status,401);assert.throws(()=>db.prepare("UPDATE members SET state='suspended' WHERE uid='admin'").run(),/last_admin/)});
@@ -252,6 +262,7 @@ test('Participation et vote modifiables, uniques et réservés aux membres actif
  assert.equal((await answer('event',{join:false})).status,200);
  assert.ok(!(await read()).attending);
  await call('post/hide','admin',{id:post});
+ assert.equal((await call('likes?post='+post,'member')).status,404);
  assert.equal((await answer('event',join)).status,409);
 });
 test('Diagnostic sans écriture de stock, références en attente et droits du bureau',async()=>{

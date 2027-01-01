@@ -226,7 +226,7 @@ export async function onRequest({request:req,env,waitUntil}){try{
   pilot=!ready;
   if(pilot){
    const allowed=method==='POST'?['login','resend','reset','logout'].includes(path):
-     method==='GET'&&(['me','data','admin','comments'].includes(path)||path.startsWith('photo/')||path.startsWith('document/'));
+     method==='GET'&&(['me','data','admin','comments','likes'].includes(path)||path.startsWith('photo/')||path.startsWith('document/'));
    if(!allowed)fail(503,'L’administrateur doit terminer la première connexion.');
   }
  }
@@ -243,7 +243,7 @@ export async function onRequest({request:req,env,waitUntil}){try{
  const rosterAvailable=async()=>!previewHost||!!await first(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy_roster'");
  if(path==='health'&&method==='GET'){
   await first(db,'SELECT id FROM tank WHERE id=1');
-  return json({ok:true,version:'4.2.0',registration:await rosterAvailable()?'standard':'manual'});
+  return json({ok:true,version:'4.2.1',registration:await rosterAvailable()?'standard':'manual'});
  }
  // One counter per public page and Paris calendar day. Keep the original slots, then assign a distinct slot per new calendar day.
  const reportingDays=()=>{
@@ -355,6 +355,13 @@ export async function onRequest({request:req,env,waitUntil}){try{
  }
  if(path==='me'&&method==='GET')return json({user:memberView(u)});
  if(path==='data'&&method==='GET')return json(await data(db,u));
+ if(path==='likes'&&method==='GET'){
+  const post=id(url.searchParams.get('post'));
+  if(!await first(db,'SELECT id FROM posts WHERE id=? AND hidden=0',post))fail(404,'Publication introuvable.');
+  const rows=await all(db,`SELECT m.name FROM likes l JOIN members m ON m.uid=l.uid
+   JOIN posts p ON p.id=l.post_id WHERE p.id=? AND p.hidden=0 ORDER BY m.name COLLATE NOCASE`,post);
+  return json({names:rows.map(r=>r.name)});
+ }
  if(path==='comments'&&method==='GET'){const post=id(url.searchParams.get('post'));if(!await first(db,'SELECT id FROM posts WHERE id=? AND hidden=0',post))fail(404,'Publication introuvable.');return json({comments:await all(db,'SELECT c.id,c.body,c.created_at,(c.uid=?) is_author,m.name author FROM comments c JOIN members m ON m.uid=c.uid WHERE c.post_id=? AND c.hidden=0 ORDER BY c.created_at LIMIT 200',u.uid,post)})}
  if(path.startsWith('photo/')&&method==='GET'){const p=await first(db,'SELECT photo,photo_mime FROM posts WHERE id=? AND hidden=0',id(path.split('/').pop()));if(!p?.photo)fail(404,'Image introuvable.');return binary(p.photo,p.photo_mime)}
  if(path.startsWith('document/')&&method==='GET'){checkRole(u,docRoles);const d=await first(db,'SELECT content FROM documents WHERE id=? AND hidden=0',id(path.split('/').pop()));if(!d)fail(404,'Document introuvable.');return binary(d.content,'application/pdf','document-apam.pdf')}
