@@ -1,4 +1,4 @@
-import {I} from './icons.js?v=af1faa15cd2bc891';
+import {I} from './icons.js?v=dd21febf950711cd';
 // Uniquement dans la PWA installée : comportement tactile natif sans grossissement accidentel.
 function configureNativeViewport(win,doc,nav){
  const installed=nav.standalone===true||win.matchMedia?.('(display-mode: standalone)').matches;
@@ -10,19 +10,22 @@ function configureNativeViewport(win,doc,nav){
  for(const type of ['gesturestart','gesturechange','gestureend'])doc.addEventListener(type,stop,{passive:false});
  doc.addEventListener('touchmove',event=>{if(event.touches.length>1)stop(event)},{passive:false});
 }
-const VERSION='4.4.0',RELEASE='af1faa15cd2bc891';
+const VERSION='4.5.0',RELEASE='dd21febf950711cd';
 const productionHost=['apam-v4-production.pages.dev','aeroclubapam.fr','www.aeroclubapam.fr'].includes(location.hostname);
 let pilot=productionHost;
 const demo=['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&new URLSearchParams(location.search).get('demo')==='1';
-const demoModule=demo?await import('./demo.js?v=af1faa15cd2bc891'):null;
+const demoModule=demo?await import('./demo.js?v=dd21febf950711cd'):null;
 const app=document.querySelector('#app');const clubLogo=()=>`<span class="club-brand">${demo?'<span class="club-wordmark">APAM</span>':'<img class="club-logo" src="/icon-180x180.png" alt="APAM">'} </span>`;const nav={home:['Accueil','home'],news:['Actualités','news'],club:['Club','plane'],account:['Compte','user']};const managerRoles=['admin','admin2','president'];const documentRoles=['instructor','staff',...managerRoles];const roles={member:'Membre',instructor:'Instructeur',staff:'Personnel du club',admin2:'Membre du bureau',president:'Président',admin:'Administrateur technique'};
 let user=null,data=null,adminData=null,tab='home',detail='',adminTab='overview',loginMode='login',fuelKind='flight',busy=false,expanded='',comments=[],error='',offline=false,updateAvailable=false,swReg=null,refreshTimer=null,requestId=null,noticeTimer=null,editingPost=null,loginEmail='',authNotice='';
 const E=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const fmt=n=>(Number(n)+0).toLocaleString('fr-FR',{maximumFractionDigits:3});const date=(v,opts={day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})=>v?new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',...opts}).format(new Date(v)):'Non renseigné';const day=v=>date(v,{day:'numeric'});const month=v=>date(v,{month:'short'});const initials=n=>String(n||'').split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase();const manager=()=>managerRoles.includes(user?.role);const docsAllowed=()=>documentRoles.includes(user?.role);const newId=()=>crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),(b,i)=>((i===6?(b&15)|64:i===8?(b&63)|128:b).toString(16).padStart(2,"0"))+(i===3||i===5||i===7||i===9?"-":"")).join("");const url='/api/v4/';
 let writes=0;
 async function api(path,b,wait){if(demo)return demoModule.demoApi(path,b);if(b!==undefined&&!path.startsWith('push/'))writes++;const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),['login','register','resend','reset'].includes(path)?30000:wait||(path==='start'?8000:12000));try{const r=await fetch(url+path,{method:b===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',signal:ctrl.signal,headers:{...(user?.uid&&!['me','start'].includes(path)?{'X-APAM-Account':user.uid}:{}),...(b===undefined?{}:{'Content-Type':'application/json'})},body:b===undefined?undefined:JSON.stringify(b)});let j;try{j=await r.json()}catch{throw Error('Service indisponible. Réessaie plus tard.')}if(!r.ok){const e=Error(j.error||'Erreur du service.');e.status=r.status;e.code=j.code;e.retryAfter=j.retryAfter;e.verificationSent=j.verificationSent===true;throw e}return j}finally{clearTimeout(timer)}}
-const accountTones={appearance:'purple',security:'green',update:'blue',admin:'slate',compose:'blue',contacts:'orange',about:'slate',profile:'blue'};
-const row=(icon,title,sub,action,extra='')=>`<button class="row" data-action="${E(action)}"><span class="symbol${tab==='account'&&accountTones[action]?' tone-'+accountTones[action]:''}">${I(icon)}</span><span class="fill"><strong>${E(title)}</strong>${sub?`<small>${E(sub)}</small>`:''}</span>${extra||I('chev','chev')}</button>`;
-const ext=(icon,title,sub,href)=>`<a class="row" href="${E(href)}" target="_blank" rel="noopener noreferrer"><span class="symbol${tab==='account'?' tone-slate':''}">${I(icon)}</span><span class="fill"><strong>${E(title)}</strong>${sub?`<small>${E(sub)}</small>`:''}</span>${I('arrow','chev')}</a>`;
+const tones={appearance:'purple',security:'green',update:'blue',admin:'slate',compose:'blue',contacts:'orange',about:'slate',profile:'blue',push:'red',changes:'teal',fuel:'blue',fleet:'teal',links:'slate',docs:'orange',adminfuel:'slate','admin:fleet':'teal','admin:fuel':'blue','admin:members':'orange','admin:report':'purple','admin:diagnostic':'green','admin:traffic':'teal'};
+const iconTones={calendar:'purple',globe:'blue',folder:'orange',news:'blue'};
+const row=(icon,title,sub,action,extra='')=>`<button class="row" data-action="${E(action)}"><span class="symbol tone-${tones[action]||iconTones[icon]||'slate'}">${I(icon)}</span><span class="fill"><strong>${E(title)}</strong>${sub?`<small>${E(sub)}</small>`:''}</span>${extra||I('chev','chev')}</button>`;
+const ext=(icon,title,sub,href)=>`<a class="row" href="${E(href)}" target="_blank" rel="noopener noreferrer"><span class="symbol tone-${iconTones[icon]||'slate'}">${I(icon)}</span><span class="fill"><strong>${E(title)}</strong>${sub?`<small>${E(sub)}</small>`:''}</span>${I('arrow','chev')}</a>`;
+// En-tête de carte : icône et titre dans la couleur du sujet.
+const cardHead=(icon,title,tint,extra='')=>`<span class="card-head tint-${tint}">${I(icon)}<span class="fill">${E(title)}</span>${extra}</span>`;
 const group=html=>`<div class="group">${html}</div>`;const section=(title,html,action='',label='Tout voir')=>`<section class="section"><div class="section-head"><h2>${E(title)}</h2>${action?`<button class="link-btn" data-action="${E(action)}">${E(label)}</button>`:''}</div>${html}</section>`;const intro=(title,sub='',eyebrow='')=>`<div class="intro">${eyebrow?`<span class="eyebrow">${E(eyebrow)}</span>`:''}<h1>${E(title)}</h1>${sub?`<p class="muted">${E(sub)}</p>`:''}</div>`;const empty=s=>`<div class="empty">${I('info')}<span>${E(s)}</span></div>`;const btn=(label,icon='check')=>`<button type="submit" class="primary">${I(icon)}<span class="fill">${E(label)}</span></button>`;const field=(label,name,type='text',value='',attrs='')=>`<div class="field"><label for="f-${name}">${E(label)}</label><input id="f-${name}" name="${name}" type="${type}" value="${E(value)}" ${attrs}></div>`;const select=(label,name,options,value)=>`<div class="field"><label for="f-${name}">${E(label)}</label><select id="f-${name}" name="${name}" ${name==='reg'?'required':''}>${options.map(([v,l])=>`<option value="${E(v)}" ${v===value?'selected':''}>${E(l)}</option>`).join('')}</select></div>`;const textarea=(label,name,value='',attrs='')=>`<div class="field"><label for="f-${name}">${E(label)}</label><textarea id="f-${name}" name="${name}" ${attrs}>${E(value)}</textarea></div>`;const form=(id,html)=>`<form method="post" class="form" data-form="${id}">${html}</form>`;const backControl=(action,label,showLabel=false)=>`<button type="button" class="back${showLabel?' back-labeled':' back-icon'}" data-action="${E(action)}" aria-label="${E(label)}" title="${E(label)}">${I('back')}${showLabel?`<span>${E(label)}</span>`:''}</button>`;const back=()=>backControl('back','Retour · '+nav[tab][0]);const reserve=()=>`<a class="primary action-card reserve-cta" href="https://openflyers.com/apam/" target="_blank" rel="noopener noreferrer">${I('calendar')}<span class="fill"><strong>Réserver un avion</strong><small>OpenFlyers</small></span>${I('arrow')}</a>`;const datebox=v=>`<span class="datebox"><span>${E(month(v))}</span><b>${E(day(v))}</b></span>`;const eventrow=p=>`<button class="row" data-action="post:${E(p.id)}">${datebox(p.event_at)}<span class="fill"><strong>${E(p.title)}</strong><small>${E(date(p.event_at,{weekday:'long',hour:'2-digit',minute:'2-digit'}))}${p.event_place?' · '+E(p.event_place):''}</small></span>${I('chev','chev')}</button>`;
 function fleetStatus(a){return a.status==='unavailable'?['Indisponible','bad']:a.status==='clear'?['Aucune indisponibilité signalée','ok']:['Statut non renseigné','warn']}
 function installLink(){
@@ -62,7 +65,7 @@ function fitTank(){
  }
  document.fonts?.ready.then(()=>{if(el.isConnected)fit()});
 }
-function home(){const events=data.posts.filter(p=>p.event_at&&new Date(p.event_at)>new Date()).sort((a,b)=>a.event_at.localeCompare(b.event_at));const latest=data.posts.filter(p=>!events.slice(0,1).some(e=>e.id===p.id)).slice(0,2);const clear=data.aircraft.filter(a=>a.status==='clear').length;const unknown=data.aircraft.filter(a=>a.status==='unknown').length;const now=new Date();const hour=Number(new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',hour:'numeric',hourCycle:'h23'}).format(now));const greeting=(hour>=18?'Bonsoir ':'Bonjour ')+user.name.trim().split(/\s+/)[0];return withInstall(intro(greeting,'',date(now,{weekday:'long',day:'numeric',month:'long'}).replace(/^./,c=>c.toUpperCase())))+reserve()+`<div class="stats"><button class="stat" data-action="fuel"><span class="stat-label">Cuve <span class="symbol">${I('fuel')}</span></span><span class="number tank-reading">${data.tank.stock_ml==null?'—':fmt(data.tank.stock_ml/1000)} <span>L</span></span><small>Stock théorique${data.tank.stock_ml==null?' non renseigné':''}</small></button><button class="stat" data-action="fleet"><span class="stat-label">Flotte <span class="symbol">${I('plane')}</span></span><span class="number">${clear} <span>/ ${data.aircraft.length}</span></span><small>${unknown?unknown+' statut'+(unknown>1?'s':'')+' à renseigner':'Sans indisponibilité signalée'}</small></button></div><p class="muted preflight">Indicatif. À vérifier avant le vol.</p>`+section('À venir',group(events.length?events.slice(0,1).map(eventrow).join(''):empty('Aucun événement annoncé.')),'news')+section('Dernières informations',group(latest.length?latest.map(p=>row('news',p.title,date(p.created_at,{day:'numeric',month:'long'}),'post:'+p.id)).join(''):empty('Aucune autre publication.')),'news')}
+function home(){const events=data.posts.filter(p=>p.event_at&&new Date(p.event_at)>new Date()).sort((a,b)=>a.event_at.localeCompare(b.event_at));const latest=data.posts.filter(p=>!events.slice(0,1).some(e=>e.id===p.id)).slice(0,2);const clear=data.aircraft.filter(a=>a.status==='clear').length;const unknown=data.aircraft.filter(a=>a.status==='unknown').length;const now=new Date();const hour=Number(new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',hour:'numeric',hourCycle:'h23'}).format(now));const greeting=(hour>=18?'Bonsoir ':'Bonjour ')+user.name.trim().split(/\s+/)[0];return withInstall(intro(greeting,'',date(now,{weekday:'long',day:'numeric',month:'long'}).replace(/^./,c=>c.toUpperCase())))+reserve()+`<div class="stats"><button class="stat" data-action="fuel">${cardHead('fuel','Cuve','blue',I('chev','chev'))}<span class="number tank-reading">${data.tank.stock_ml==null?'—':fmt(data.tank.stock_ml/1000)} <span>L</span></span><small>Stock théorique${data.tank.stock_ml==null?' non renseigné':''}</small><span class="spark" data-chart="spark"></span></button><button class="stat" data-action="fleet">${cardHead('plane','Flotte','teal',I('chev','chev'))}<span class="number">${clear} <span>/ ${data.aircraft.length}</span></span><small>${unknown?unknown+' statut'+(unknown>1?'s':'')+' à renseigner':clear===data.aircraft.length?'Sans indisponibilité signalée':'avions sans indisponibilité signalée'}</small><span class="fleet-bar" aria-hidden="true">${data.aircraft.map(a=>`<i class="${fleetStatus(a)[1]}"></i>`).join('')}</span></button></div><p class="muted preflight">Indicatif. À vérifier avant le vol.</p>`+section('À venir',group(events.length?events.slice(0,1).map(eventrow).join(''):empty('Aucun événement annoncé.')),'news')+section('Dernières informations',group(latest.length?latest.map(p=>row('news',p.title,date(p.created_at,{day:'numeric',month:'long'}),'post:'+p.id)).join(''):empty('Aucune autre publication.')),'news')}
 // Découper le texte brut avant échappement : aucun HTML saisi n'est interprété.
 function linked(text){
  const found=/(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?<![\d.])0[1-9](?:[ .]?\d{2}){4}(?!\d))/g;
@@ -245,10 +248,174 @@ const fuelLabels={flight:'Avitaillement',purchase:'Achat exceptionnel',delivery:
 // Capacités maximales constructeur, réservoirs longue distance compris. Simple alerte, jamais un blocage.
 const tankMax={'F-GHKE':150,'F-GSZA':215,'F-GBQH':210};
 const unusual=p=>p.kind==='flight'&&p.litres>(tankMax[p.reg]||250);
-function fuelRows(list){return group(list.length?list.map(f=>`<div class="row"><span class="symbol">${I('fuel')}</span><div class="fill"><strong>${E(f.reg||fuelLabels[f.kind])}</strong><small>${E(f.kind==='adjustment'&&f.reg?'Annulation':fuelLabels[f.kind])}${f.cancelled?' annulé':''} · ${E(date(f.created_at))}${f.actor?' · '+E(f.actor):''}${manager()&&f.payment==='pending'?' · À régler':''}</small>${manager()&&f.note?'<small>'+E(f.note)+' · '+E(f.id.slice(0,8))+'</small>':''}${manager()&&f.buyer?`<small>${E(f.buyer)} · ${fmt(f.price_cents/100)} €</small>`:''}</div><strong class="fuel-amount">${f.delta_ml>0?'+':'−'}${fmt(Math.abs(f.delta_ml)/1000)} L</strong></div>${f.cancellable?`<div class="row-undo"><button class="link-btn" data-action="cancelfuel:${E(f.id)}">Annuler ce plein</button></div>`:''}`).join(''):empty('Aucun mouvement enregistré.'))}
+// Graphiques de la cuve. Tout est calculé à partir des mouvements déjà reçus : aucune requête en plus.
+let span=0;
+const DAY=86400000;
+const parisDay=t=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(t));
+const shortDay=t=>date(t,{day:'numeric',month:'short'});
+// Le stock d'hier se déduit du stock actuel en remontant le registre.
+function tankHistory(){
+ let level=data.tank.stock_ml;
+ if(level==null)return [];
+ return [...data.fuel].sort((a,b)=>b.created_at.localeCompare(a.created_at)).map(f=>{
+  const point={t:Date.parse(f.created_at),after:level,before:level-f.delta_ml};
+  level=point.before;return point;
+ }).reverse();
+}
+const spanDays=()=>{
+ if(span)return span;
+ const first=Math.min(...data.fuel.map(f=>Date.parse(f.created_at)));
+ return Date.now()-first<7*DAY?7:30;
+};
+const spanName=n=>n===90?'3 mois':n+' jours';
+const levelAt=(points,t)=>points.findLast(p=>p.t<=t)?.after??points[0]?.before??null;
+const stockNote=()=>data.tank.updated_at?'Mis à jour le '+date(data.tank.updated_at):'Stock initial à renseigner';
+function stockCard(){
+ const n=spanDays();
+ return `<div class="seg span-picker" role="group" aria-label="Période des graphiques">${[[7,'7 j'],[30,'30 j'],[90,'3 mois']].map(([v,l])=>`<button type="button" data-span="${v}" class="${v===n?'active':''}" aria-pressed="${v===n}">${l}</button>`).join('')}</div>
+ <div class="card hero-card">${cardHead('fuel','Stock théorique','blue')}<div class="number tank-reading">${data.tank.stock_ml==null?'—':fmt(data.tank.stock_ml/1000)} <span>L</span></div><small data-stock-note>${E(stockNote())}</small>${data.fuel.length?'<div class="chart" data-chart="stock"></div>':''}<small class="chart-foot">Indicatif. À vérifier avant le vol.</small></div>`;
+}
+const planeTones=['blue','teal','purple','orange'];
+function usage(n){
+ const now=Date.now(),flights=data.fuel.filter(f=>f.kind==='flight'&&!f.cancelled).map(f=>({t:Date.parse(f.created_at),l:-f.delta_ml/1000,reg:f.reg}));
+ const oldest=data.fuel.length?Math.min(...data.fuel.map(f=>Date.parse(f.created_at))):now;
+ const size=n===90?7:1,count=n===90?13:n;
+ // Découper en jours de France : un plein tardif reste sur le bon jour malgré le changement d'heure.
+ const noon=Date.parse(parisDay(now)+'T12:00:00Z'),index=t=>Math.floor(Math.round((noon-Date.parse(parisDay(t)+'T12:00:00Z'))/DAY)/size);
+ const bars=Array.from({length:count},(_,i)=>{const back=count-1-i;return {from:noon-(back*size+size-1)*DAY,to:noon-back*size*DAY,l:0,n:0}});
+ const current=[],before=[];
+ for(const f of flights){const k=index(f.t);if(k<count){bars[count-1-k].l+=f.l;bars[count-1-k].n++;current.push(f)}else if(k<2*count)before.push(f)}
+ const sum=list=>list.reduce((a,f)=>a+f.l,0);
+ const start=bars[0].from-DAY/2;
+ return {bars,size,total:sum(current),pleins:current.length,previous:oldest<=start-count*size*DAY?sum(before):null,
+  since:oldest>start?oldest:null,
+  planes:data.aircraft.map((a,i)=>({reg:a.reg,tone:planeTones[i%4],l:sum(current.filter(f=>f.reg===a.reg))})).filter(p=>p.l>0).sort((a,b)=>b.l-a.l)};
+}
+const round1=n=>fmt(Math.round(n*10)/10);
+const usageNote=u=>u.since?'Depuis le '+shortDay(u.since):'Sur '+spanName(spanDays());
+function usageCards(){
+ if(!data.fuel.some(f=>f.kind==='flight'))return '';
+ const u=usage(spanDays()),gap=u.previous?Math.round((u.total-u.previous)/u.previous*100):0;
+ const arrow=gap?`<span class="trend">${gap>0?'↑':'↓'} ${Math.abs(gap)} %</span>`:'';
+ return `<div class="usage">`+section('Analyses',`<div class="card">${cardHead('fuel','Avitaillé','orange')}<div class="reading"><div class="number" data-use-value>${round1(u.total)} <span>L</span></div>${arrow}</div><small data-use-note>${E(usageNote(u))}${arrow?' · comparé aux '+E(spanName(spanDays()))+' précédents':''}</small><div class="chart" data-chart="use"></div></div>
+ <div class="stats tiles"><div class="stat"><span class="tile-name">Pleins</span><span class="number">${u.pleins}</span><small>${E(usageNote(u))}</small></div><div class="stat"><span class="tile-name">Moyenne</span><span class="number">${u.pleins?round1(u.total/u.pleins):'—'} <span>L</span></span><small>Par plein</small></div></div>
+ ${u.planes.length?`<div class="card">${cardHead('plane','Par avion','text')}<div class="bands" data-chart="bands"></div><ul class="legend">${u.planes.map(p=>`<li><i class="dot fill-${p.tone}"></i><span class="fill">${E(p.reg)}</span><small>${Math.round(p.l/u.total*100)} %</small><strong>${round1(p.l)} L</strong></li>`).join('')}</ul></div>`:''}`)+'</div>';
+}
+function niceScale(max){
+ const raw=Math.max(max,1)/3,ten=10**Math.floor(Math.log10(raw)),step=[1,2,2.5,5,10].find(k=>k*ten>=raw)*ten;
+ const top=Math.ceil(max/step)*step||step;
+ return {top,ticks:Array.from({length:Math.round(top/step)+1},(_,i)=>i*step)};
+}
+const svg=(w,h,label,html)=>`<svg class="plot" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${E(label)}">${html}</svg>`;
+const fix=n=>Math.round(n*10)/10;
+const grid=(scale,y,w,right)=>scale.ticks.map(v=>`<line class="grid${v?'':' base'}" x1="0" x2="${w-right}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="${w}" y="${y(v)+4}" text-anchor="end">${fmt(v)}</text>`).join('');
+function stepPath(points,from,now,x,y){
+ const first=Math.max(from,points[0].t),inside=points.filter(p=>p.t>first);
+ let d=`M${fix(x(first))} ${fix(y(levelAt(points,first)/1000))}`;
+ for(const p of inside)d+=`H${fix(x(p.t))}V${fix(y(p.after/1000))}`;
+ return {line:d+`H${fix(x(now))}`,start:fix(x(first))};
+}
+const dayTicks=(from,now,n,x)=>{
+ const every=n===7?2:n===30?7:21,out=[];
+ for(let t=now-every*DAY/2;t>from+every*DAY/4;t-=every*DAY)out.push(`<text class="axis" x="${fix(x(t))}" y="148" text-anchor="middle">${E(shortDay(t))}</text>`);
+ return out.join('');
+};
+function paintStock(el){
+ const points=tankHistory(),w=el.clientWidth,n=spanDays(),now=Date.now(),from=now-n*DAY,right=44;
+ if(!points.length||w<80)return;
+ const shown=[levelAt(points,Math.max(from,points[0].t)),...points.filter(p=>p.t>from).flatMap(p=>[p.before,p.after])].map(v=>v/1000);
+ const scale=niceScale(Math.max(...shown)*1.04),x=t=>4+(t-from)/(now-from)*(w-right-10),y=v=>126-Math.max(0,v)/scale.top*116;
+ const {line,start}=stepPath(points,from,now,x,y),current=y(data.tank.stock_ml/1000);
+ el.innerHTML=svg(w,152,`Évolution du stock sur ${spanName(n)}, de ${fmt(shown[0])} à ${fmt(data.tank.stock_ml/1000)} litres`,
+  `<defs><linearGradient id="stock-fill" x1="0" y1="0" x2="0" y2="1"><stop class="stop-top" offset="0"/><stop class="stop-end" offset="1"/></linearGradient></defs>${grid(scale,y,w,right)}${dayTicks(from,now,n,x)}<path class="area" fill="url(#stock-fill)" d="${line}V126H${start}Z"/><path class="line" pathLength="1" d="${line}"/><circle class="halo" cx="${fix(x(now))}" cy="${fix(current)}" r="8"/><circle class="now" cx="${fix(x(now))}" cy="${fix(current)}" r="4"/><g class="cursor" visibility="hidden"><line y1="6" y2="126"/><circle r="5"/></g>`);
+ const reading=app.querySelector('.tank-reading'),note=app.querySelector('[data-stock-note]'),cursor=el.querySelector('.cursor');
+ const write=(ml,text,past)=>{reading.firstChild.nodeValue=fmt(Math.round(ml/100)/10)+' ';note.textContent=text;reading.classList.toggle('past',past)};
+ // Le niveau passé disparaît dès que le doigt se lève : il ne doit jamais être pris pour le stock actuel.
+ scrub(el,px=>{
+  const t=Math.min(now,Math.max(Math.max(from,points[0].t),from+(px-4)/(w-right-10)*(now-from))),ml=levelAt(points,t);
+  cursor.setAttribute('visibility','visible');
+  const bar=cursor.querySelector('line'),dot=cursor.querySelector('circle');
+  for(const k of ['x1','x2'])bar.setAttribute(k,x(t));
+  dot.setAttribute('cx',x(t));dot.setAttribute('cy',y(ml/1000));
+  write(ml,'Niveau du '+date(t),true);
+ },()=>{cursor.setAttribute('visibility','hidden');reading.firstChild.nodeValue=fmt(data.tank.stock_ml/1000)+' ';note.textContent=stockNote();reading.classList.remove('past')});
+}
+function paintUse(el){
+ const n=spanDays(),u=usage(n),w=el.clientWidth,right=44;
+ if(w<80)return;
+ const scale=niceScale(Math.max(...u.bars.map(b=>b.l))),slot=(w-right)/u.bars.length,y=v=>126-v/scale.top*116;
+ const every=n===7?1:n===30?7:3,name=b=>u.size>1?shortDay(b.from):n===7?date(b.from,{weekday:'narrow'}):shortDay(b.from);
+ el.innerHTML=svg(w,152,`Avitaillements sur ${spanName(n)} : ${round1(u.total)} litres`,grid(scale,y,w,right)+u.bars.map((b,i)=>{
+  const h=126-y(b.l),bw=slot*.68;
+  return (b.l?`<rect class="bar" data-i="${i}" x="${fix(slot*i+(slot-bw)/2)}" y="${fix(126-h)}" width="${fix(bw)}" height="${fix(h)}" rx="${Math.min(4,bw/3)}"/>`:'')+((u.bars.length-1-i)%every===(n===7?0:n===30?3:1)?`<text class="axis" x="${fix(slot*i+slot/2)}" y="148" text-anchor="middle">${E(name(b))}</text>`:'');
+ }).join(''));
+ const value=app.querySelector('[data-use-value]'),note=app.querySelector('[data-use-note]'),trend=value.parentElement.querySelector('.trend'),rest=note.textContent;
+ scrub(el,px=>{
+  const i=Math.max(0,Math.min(u.bars.length-1,Math.floor(px/slot))),b=u.bars[i];
+  for(const bar of el.querySelectorAll('.bar'))bar.classList.toggle('dim',bar.dataset.i!==String(i));
+  value.firstChild.nodeValue=round1(b.l)+' ';if(trend)trend.hidden=true;
+  note.textContent=(u.size>1?'Du '+shortDay(b.from)+' au '+shortDay(b.to):date(b.from,{weekday:'long',day:'numeric',month:'long'}).replace(/^./,c=>c.toUpperCase()))+' · '+b.n+' plein'+(b.n>1?'s':'');
+ },()=>{for(const bar of el.querySelectorAll('.dim'))bar.classList.remove('dim');value.firstChild.nodeValue=round1(u.total)+' ';note.textContent=rest;if(trend)trend.hidden=false});
+}
+function paintBands(el){
+ const u=usage(spanDays()),w=el.clientWidth;
+ if(w<80||!u.total)return;
+ const room=w-2*(u.planes.length-1);let at=0;
+ el.innerHTML=svg(w,16,u.planes.map(p=>p.reg+' '+round1(p.l)+' litres').join(', '),u.planes.map(p=>{const part=Math.max(3,p.l/u.total*room),x=at;at+=part+2;return `<rect class="fill-${p.tone}" x="${fix(x)}" y="0" width="${fix(Math.min(part,w-x))}" height="16"/>`}).join(''));
+}
+function paintSpark(el){
+ const points=tankHistory(),w=el.clientWidth,now=Date.now(),from=now-30*DAY;
+ if(!points.length||w<40)return;
+ const start=Math.max(from,points[0].t),values=[levelAt(points,start),...points.filter(p=>p.t>start).map(p=>p.after)].map(v=>v/1000);
+ const top=Math.max(...values,1)*1.08,x=t=>2+(t-start)/Math.max(1,now-start)*(w-10),y=v=>36-Math.max(0,v)/top*32;
+ const {line}=stepPath(points,start,now,x,y);
+ el.innerHTML=`<svg class="plot" width="${w}" height="40" viewBox="0 0 ${w} 40" aria-hidden="true"><defs><linearGradient id="spark-fill" x1="0" y1="0" x2="0" y2="1"><stop class="stop-top" offset="0"/><stop class="stop-end" offset="1"/></linearGradient></defs><path class="area" fill="url(#spark-fill)" d="${line}V40H2Z"/><path class="line" pathLength="1" d="${line}"/><circle class="now" cx="${fix(x(now))}" cy="${fix(y(data.tank.stock_ml/1000))}" r="3.5"/></svg>`;
+}
+// Glisser le doigt pour lire une valeur ; le défilement vertical de la page reste libre.
+function scrub(el,show,hide){
+ const plot=el.firstElementChild;let on=false;
+ const at=e=>show(e.clientX-plot.getBoundingClientRect().left);
+ plot.addEventListener('pointerdown',e=>{on=true;try{plot.setPointerCapture(e.pointerId)}catch{}at(e)});
+ plot.addEventListener('pointermove',e=>{if(on||e.pointerType==='mouse')at(e)});
+ for(const type of ['pointerup','pointercancel','pointerleave'])plot.addEventListener(type,()=>{on=false;hide()});
+}
+let chartObserver;
+function paintCharts(){
+ chartObserver?.disconnect();
+ const all=app.querySelectorAll?.('[data-chart]');
+ if(!all?.length||!data)return;
+ const paint=el=>({stock:paintStock,use:paintUse,bands:paintBands,spark:paintSpark})[el.dataset.chart]?.(el);
+ for(const el of all){try{paint(el)}catch(e){console.warn('APAM graphique indisponible',e);el.hidden=true}}
+ if(typeof ResizeObserver==='undefined')return;
+ const widths=new Map([...all].map(el=>[el,el.clientWidth]));
+ chartObserver=new ResizeObserver(()=>{for(const el of all)if(el.isConnected&&el.clientWidth!==widths.get(el)){widths.set(el,el.clientWidth);paint(el)}});
+ for(const el of all)chartObserver.observe(el);
+}
+// Changer de période ne touche ni au formulaire en cours ni à la position dans la page.
+document.addEventListener('click',e=>{
+ const b=e.target.closest?.('[data-span]');
+ if(!b||!data)return;
+ span=Number(b.dataset.span);
+ for(const x of app.querySelectorAll('[data-span]')){const on=x===b;x.classList.toggle('active',on);x.setAttribute('aria-pressed',String(on))}
+ const old=app.querySelector('.usage');
+ if(old)old.outerHTML=usageCards();
+ app.querySelector('main')?.classList.add('arrive');
+ paintCharts();
+});
+// Grand titre iOS : il se range dans une barre translucide quand la page défile.
+let titleObserver;
+function watchTitle(){
+ titleObserver?.disconnect();
+ const bar=app.querySelector('.topbar'),title=app.querySelector('main h1');
+ if(!bar||!title||typeof IntersectionObserver==='undefined')return;
+ bar.querySelector('span').textContent=title.textContent;
+ titleObserver=new IntersectionObserver(([x])=>bar.classList.toggle('on',!x.isIntersecting&&x.boundingClientRect.top<80),{rootMargin:'-18px 0px 0px'});
+ titleObserver.observe(title);
+}
+function fuelRows(list){return group(list.length?list.map(f=>`<div class="row"><span class="symbol tone-${f.delta_ml>0?'green':'orange'}">${I('fuel')}</span><div class="fill"><strong>${E(f.reg||fuelLabels[f.kind])}</strong><small>${E(f.kind==='adjustment'&&f.reg?'Annulation':fuelLabels[f.kind])}${f.cancelled?' annulé':''} · ${E(date(f.created_at))}${f.actor?' · '+E(f.actor):''}${manager()&&f.payment==='pending'?' · À régler':''}</small>${manager()&&f.note?'<small>'+E(f.note)+' · '+E(f.id.slice(0,8))+'</small>':''}${manager()&&f.buyer?`<small>${E(f.buyer)} · ${fmt(f.price_cents/100)} €</small>`:''}</div><strong class="fuel-amount${f.delta_ml>0?' gain':''}">${f.delta_ml>0?'+':'−'}${fmt(Math.abs(f.delta_ml)/1000)} L</strong></div>${f.cancellable?`<div class="row-undo"><button class="link-btn" data-action="cancelfuel:${E(f.id)}">Annuler ce plein</button></div>`:''}`).join(''):empty('Aucun mouvement enregistré.'))}
 function fuelForm(kind){const aircraft=data?.aircraft||localProfile.regs.map(reg=>({reg,model:'Hors ligne'}));let isFlight=kind==='flight',purchase=kind==='purchase';return form('fuel',`<input type="hidden" name="kind" value="${kind}">${isFlight?select('Aéronef','reg',[['','Choisir un avion'],...aircraft.map(a=>[a.reg,a.reg+' · '+a.model])],''):purchase?field('Immatriculation','reg','text','','required maxlength="20"')+field('Acheteur','buyer','text','','required maxlength="100"'):''}${field(kind==='adjustment'?'Variation signée (L)':'Quantité (L)','litres','number','','required inputmode="decimal" step="0.001" '+(kind==='adjustment'?'':'min="0.001"')+' max="100000"')}${purchase?field('Montant total (€)','price','number','','required min="0" step="0.01" max="10000"'):''}${kind==='adjustment'||purchase?textarea(kind==='adjustment'?'Motif obligatoire':'Note (facultatif)','note','',kind==='adjustment'?'required maxlength="500"':'maxlength="500"'):''}${btn('Vérifier le mouvement')}`)}
-function fuel(){return back()+intro('Carburant','Registre de la cuve')+queueView()+`<div class="card glass-card hero-card"><p class="eyebrow">Stock théorique</p><div class="number tank-reading">${data.tank.stock_ml==null?'—':fmt(data.tank.stock_ml/1000)} <span>L</span></div><small>${E(data.tank.updated_at?'Mis à jour le '+date(data.tank.updated_at):'Stock initial à renseigner')}<br>Indicatif. À vérifier avant le vol.</small></div>`+section('Nouvel avitaillement',`<div class="card">${data.tank.stock_ml==null?empty('Le responsable doit initialiser le stock.'):fuelForm('flight')}</div>`)+(manager()?section('Gestion',group(row('settings','Mouvements exceptionnels','Achat, livraison et régularisation','adminfuel'))):'')+section('Derniers mouvements',fuelRows(data.fuel.slice(0,30)))}
-function fleet(){return back()+intro('Flotte','Informations déclarées par le club')+(manager()?`<button class="primary action-card compose-button" data-action="admin:fleet">${I('settings')}<span class="fill">Modifier les statuts des avions</span>${I('chev')}</button>`:'')+group(data.aircraft.map(a=>{const [label,cls]=fleetStatus(a);return `<div class="row"><span class="symbol">${I('plane')}</span><div class="fill"><strong>${E(a.reg)}</strong><small>${E(a.model)}</small><p class="status ${cls}">${E(label)}</p>${a.note?`<small>${E(a.note)}</small>`:''}<small>${E(a.updated_at?'Mis à jour le '+date(a.updated_at):'Aucune mise à jour')}</small></div></div>`}).join(''))+`<p class="notice">Ces statuts ne constituent ni une confirmation de navigabilité, ni une réservation. Vérifie OpenFlyers et les documents réglementaires avant vol.</p>`+reserve()}
+function fuel(){return back()+intro('Carburant','Registre de la cuve')+queueView()+stockCard()+section('Nouvel avitaillement',`<div class="card">${data.tank.stock_ml==null?empty('Le responsable doit initialiser le stock.'):fuelForm('flight')}</div>`)+(manager()?section('Gestion',group(row('settings','Mouvements exceptionnels','Achat, livraison et régularisation','adminfuel'))):'')+usageCards()+section('Derniers mouvements',fuelRows(data.fuel.slice(0,30)))}
+function fleet(){return back()+intro('Flotte','Informations déclarées par le club')+(manager()?`<button class="primary action-card compose-button" data-action="admin:fleet">${I('settings')}<span class="fill">Modifier les statuts des avions</span>${I('chev')}</button>`:'')+data.aircraft.map(a=>{const [label,cls]=fleetStatus(a);return `<div class="card plane-card">${cardHead('plane',a.model,'teal')}<h2 class="plane-reg">${E(a.reg)}</h2><p class="status ${cls}">${E(label)}</p>${a.note?`<p class="detail-text">${E(a.note)}</p>`:''}<small>${E(a.updated_at?'Mis à jour le '+date(a.updated_at):'Aucune mise à jour')}</small></div>`}).join('')+`<p class="notice">Ces statuts ne constituent ni une confirmation de navigabilité, ni une réservation. Vérifie OpenFlyers et les documents réglementaires avant vol.</p>`+reserve()}
 function documents(){return back()+intro('Documents internes','Réservé aux personnes habilitées')+group(data.docs.length?data.docs.map(d=>demo?row('folder',d.title,d.category,'demodoc'):ext('folder',d.title,d.category+' · '+date(d.created_at,{day:'numeric',month:'short'}),url+'document/'+d.id)).join(''):empty('Aucun document disponible.'))+section('Ajouter un PDF',`<div class="card">${form('document',field('Titre','title','text','','required maxlength="140"')+field('Catégorie','category','text','','required maxlength="80"')+field('PDF (950 Ko maximum)','file','file','','required accept="application/pdf"')+btn('Publier le document'))}</div>`)}
 function eventInput(value){if(!value)return '';const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(value)).map(x=>[x.type,x.value]));return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`}
 function composer(){const p=editingPost;const visibility=p?.visibility||'members';return `<div class="compose-head">${backControl('cancel-compose','Annuler',true)}</div>`+intro(p?'Modifier la publication':'Nouvelle actualité',p?'Modifie ton actualité.':'Rédige ton message puis publie-le.')+`<div class="card">${form('post','<p class="muted" data-draft role="status">Brouillon automatique sur cet appareil · 7 jours, hors photo.</p>'+field('Titre','title','text',p?.title||'','required maxlength="140" placeholder="Ex. Assemblée générale"')+textarea('Ton message','body',p?.body||'','required maxlength="10000" placeholder="Que souhaites-tu annoncer ?"')+`<fieldset class="audience"><legend>Qui peut voir cette publication ?</legend><label><input type="radio" name="visibility" value="members" ${visibility==='members'?'checked':''}><span><strong>Membres du club</strong><small>Uniquement dans l’application</small></span></label>${manager()||visibility==='public'?`<label><input type="radio" name="visibility" value="public" ${visibility==='public'?'checked':''}><span><strong>Tout le monde</strong><small>Application et site public</small></span></label>`:''}</fieldset><details class="compose-option" ${p?.event_at?'open':''}><summary>${I('calendar')}<span class="fill">${p?.event_at?'Modifier l’événement':'Ajouter un événement'}</span><span class="muted">Facultatif</span></summary><div class="option-fields">${field('Date et heure (heure de France)','event_at','datetime-local',eventInput(p?.event_at))}${field('Lieu','event_place','text',p?.event_place||'','maxlength="120" placeholder="Ex. Club-house"')}</div></details>${pollEditor(p)}<details class="compose-option" ${p?.has_photo?'open':''}><summary>${I('plus')}<span class="fill">${p?.has_photo?'Gérer la photo':'Ajouter une photo'}</span><span class="muted">Facultatif</span></summary><div class="option-fields">${p?.has_photo?`<p class="muted">La photo actuelle est conservée sans changement.</p><label class="remove-photo"><input type="checkbox" name="remove_photo"> Supprimer la photo actuelle</label>`:''}${field(p?.has_photo?'Remplacer la photo':'Photo (JPEG, PNG ou WebP)','file','file','','accept="image/jpeg,image/png,image/webp"')}</div></details>`+(p?'':notifyOption('Alerter les membres abonnés'))+btn(p?'Enregistrer les modifications':'Publier l’actualité',p?'check':'send')+'<button type="button" data-action="save-draft" class="secondary">Garder le brouillon et quitter</button>')}</div><p class="muted compose-help">${p?'Les réactions et commentaires sont conservés.':'Les membres pourront aimer et commenter ta publication.'}</p>`}
@@ -273,6 +440,7 @@ function archive(){
 }
 function changes(){
  return back()+intro('Nouveautés','APAM · '+VERSION)+group([
+  ['4.5.0','Nouveau style','Accueil, cuve et flotte redessinés. Glisse le doigt sur les graphiques de la cuve pour lire chaque jour.'],
   ['4.4.0','Barre en verre','Nouvelle barre de navigation translucide, avec une pastille qui glisse d’un onglet à l’autre. Les j’aime et les commentaires se mettent à jour à chaque ouverture des actualités.'],
   ['4.3.2','Notifications','Les alertes arrivent à tous les abonnés, même si personne n’ouvre l’application.'],
   ['4.3.1','Plus fluide','Bouton Retour d’Android, annulation d’un plein pendant 24 h, actualités non lues et liens cliquables.'],
@@ -439,7 +607,7 @@ else if(adminTab==='traffic')content=dashboard();
 else if(adminTab==='members'){const stateLabels={pending:'En attente de validation',active:'Actif',suspended:'Suspendu'};const memberCard=m=>{const editable=m.uid!==user.uid&&(user.role==='admin'||!managerRoles.includes(m.role));return `<div class="member-card"><div class="member-head"><span class="avatar">${E(initials(m.name))}</span><div class="member-info"><strong class="member-name">${E(m.name)}</strong><span class="member-email">${E(m.email)}</span><div class="member-meta"><span class="member-role">${E(roles[m.role])}</span><span class="member-state state-${E(m.state)}">${E(stateLabels[m.state])}</span>${m.leaving?'<span class="member-state state-pending">Suppression demandée</span>':''}</div></div></div>${editable&&m.state==='pending'?`<button class="primary" data-action="approve:${E(m.uid)}">${I('check')}<span class="fill">Valider l’inscription</span></button>`:''}${editable?`<details><summary>Modifier le rôle ou l’accès</summary>${form('member',`<input type="hidden" name="uid" value="${E(m.uid)}">`+select('Rôle','role',Object.entries(roles).filter(([r])=>user.role==='admin'||!managerRoles.includes(r)),m.role)+select('Accès','state',[['pending','En attente'],['active','Actif'],['suspended','Suspendu']],m.state)+btn('Enregistrer les modifications')).replaceAll('f-role','f-role-'+E(m.uid)).replaceAll('f-state','f-state-'+E(m.uid))}</details>`:''}</div>`};const pending=members.filter(m=>m.state==='pending'),others=members.filter(m=>m.state!=='pending');const unverified=adminData?.waiting===null?'<p role="alert">Suivi des e-mails indisponible. Actualise la liste.</p>':waiting.length?section('E-mail à confirmer',group(waiting.map(m=>`<div class="member-card"><div class="member-info"><strong class="member-name">${E(m.name||'Nom non renseigné')}</strong><span class="member-email">${E(m.email)}</span><small>${mailOutcome(m)}</small></div></div>`).join(''))+'<p class="muted">Coordonnées déclarées, sans accès. Après vérification du lien, demande au membre de se connecter puis actualise la liste.</p>'):'';
  content=intro('Membres','Inscriptions et droits d’accès')+'<button class="link-btn" data-action="admin:members">Actualiser les inscriptions</button>'+unverified+section('Inscriptions à valider',group(pending.map(memberCard).join('')||empty('Aucune inscription en attente.')))+section('Membres du club',group(others.map(memberCard).join('')||empty('Aucun membre.')))}
 else if(adminTab==='posts'){content=intro('Publications','Modération du fil d’actualités')+`<button class="primary action-card compose-button" data-action="compose">${I('plus')}<span class="fill">Publier une actualité</span>${I('chev')}</button>`+section('Publications existantes',group(data.posts.map(p=>row('news',p.title,p.visibility==='public'?'Public':'Membres','post:'+p.id,`<span class="row-meta status">${p.likes} J’aime</span>`)).join('')||empty('Aucune publication.')))}
-else if(adminTab==='fuel'){content=intro('Carburant','Registre et mouvements exceptionnels')+`<div class="card glass-card hero-card"><p class="eyebrow">Stock théorique</p><div class="number tank-reading">${data.tank.stock_ml==null?'—':fmt(data.tank.stock_ml/1000)} <span>L</span></div></div>`+section('Nouveau mouvement',`<div class="card"><div class="seg">${['purchase','delivery','adjustment'].map(k=>`<button class="${fuelKind===k?'active':''}" data-action="kind:${k}">${E(fuelLabels[k])}</button>`).join('')}</div>${fuelForm(fuelKind==='flight'?'purchase':fuelKind)}</div>`)+section('Achats à régler',group((data.outstanding??data.fuel.filter(f=>f.payment==='pending')).map(f=>`<div class="row row-action"><div class="fill"><strong>${E(f.buyer)} · ${E(f.reg)}</strong><small>${fmt(-f.delta_ml/1000)} L · ${fmt(f.price_cents/100)} €</small></div><button class="secondary" data-action="settle:${E(f.id)}">Marquer réglé</button></div>`).join('')||empty('Aucun achat en attente.')))+section('Derniers mouvements',fuelRows(data.fuel))+`<button class="secondary section" data-action="exportfuel">${I('download')} Exporter les mouvements affichés (CSV)</button>`}
+else if(adminTab==='fuel'){content=intro('Carburant','Registre et mouvements exceptionnels')+stockCard()+section('Nouveau mouvement',`<div class="card"><div class="seg">${['purchase','delivery','adjustment'].map(k=>`<button class="${fuelKind===k?'active':''}" data-action="kind:${k}">${E(fuelLabels[k])}</button>`).join('')}</div>${fuelForm(fuelKind==='flight'?'purchase':fuelKind)}</div>`)+section('Achats à régler',group((data.outstanding??data.fuel.filter(f=>f.payment==='pending')).map(f=>`<div class="row row-action"><div class="fill"><strong>${E(f.buyer)} · ${E(f.reg)}</strong><small>${fmt(-f.delta_ml/1000)} L · ${fmt(f.price_cents/100)} €</small></div><button class="secondary" data-action="settle:${E(f.id)}">Marquer réglé</button></div>`).join('')||empty('Aucun achat en attente.')))+section('Derniers mouvements',fuelRows(data.fuel))+`<button class="secondary section" data-action="exportfuel">${I('download')} Exporter les mouvements affichés (CSV)</button>`}
 else if(adminTab==='fleet'){content=intro('Flotte','Mise à jour des indisponibilités déclarées')+data.aircraft.map(a=>`<div class="card"><h2>${E(a.reg)} · ${E(a.model)}</h2><p class="muted">${E(fleetStatus(a)[0])}</p><div class="section">${form('fleet',`<input type="hidden" name="reg" value="${E(a.reg)}">`+select('Statut','status',[['unknown','Non renseigné'],['clear','Aucune indisponibilité signalée'],['unavailable','Indisponible']],a.status)+textarea('Motif / note','note',a.note,'maxlength="500"')+notifyOption('Alerter les abonnés si le statut change')+btn('Mettre à jour')).replaceAll('f-status','f-status-'+a.reg).replaceAll('f-note','f-note-'+a.reg)}</div></div>`).join('')}
 else if(adminTab==='docs'){content=intro('Documents','Espace interne restreint')+group(data.docs.map(d=>`<div class="row row-action"><span class="symbol">${I('folder')}</span><div class="fill"><strong>${E(d.title)}</strong><small>${E(d.category)}</small></div><button class="secondary danger" data-action="hidedoc:${E(d.id)}">Masquer</button></div>`).join('')||empty('Aucun document.'))+section('Ajouter',`<div class="card">${form('document',field('Titre','title','text','','required maxlength="140"')+field('Catégorie','category','text','','required maxlength="80"')+field('PDF (950 Ko maximum)','file','file','','required accept="application/pdf"')+btn('Publier'))}</div>`)}
 else if(adminTab==='settings'){content=intro('Paramètres','Coordonnées et informations du site')+section('Contacts utiles',`<div class="card">${form('contacts',textarea('Une ligne par contact : intitulé | coordonnées','contacts',data.contacts.map(c=>c.title+' | '+c.detail).join('\n'),'rows="6"')+btn('Enregistrer les contacts'))}</div>`)+section('Brouillons du bureau',`<div class="card"><p class="notice">Ces textes sont réservés aux gestionnaires. Ils ne modifient pas le site public.</p>${form('site',textarea('Contact','contact',adminData?.site?.contact||'','maxlength="500"')+textarea('Tarifs','tarifs',adminData?.site?.tarifs||'','maxlength="3000"')+btn('Enregistrer'))}</div>`)}
@@ -447,7 +615,7 @@ else{content=intro('Historique','100 dernières opérations administratives')+gr
 return `<div class="admin-shell"><aside class="admin-menu" aria-label="Administration"><div class="admin-brand">${clubLogo()}<span>Administration</span></div><button data-action="exit-admin">${I('back')} Espace membres</button>${Object.entries(adminSections).filter(([k])=>k!=='report'||isOfficer()).map(([k,[l,i]])=>`<button data-action="admin:${k}" class="${k===adminTab?'active':''}" ${k===adminTab?'aria-current="page"':''}>${I(i)} ${E(l)}</button>`).join('')}</aside><main class="admin-main" id="main"><div class="admin-mobile-nav">${backControl(adminTab==='overview'?'exit-admin':'admin:overview',adminTab==='overview'?'Retour · Compte':'Retour · Gestion du club')}${clubLogo()}</div>${content}</main></div>`}
 function theme(){try{const t=localStorage.getItem('apam-v4-theme');return ['system','light','dark'].includes(t)?t:'light'}catch{return 'light'}}
 const systemDark=typeof matchMedia==='function'?matchMedia('(prefers-color-scheme: dark)'):null;
-function updateThemeColor(t){const dark=t==='dark'||(t==='system'&&systemDark?.matches);document.querySelector('meta[name="theme-color"]')?.setAttribute('content',dark?'#0C0C0E':'#F7F6F2')}
+function updateThemeColor(t){const dark=t==='dark'||(t==='system'&&systemDark?.matches);document.querySelector('meta[name="theme-color"]')?.setAttribute('content',dark?'#000000':'#F2F2F7')}
 function applyTheme(t){document.documentElement.dataset.theme=t;updateThemeColor(t);try{localStorage.setItem('apam-v4-theme',t)}catch{}}
 applyTheme(theme());systemDark?.addEventListener?.('change',()=>updateThemeColor(theme()));
 // Short touch feedback when supported by the browser; no dependency on a
@@ -575,8 +743,8 @@ function moveLens(){
  void lens.offsetWidth;
  lens.classList.add('moving');lens.style.setProperty('--i',to);
 }
-function draw(scroll){undrawn=false;const y=window.scrollY;if(!user){app.innerHTML=offline&&localProfile?localFlight():login();updateResend();return}if(user.state!=='active'){app.innerHTML=`<main class="login">${intro('Compte en attente','Le bureau doit activer ton accès.')}${installLink()}<p class="notice">Adresse vérifiée. Ta demande est enregistrée et visible du bureau. Après validation, reconnecte-toi pour ouvrir ton espace. Inutile de demander un autre lien.</p><button class="primary" data-action="reload">${I('refresh')} Vérifier mon accès</button><button class="secondary" data-action="logout">Se déconnecter</button></main>`;return}if(!data){app.innerHTML=`<main class="login">${intro('Connexion au club','Les données ne sont pas disponibles.')}<p class="notice error">${E(error||'Vérifie ta connexion.')}</p><button class="primary" data-action="reload">${I('refresh')} Réessayer</button><button class="secondary" data-action="logout">Se déconnecter</button></main>`;return}const inAdmin=detail==='admin'&&manager();app.innerHTML=`<a class="skip" href="#main">Aller au contenu</a>${demo?'<div class="demo-tag">Démonstration locale · Aucune donnée réelle</div>':''}<div class="shell${inAdmin?' admin-mode':''}">${pilot?'<div class="offline" role="status">Vérification administrateur · Lecture seule</div>':''}${offline?'<div class="offline" role="status">Hors ligne · Stock non actualisé. Seuls les avitaillements sont enregistrés sur cet appareil.</div>':''}${inAdmin?admin():`<main id="main" class="content${tab==='account'?' account-page':''}" data-page="${E(detail||tab)}">${detail?details():({home,news,club,account}[tab])()}</main><nav class="tabbar${detail==='compose'?' hidden':''}" aria-label="Navigation principale"><div class="desktop-brand">${clubLogo()}<div>APAM<small>Espace membres</small></div></div><div class="tabbar-glass" data-selected="${tab}"><i class="tab-lens" aria-hidden="true"></i>${Object.entries(nav).map(([k,[l,i]])=>`<button type="button" data-action="${k}" class="${k===tab?'active':''}" ${k===tab?'aria-current="page"':''}><span class="nav-icon">${I(i)}</span><span>${l}</span></button>`).join('')}</div></nav>`}</div>`;if(scroll)app.querySelector('main')?.classList?.add('arrive');
- fitTank();
+function draw(scroll){undrawn=false;const y=window.scrollY;if(!user){app.innerHTML=offline&&localProfile?localFlight():login();updateResend();return}if(user.state!=='active'){app.innerHTML=`<main class="login">${intro('Compte en attente','Le bureau doit activer ton accès.')}${installLink()}<p class="notice">Adresse vérifiée. Ta demande est enregistrée et visible du bureau. Après validation, reconnecte-toi pour ouvrir ton espace. Inutile de demander un autre lien.</p><button class="primary" data-action="reload">${I('refresh')} Vérifier mon accès</button><button class="secondary" data-action="logout">Se déconnecter</button></main>`;return}if(!data){app.innerHTML=`<main class="login">${intro('Connexion au club','Les données ne sont pas disponibles.')}<p class="notice error">${E(error||'Vérifie ta connexion.')}</p><button class="primary" data-action="reload">${I('refresh')} Réessayer</button><button class="secondary" data-action="logout">Se déconnecter</button></main>`;return}const inAdmin=detail==='admin'&&manager();app.innerHTML=`<a class="skip" href="#main">Aller au contenu</a>${demo?'<div class="demo-tag">Démonstration locale · Aucune donnée réelle</div>':''}<div class="shell${inAdmin?' admin-mode':''}">${pilot?'<div class="offline" role="status">Vérification administrateur · Lecture seule</div>':''}${offline?'<div class="offline" role="status">Hors ligne · Stock non actualisé. Seuls les avitaillements sont enregistrés sur cet appareil.</div>':''}${inAdmin?admin():`<div class="topbar" aria-hidden="true"><span></span></div><main id="main" class="content${tab==='account'?' account-page':''}" data-page="${E(detail||tab)}">${detail?details():({home,news,club,account}[tab])()}</main><nav class="tabbar${detail==='compose'?' hidden':''}" aria-label="Navigation principale"><div class="desktop-brand">${clubLogo()}<div>APAM<small>Espace membres</small></div></div><div class="tabbar-glass" data-selected="${tab}"><i class="tab-lens" aria-hidden="true"></i>${Object.entries(nav).map(([k,[l,i]])=>`<button type="button" data-action="${k}" class="${k===tab?'active':''}" ${k===tab?'aria-current="page"':''}><span class="nav-icon">${I(i)}</span><span>${l}</span></button>`).join('')}</div></nav>`}</div>`;if(scroll)app.querySelector('main')?.classList?.add('arrive');
+ fitTank();paintCharts();watchTitle();
  if(detail==='compose')restoreDraft();
  moveLens();showUpdates();showUnread();updateFuelNotice();if(inAdmin)app.querySelector('.shell').classList.add('wide');if(scroll)window.scrollTo(0,0);else window.scrollTo(0,y)}
 function toast(s,kind='info'){document.querySelector('.toast')?.remove();const el=document.createElement('div');el.className='toast toast-'+kind;el.setAttribute('role',kind==='error'?'alert':'status');el.innerHTML=I(kind==='success'?'check':kind==='error'?'info':'info')+'<span>'+E(s)+'</span>';document.body.append(el);clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>el.remove(),kind==='error'?7000:2600)}
