@@ -176,13 +176,13 @@ test('Revue design : contraste des textes secondaires et actions principales opa
  assert.match(css,/\.actions button\.liked svg \{ animation:apam-like-pop \.18s ease-out; \}/);
 });
 
-test('Compte 4.2.3 affiche Notifications en premier sur chaque origine stable',async()=>{
+test('Compte 4.3.1 affiche Notifications en premier sur chaque origine stable',async()=>{
  const fixture=await demoApi('data'),current=await demoApi('me');
  for(const hostname of ['apam-v4-preview.pages.dev','apam-v4-production.pages.dev','www.aeroclubapam.fr','aeroclubapam.fr']){
   const ctx=vm.createContext({document:{querySelector:()=>({addEventListener(){},setAttribute(){}}),documentElement:{dataset:{}},addEventListener(){}},location:{hostname},window:{matchMedia:()=>({matches:false})},localStorage:{getItem:()=>null},I:()=>'',fixture,current,Intl,Date,URLSearchParams});
   vm.runInContext(source,ctx);
   const html=vm.runInContext("pilot=false;user=current.user;data=fixture;tab='account';account()",ctx);
-  assert.match(html,/data-action="push".*Notifications.*data-action="appearance".*Version 4\.2\.3/s);
+  assert.match(html,/data-action="push".*Notifications.*data-action="appearance".*Version 4\.3\.1/s);
  }
 });
 test('Inscription et renvoi sans promesse de livraison',()=>{
@@ -209,4 +209,39 @@ test('Mise à jour depuis une URL déjà versionnée avec un ancien écran en ca
  calls.length=0;h.context.location.search='?_v=old';h.context.location.hash='';
  await h.run('updateApp()');
  assert.deepEqual(calls,['/mon-compte.html?_v=future#account']);
+});
+test('Reprise après interruption sans confirmation fictive et délai lié à la bonne adresse',()=>{
+ const h=harness();
+ h.run("loginEmail='Test@example.invalid';loginMode='register';resumeAuth({status:503})");
+ assert.equal(h.run('loginMode'),'login');
+ assert.match(h.run('login()'),/Réponse non reçue/);
+ h.run("resumeAuth({code:'verify_required',verificationSent:true,retryAfter:43,message:'Demande acceptée'})");
+ assert.equal(h.run("resendEmail"),'test@example.invalid');
+ assert.ok(h.run('resendUntil>Date.now()'));
+ assert.equal(h.run('loginMode'),'verify');
+ assert.match(h.run("login()"),/Demande acceptée/);
+ h.run("resumeAuth({code:'verify_required',verificationSent:false,message:'Envoi non confirmé'})");
+ assert.equal(h.run('loginMode'),'verifyFailed');
+ assert.doesNotMatch(h.run('login()'),/Demande acceptée/);
+});
+test('Même version dans la PWA, la page, le diagnostic et le générateur de version',()=>{
+ const version=source.match(/const VERSION='([0-9.]+)'/)[1];
+ for(const [file,prefix] of [['mon-compte.html','APP_VERSION='],['functions/api/v4/[[route]].js','version:'],['scripts/release.js','version:']]){
+  assert.ok(fs.readFileSync(new URL('../'+file,import.meta.url),'utf8').includes(prefix+"'"+version+"'"),file);
+ }
+});
+test('Publications : liens sûrs, texte hostile jamais interprété',()=>{
+ const h=harness(),f=t=>h.run('linked('+JSON.stringify(t)+')');
+ assert.match(f('Voir https://aeroclubapam.fr/a?b=1&c=2.'),/href="https:\/\/aeroclubapam\.fr\/a\?b=1&amp;c=2" target="_blank" rel="noopener noreferrer">[^<]+<\/a>\./);
+ assert.match(f('Tél 02 33 24 21 52'),/href="tel:0233242152"/);
+ assert.match(f('a@b.fr'),/href="mailto:a@b\.fr"/);
+ for(const t of ['<img src=x onerror=alert(1)>','https://x.fr/"onclick="alert(1)','javascript:alert(1)','https://x.fr/<script>'])
+  assert.doesNotMatch(f(t),/<img|<script|" ?onclick="alert|href="javascript/);
+ assert.equal(f('Réf 123402332421529'),'Réf 123402332421529');
+});
+test('Zéro litre sans signe moins et alerte de quantité inhabituelle',()=>{
+ const h=harness();
+ assert.equal(h.run('litres(-0)'),'0 L');
+ assert.equal(h.run("unusual({kind:'flight',reg:'F-GHKE',litres:450})"),true);
+ assert.equal(h.run("unusual({kind:'flight',reg:'F-GHKE',litres:95})"),false);
 });

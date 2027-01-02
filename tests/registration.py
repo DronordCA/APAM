@@ -7,6 +7,7 @@ calls=[]
 errors=[]
 member=dict(name='Essai',email=address,uid='test',state='pending',role='member')
 state='new'
+empty=dict(aircraft=[],tank=dict(stock_ml=None),posts=[],fuel=[],contacts=[])
 def intercept(r):
  if not r.request.url.startswith(origin+'/'):return r.abort()
  path=r.request.url[len(origin)+1:].split('?')[0]
@@ -14,10 +15,10 @@ def intercept(r):
  if not path.startswith('api/v4/'):return r.abort()
  endpoint=path[7:]
  calls.append(endpoint)
- if endpoint=='me':
-  if state in ('pending','active'):return r.fulfill(json={'user':member})
+ if endpoint in ('me','start'):
+  if state in ('pending','active'):return r.fulfill(json={'user':member,'data':empty if state=='active' else None})
   return r.fulfill(status=401,json={'error':'Session expirée.'})
- if endpoint=='data':return r.fulfill(json=dict(aircraft=[],tank=dict(stock_ml=None),posts=[],fuel=[],contacts=[]))
+ if endpoint=='data':return r.fulfill(json=empty)
  if endpoint=='register':return r.fulfill(json=dict(message='Demande acceptée par Firebase.',verificationSent=True,retryAfter=60))
  if endpoint=='login':
   if state=='new':return r.fulfill(status=403,json=dict(code='verify_required',error='Adresse à vérifier.'))

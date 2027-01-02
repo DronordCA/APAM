@@ -3,6 +3,7 @@ import json, os, subprocess
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 fixtures=json.loads(subprocess.check_output(['node','--input-type=module','-e',"""import {demoApi} from './assets/apam-v4/demo.js';console.log(JSON.stringify({me:await demoApi('me'),data:await demoApi('data'),admin:await demoApi('admin')}))"""]))
+def fixture(name):return {**fixtures['me'],'data':fixtures['data']} if name=='start' else fixtures.get(name,{})
 days=['2026-12-%02d'%i for i in range(1,31)]
 fixtures['traffic']={'days':days,'rows':[dict(day=days[i],page='index',views=i+1) for i in range(30)]+[dict(day=days[-1],page='contact',views=5)]}
 origin='https://apam-v4-preview.pages.dev'
@@ -15,7 +16,7 @@ def intercept(route):
   views.append((req.headers,req.post_data))
   return route.fulfill(json={'ok':True})
  if name.startswith('api/v4/'):
-  return route.fulfill(json=fixtures.get(name[7:],{}))
+  return route.fulfill(json=fixture(name[7:]))
  if name.startswith('contact'):
   return route.fulfill(content_type='text/html',body='<script src="/assets/views.js"></script>')
  if name=='mon-compte.html' or name in ('assets/views.js','assets/apam-v4/app.js','assets/apam-v4/icons.js','assets/apam-v4/app.css','release.json'):

@@ -3,13 +3,14 @@ import json, os, threading, subprocess
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from playwright.sync_api import sync_playwright
 fixtures=json.loads(subprocess.check_output(['node','--input-type=module','-e',"""import {demoApi} from './assets/apam-v4/demo.js';console.log(JSON.stringify({me:await demoApi('me'),data:await demoApi('data')}))"""]))
+def fixture(name):return {**fixtures['me'],'data':fixtures['data']} if name=='start' else fixtures.get(name,{})
 attempts=[];posts=[]
 class Handler(SimpleHTTPRequestHandler):
  def log_message(self,*args):pass
  def reply(self,body):
   self.send_response(200);self.send_header('Content-Type','application/json');self.end_headers();self.wfile.write(json.dumps(body).encode())
  def do_GET(self):
-  if self.path.startswith('/api/v4/'):return self.reply(fixtures[self.path.split('/')[-1]])
+  if self.path.startswith('/api/v4/'):return self.reply(fixture(self.path.split('/')[-1]))
   if self.path.startswith('/release.json'):return self.reply({'release':'future'})
   super().do_GET()
  def do_POST(self):
@@ -59,7 +60,7 @@ with sync_playwright() as p:
  page.fill('[name=title]','Réunion');page.fill('[name=body]','Essai sans réseau')
  ctx.set_offline(True);page.wait_for_function('!navigator.onLine')
  page.click('form[data-form=post] button.primary')
- page.get_by_text('Votre texte est conservé',exact=False).wait_for()
+ page.get_by_text('Ton texte est conservé',exact=False).wait_for()
  assert not posts
  ctx.set_offline(False);page.wait_for_function('navigator.onLine')
  page.click('form[data-form=post] button.primary')

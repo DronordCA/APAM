@@ -12,7 +12,8 @@ const drain=async()=>call('push/drain','admin2',{});
 test('Accès, consentement, limitation des destinations et clés de test',async()=>{
  assert.equal((await call('push/state','pending',{})).status,403);
  assert.equal((await call('push/state',null,{})).status,401);
- assert.equal((await call('push/drain','member',{})).status,403);
+ assert.equal((await call('push/drain','pending',{})).status,403);
+ assert.equal((await call('push/drain','member',{})).status,200);
  const state=(await call('push/state','member',{})).body;
  assert.equal(state.enabled,false);assert.equal(state.publicKey.length,87);
  assert.equal(state.privateKey,undefined);

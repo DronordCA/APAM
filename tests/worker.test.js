@@ -10,26 +10,44 @@ test('API, release.json, requêtes POST et sites externes jamais interceptés',(
 test('APAM Test : message générique et destination interne imposée',async()=>{
  const shown=[],opened=[];
  context.self.registration={showNotification:(title,options)=>shown.push({title,...options})};
+ context.self.clients.matchAll=async()=>[];
  context.self.clients.openWindow=url=>opened.push(url);
  const e={data:{json:()=>({kind:'fleet',text:'Donnée privée',url:'https://example.org'})},waitUntil:()=>{}};
  handlers.push(e);assert.equal(shown.length,0);
  context.self.location.origin='https://apam-v4-preview.pages.dev';
  handlers.push(e);assert.equal(shown.length,1);assert.doesNotMatch(JSON.stringify(shown),/privée|example.org/);
- handlers.notificationclick({notification:{...shown[0],close(){}},waitUntil:()=>{}});
+ await event('notificationclick',{notification:{...shown[0],close(){}}});
  assert.deepEqual(opened,['/mon-compte.html#fleet']);
  context.self.location.origin='https://aeroclubapam.fr';handlers.push(e);assert.equal(shown[1].title,'APAM');
  context.self.location.origin='https://apam-v4-production.pages.dev';handlers.push(e);assert.equal(shown[2].title,'APAM');
 });
-test('Inscription avec nom déclaré, sans URL externe ni e-mail, ouvre la gestion des membres',()=>{
+test('Inscription avec nom déclaré, sans URL externe ni e-mail, ouvre la gestion des membres',async()=>{
  const shown=[],opened=[];
  context.self.location.origin='https://apam-v4-preview.pages.dev';
  context.self.registration={showNotification:(title,options)=>shown.push(options)};
+ context.self.clients.matchAll=async()=>[];
  context.self.clients.openWindow=url=>opened.push(url);
  for(const applicant of ['Alex Dupont','alex@example.invalid']){
   handlers.push({data:{json:()=>({kind:'registration',applicant,url:'https://example.invalid'})},waitUntil(){}});
  }
  assert.match(shown[0].body,/Alex Dupont a demandé/);
  assert.doesNotMatch(JSON.stringify(shown),/example.invalid/);
- handlers.notificationclick({notification:{...shown[0],close(){}},waitUntil(){}});
+ await event('notificationclick',{notification:{...shown[0],close(){}}});
  assert.deepEqual(opened,['/mon-compte.html#members']);
+});
+test('Notification touchée avec l’application ouverte : réutilise la fenêtre',async()=>{
+ const sent=[],opened=[];let focused=0;
+ context.self.clients.matchAll=async()=>[{url:'https://apam-v4-preview.pages.dev/mon-compte.html',focus:async()=>focused++,postMessage:m=>sent.push(m.hash)}];
+ context.self.clients.openWindow=url=>opened.push(url);
+ await event('notificationclick',{notification:{data:{kind:'news'},close(){}}});
+ assert.deepEqual(sent,['#news']);assert.equal(focused,1);assert.deepEqual(opened,[]);
+});
+test('Réseau très lent : la copie locale s’ouvre sans attendre',async()=>{
+ context.setTimeout=setTimeout;context.Promise=Promise;
+ const was=[context.fetch,context.caches.match];
+ context.fetch=()=>new Promise(()=>{});context.caches.match=async()=>new Response('copie');
+ let answer;const request={method:'GET',mode:'navigate',url:context.self.location.origin+'/mon-compte.html'};
+ handlers.fetch({request,respondWith:p=>answer=p});
+ assert.equal(await (await answer).text(),'copie');
+ [context.fetch,context.caches.match]=was;
 });

@@ -1,5 +1,5 @@
 import {enabled as mailEnabled,sendNotice,history as mailHistory,inspect as inspectMail} from '../../../server/mail.js';
-import {handlePush,enqueue,notifyRegistration} from '../../../server/push.js';
+import {handlePush,enqueue,notifyRegistration,deliver} from '../../../server/push.js';
 import {verifyProductionFirebase,PROD_ID} from '../../../scripts/verify-production-firebase.js';
 // Cloudflare Pages Functions + D1. No legacy PIN, anonymous Firebase or browser database access.
 const roles=['member','instructor','staff','admin2','president','admin'];
@@ -29,7 +29,7 @@ const run=async(db,sql,...args)=>db.prepare(sql).bind(...args).run();
 const stmt=(db,sql,...args)=>db.prepare(sql).bind(...args);
 const audit=(db,u,action,target,detail='')=>stmt(db,'INSERT INTO audit(actor,action,target,detail) VALUES(?,?,?,?)',u.uid,action,target,detail);
 async function body(req){const size=Number(req.headers.get('Content-Length')||0);if(size>1500000)fail(413,'Fichier trop volumineux.');if(!req.headers.get('Content-Type')?.startsWith('application/json'))fail(415,'JSON requis.');const t=await req.text();if(t.length>1500000)fail(413,'Fichier trop volumineux.');try{const b=JSON.parse(t);if(!b||typeof b!=='object'||Array.isArray(b))throw Error();return b}catch{fail(400,'Requête invalide.')}}
-async function rate(db,key,max,seconds){const bucket=Math.floor(now()/seconds);const row=await db.prepare('INSERT INTO rate_limits(key,bucket,count) VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN bucket=excluded.bucket THEN count+1 ELSE 1 END,bucket=excluded.bucket RETURNING count').bind(key,bucket).first();if(row.count>max)fail(429,'Trop de tentatives. Réessayez plus tard.');}
+async function rate(db,key,max,seconds){const bucket=Math.floor(now()/seconds);const row=await db.prepare('INSERT INTO rate_limits(key,bucket,count) VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN bucket=excluded.bucket THEN count+1 ELSE 1 END,bucket=excluded.bucket RETURNING count').bind(key,bucket).first();if(row.count>max)fail(429,'Trop de tentatives. Réessaie plus tard.');}
 // Existing, individually identified account only. Never create a new
 // member or upgrade rights from a login, name or declared email address.
 const knownAccountFingerprint='f25b2e6b5273c94174d019920a013d8e6fa5cef2e863a4a823d9ce36f3016ce0';
@@ -49,7 +49,7 @@ async function knownMemberLogin(db,uid,email){
        ORDER BY id DESC LIMIT 1)='president:active:identity-confirmed'))`,digest,now()+sessionTTL,uid,email)
  ]);
  const member=await first(db,'SELECT m.* FROM members m JOIN sessions s ON m.uid=s.uid WHERE s.hash=? AND s.expires>?',digest,now());
- if(!member)fail(403,'Accès non autorisé. Contactez le bureau.');
+ if(!member)fail(403,'Accès non autorisé. Contacte le bureau.');
  return json({user:memberView(member)},200,{'Set-Cookie':cookie(token)});
 }
 const registrationTable=db=>stmt(db,`CREATE TABLE IF NOT EXISTS registration_waiting(
@@ -80,6 +80,22 @@ async function waitingList(db){
    (SELECT 1 FROM members m WHERE m.uid=w.uid OR m.email=w.email COLLATE NOCASE) ORDER BY w.seen DESC LIMIT 100`);
  }catch{return null}
 }
+// Only after password authentication and Firebase identity lookup.
+// Reconstruct the previous attempt without keeping credentials or resending mail.
+async function resumeVerification(db,email,uid){
+ const key='verify:'+await hash(email);
+ const last=await first(db,'SELECT bucket FROM rate_limits WHERE key=?',key);
+ const retryAfter=Math.max(0,Math.min(60,(last?.bucket||0)+60-now()));
+ let previous;
+ try{
+  if(await first(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='registration_mail'"))
+   previous=await first(db,'SELECT outcome,attempted FROM registration_mail WHERE uid=?',uid);
+ }catch{ /* Missing history cannot grant access or trigger a send. */ }
+ const recent=previous?.outcome==='accepted'&&previous.attempted>=now()-300&&previous.attempted>=last?.bucket;
+ const error=recent?'Ton e-mail de vérification est parti. Vérifie aussi tes spams. Aucun nouvel e-mail demandé.':
+ 'Adresse à vérifier. Si le lien est déjà arrivé, ouvre-le puis reconnecte-toi. Sinon, demande un renvoi.';
+ return json({code:'verify_required',error,retryAfter,verificationSent:recent},403);
+}
 async function verification(db,env,idToken,email,created,uid){
  const record=async outcome=>{
   try{
@@ -89,10 +105,11 @@ async function verification(db,env,idToken,email,created,uid){
   }catch{console.warn('APAM mail tracking unavailable')}
  };
  const prefix=created?'Compte créé. ':'';
+ let reserved=false;
  const pending=async(reason,message)=>{
   await record(reason);
   console.warn('APAM verification',reason);
-  return json({verificationSent:false,message:prefix+message});
+  return json({verificationSent:false,retryAfter:reserved?60:0,message:prefix+message});
  };
  try{
   if(!idToken)return pending('token','Envoi non confirmé. Utilise le renvoi avec tes identifiants.');
@@ -103,17 +120,18 @@ async function verification(db,env,idToken,email,created,uid){
    const retryAfter=Math.max(1,(last?.bucket??now())+60-now());
    return json({verificationSent:false,retryAfter,message:prefix+'Demande récente. Aucun nouvel envoi. Réessaie dans '+retryAfter+' s.'});
   }
+  reserved=true;
   const result=await firebase(env,'sendOobCode',{requestType:'VERIFY_EMAIL',idToken});
   if(result?.email?.toLowerCase()!==email)return pending('unexpected_response','Envoi non confirmé. Vérifie ta boîte mail avant de réessayer dans une minute.');
   await record('accepted');
-  return json({verificationSent:true,retryAfter:60,message:prefix+'Demande acceptée par Firebase. La réception dans ta boîte mail reste à confirmer.'});
+  return json({verificationSent:true,retryAfter:60,message:prefix+'E-mail de vérification envoyé. Il peut mettre quelques minutes à arriver.'});
  }catch(e){
   if(e.status===429)return pending('limited','Le service limite les envois. Réessaie plus tard ou contacte le bureau.');
   return pending(e.status===400?'refused':'unconfirmed',e.status===400?'Le service a refusé l’envoi. Réessaie plus tard ou contacte le bureau.':'Envoi non confirmé. Vérifie ta boîte mail avant de réessayer dans une minute.');
  }
 }
-async function firebase(env,action,data){if(!env.FIREBASE_API_KEY)fail(503,'Authentification non configurée.');const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:'+action+'?key='+encodeURIComponent(env.FIREBASE_API_KEY),{method:'POST',redirect:'manual',signal:AbortSignal.timeout(7000),headers:{'Content-Type':'application/json','X-Firebase-Locale':'fr'},body:JSON.stringify(data)}).catch(()=>fail(503,'Le service de connexion ne répond pas. Réessayez dans un instant.'));if(r.status>=300&&r.status<400)fail(503,'Redirection du service de connexion refusée.');const j=await r.json().catch(()=>fail(503,'Réponse du service de connexion indisponible.'));if(!r.ok){if(r.status===429||/^(TOO_MANY_ATTEMPTS_TRY_LATER|QUOTA_EXCEEDED)/.test(j?.error?.message||''))fail(429,'Limite de demandes atteinte. Réessaie plus tard.');if(action==='signUp'&&r.status===400)fail(400,'Création impossible. Vérifie tes informations. Si tu as déjà créé ton accès, connecte-toi ou demande un renvoi du lien.');if(env.APAM_ENV==='preview'&&['INVALID_LOGIN_CREDENTIALS','INVALID_PASSWORD','EMAIL_NOT_FOUND'].includes(j.error?.message))fail(400,'Vérifiez vos identifiants APAM Test. Les comptes du site officiel sont séparés.');if(r.status>=500)fail(503,'Authentification temporairement indisponible.');fail(400,'Impossible de terminer cette demande. Vérifiez vos informations ou réessayez plus tard.')}return j}
-async function auth(req,db,allowPending=false){const token=getToken(req);if(!/^[a-f0-9]{64}$/.test(token))fail(401,'Connectez-vous.');const u=await first(db,'SELECT m.uid,m.email,m.name,m.role,m.state FROM sessions s JOIN members m ON m.uid=s.uid WHERE s.hash=? AND s.expires>?',await hash(token),now());if(!u)fail(401,'Session expirée.');if(!allowPending&&u.state!=='active')fail(403,'Compte non actif.');return u}
+async function firebase(env,action,data){if(!env.FIREBASE_API_KEY)fail(503,'Authentification non configurée.');const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:'+action+'?key='+encodeURIComponent(env.FIREBASE_API_KEY),{method:'POST',redirect:'manual',signal:AbortSignal.timeout(7000),headers:{'Content-Type':'application/json','X-Firebase-Locale':'fr'},body:JSON.stringify(data)}).catch(()=>fail(503,'Le service de connexion ne répond pas. Réessaie dans un instant.'));if(r.status>=300&&r.status<400)fail(503,'Redirection du service de connexion refusée.');const j=await r.json().catch(()=>fail(503,'Réponse du service de connexion indisponible.'));if(!r.ok){if(r.status===429||/^(TOO_MANY_ATTEMPTS_TRY_LATER|QUOTA_EXCEEDED)/.test(j?.error?.message||''))fail(429,'Limite de demandes atteinte. Réessaie plus tard.');if(action==='signUp'&&r.status===400)fail(400,'Création impossible. Vérifie tes informations. Si tu as déjà créé ton accès, connecte-toi ou demande un renvoi du lien.');if(env.APAM_ENV==='preview'&&['INVALID_LOGIN_CREDENTIALS','INVALID_PASSWORD','EMAIL_NOT_FOUND'].includes(j.error?.message))fail(400,'Vérifie tes identifiants APAM Test. Les comptes du site officiel sont séparés.');if(r.status>=500)fail(503,'Authentification temporairement indisponible.');fail(400,'Impossible de terminer cette demande. Vérifie tes informations ou réessaie plus tard.')}return j}
+async function auth(req,db,allowPending=false){const token=getToken(req);if(!/^[a-f0-9]{64}$/.test(token))fail(401,'Connecte-toi.');const u=await first(db,'SELECT m.uid,m.email,m.name,m.role,m.state FROM sessions s JOIN members m ON m.uid=s.uid WHERE s.hash=? AND s.expires>?',await hash(token),now());if(!u)fail(401,'Session expirée.');if(!allowPending&&u.state!=='active')fail(403,'Compte non actif.');return u}
 const memberView=u=>({uid:u.uid,name:u.name,email:u.email,role:u.role,state:u.state});
 // Tables are additive. A read-only member visit never needs to migrate the database.
 const hasTable=(db,name)=>first(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",name);
@@ -128,7 +146,7 @@ async function prepareClub(db){
 }
 function pollInput(raw){
  if(raw==null)return null;
- if(!Array.isArray(raw.options)||raw.options.length<2||raw.options.length>5)fail(400,'Proposez de deux à cinq réponses.');
+ if(!Array.isArray(raw.options)||raw.options.length<2||raw.options.length>5)fail(400,'Propose de deux à cinq réponses.');
  const options=raw.options.map(x=>str(x,80));
  if(new Set(options.map(x=>x.normalize().toLowerCase())).size!==options.length)fail(400,'Chaque réponse doit être différente.');
  return JSON.stringify({question:str(raw.question,180),options});
@@ -163,12 +181,12 @@ async function answer(db,u,b){
    SELECT p.id,?,'poll',? FROM posts p JOIN club_polls c ON c.post=p.id
    WHERE p.id=? AND p.hidden=0 AND c.closed=0 AND ?<json_array_length(c.spec,'$.options')
    ON CONFLICT(post,uid,kind) DO UPDATE SET choice=excluded.choice RETURNING post`,u.uid,b.choice,key,b.choice);
-  if(!accepted)fail(409,'Vote indisponible. Actualisez la publication.');
+  if(!accepted)fail(409,'Vote indisponible. Actualise la publication.');
  }else if(b.kind==='event'&&typeof b.join==='boolean'){
   if(!b.join)await run(db,"DELETE FROM club_answers WHERE uid=? AND post=? AND kind='event'",u.uid,key);
   else if(!await first(db,`INSERT INTO club_answers(post,uid,kind,choice) SELECT id,?,'event',1 FROM posts
    WHERE id=? AND hidden=0 AND event_at=? AND event_at>?
-   ON CONFLICT(post,uid,kind) DO UPDATE SET choice=1 RETURNING post`,u.uid,key,str(b.event_at,35),new Date().toISOString()))fail(409,'Événement passé ou modifié. Actualisez la publication.');
+   ON CONFLICT(post,uid,kind) DO UPDATE SET choice=1 RETURNING post`,u.uid,key,str(b.event_at,35),new Date().toISOString()))fail(409,'Événement passé ou modifié. Actualise la publication.');
  }else fail(400,'Action invalide.');
  return json({ok:true});
 }
@@ -178,6 +196,9 @@ function monthStart(month,offset=0){
  const hour=Number(new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',hour:'numeric',hourCycle:'h23'}).formatToParts(t).find(p=>p.type==='hour').value);
  return new Date(t-hour*3600000).toISOString();
 }
+// Seule une annulation est une régularisation rattachée à un avion.
+const cancelRow="kind='adjustment' AND reg<>''";
+const netKind=`CASE WHEN ${cancelRow} THEN 'flight' ELSE kind END`,netCount=`CASE WHEN ${cancelRow} THEN -1 ELSE 1 END`;
 async function clubReport(db,u,month,today){
  checkRole(u,['admin','president']);
  if(!/^20\d\d-(0[1-9]|1[0-2])$/.test(month)||month>today.slice(0,7))fail(400,'Mois invalide.');
@@ -186,12 +207,12 @@ async function clubReport(db,u,month,today){
  const members=await first(db,"SELECT count(*) FILTER(WHERE state='active') active,count(*) FILTER(WHERE state='pending') pending FROM members");
  await run(db,'INSERT OR REPLACE INTO club_months VALUES(?,?,?)',current,members.active,today);
  const history=await all(db,'SELECT * FROM club_months ORDER BY month DESC LIMIT 12');
- const totals=await all(db,'SELECT kind,sum(delta_ml) ml,count(*) n FROM fuel WHERE created_at>=? AND created_at<? GROUP BY kind',from,until);
- const planes=await all(db,"SELECT reg,-sum(delta_ml) ml,count(*) n FROM fuel WHERE kind='flight' AND created_at>=? AND created_at<? GROUP BY reg ORDER BY ml DESC",from,until);
+ const totals=await all(db,`SELECT ${netKind} kind,sum(delta_ml) ml,sum(${netCount}) n FROM fuel WHERE created_at>=? AND created_at<? GROUP BY 1`,from,until);
+ const planes=await all(db,`SELECT reg,-sum(delta_ml) ml,sum(${netCount}) n FROM fuel WHERE ${netKind}='flight' AND created_at>=? AND created_at<? GROUP BY reg ORDER BY ml DESC`,from,until);
  const tank=await first(db,`SELECT stock_ml,updated_at,(SELECT sum(delta_ml) FROM fuel) ledger,
   (SELECT sum(delta_ml) FROM fuel WHERE created_at<?) opening,
   (SELECT sum(delta_ml) FROM fuel WHERE created_at<?) closing,
-  (SELECT -sum(delta_ml) FROM fuel WHERE kind IN ('flight','purchase') AND created_at>=? AND created_at<=?) used,
+  (SELECT -sum(delta_ml) FROM fuel WHERE ${netKind} IN ('flight','purchase') AND created_at>=? AND created_at<=?) used,
   (SELECT min(created_at) FROM fuel) since FROM tank WHERE id=1`,from,until,new Date(Date.now()-30*86400000).toISOString(),new Date().toISOString());
  const threshold=(await first(db,"SELECT value FROM settings WHERE key='stock_alert_ml'"))?.value;
  const guests=await all(db,`SELECT a.post,m.name FROM club_answers a JOIN members m ON m.uid=a.uid JOIN posts p ON p.id=a.post
@@ -205,22 +226,42 @@ async function diagnostic(db,u,env,host){
  const tank=await first(db,'SELECT stock_ml,(SELECT sum(delta_ml) FROM fuel) ledger,updated_at FROM tank WHERE id=1');
  const signals=await all(db,`SELECT m.name,s.ref,s.seen FROM club_signals s JOIN members m ON m.uid=s.uid
   WHERE s.seen>=? AND NOT EXISTS(SELECT 1 FROM fuel f WHERE f.id=s.ref AND f.actor=s.uid) ORDER BY seen LIMIT 100`,now()-90*86400);
- const push=await hasTable(db,'push_jobs')?await first(db,'SELECT count(*) queued,count(*) FILTER(WHERE attempts>0) retries FROM push_jobs WHERE created>=?',now()-900):null;
+ const push=await hasTable(db,'push_jobs')?await first(db,'SELECT count(*) queued,count(*) FILTER(WHERE attempts>0) retries FROM push_jobs WHERE created>=?',now()-86400):null;
  const posts=await first(db,"SELECT count(*) n,max(created_at) latest FROM posts WHERE visibility='public' AND hidden=0");
  const mail=['admin','president'].includes(u.role)?await mailHistory(db,env,host).catch(()=>({unavailable:true})):null;
  return json({tank,signals,push,posts,mail,at:new Date().toISOString()});
 }
 
 const postQuery=`SELECT p.id,p.title,p.body,p.visibility,p.event_at,p.event_place,p.created_at,m.name author,CASE WHEN p.author=? THEN 1 ELSE 0 END is_author,CASE WHEN p.photo IS NULL THEN 0 ELSE 1 END has_photo,(SELECT count(*) FROM likes l WHERE l.post_id=p.id) likes,(SELECT count(*) FROM comments c WHERE c.post_id=p.id AND c.hidden=0) comments,(SELECT count(*) FROM likes l WHERE l.post_id=p.id AND l.uid=?) liked FROM posts p JOIN members m ON m.uid=p.author WHERE p.hidden=0`;
+// Le registre reste immuable : annuler ajoute une écriture inverse rattachée au même avion.
+const cancelWindow=24*3600000;
+async function cancelFuel(db,u,key){
+ const old=await first(db,"SELECT actor,reg,delta_ml,created_at FROM fuel WHERE id=? AND kind='flight'",key);
+ if(!old)fail(404,'Avitaillement introuvable.');
+ if(old.actor!==u.uid)fail(403,'Seule la personne ayant saisi ce plein peut l’annuler.');
+ if(Date.parse(old.created_at)<Date.now()-cancelWindow)fail(409,'Annulation possible pendant 24 heures. Contacte le bureau.');
+ const h=await hash('cancel:'+key),ref=[h.slice(0,8),h.slice(8,12),'4'+h.slice(13,16),'8'+h.slice(17,20),h.slice(20,32)].join('-');
+ if(await first(db,'SELECT id FROM fuel WHERE id=?',ref))return json({ok:true,replayed:true});
+ try{await db.batch([stmt(db,"INSERT INTO fuel(id,kind,reg,delta_ml,payment,note,actor) VALUES(?,'adjustment',?,?,'na',?,?)",ref,old.reg,-old.delta_ml,'Annulation '+key,u.uid),audit(db,u,'fuel.cancel',key)])}
+ catch(e){if(await first(db,'SELECT id FROM fuel WHERE id=?',ref))return json({ok:true,replayed:true});throw e}
+ return json({ok:true});
+}
 async function data(db,u){const tank=await first(db,'SELECT stock_ml,updated_at FROM tank WHERE id=1');const aircraft=await all(db,'SELECT reg,model,status,note,updated_at FROM aircraft ORDER BY reg');const posts=await all(db,postQuery+' ORDER BY p.created_at DESC LIMIT 100',u.uid,u.uid);const fuel=await all(db,(isManager(u)?
  'SELECT f.id,f.kind,f.reg,f.delta_ml,f.created_at,m.name actor,f.buyer,f.price_cents,f.payment,f.note':
- "SELECT f.id,f.kind,CASE WHEN f.kind='flight' THEN f.reg END reg,f.delta_ml,f.created_at")+' FROM fuel f JOIN members m ON m.uid=f.actor ORDER BY f.created_at DESC LIMIT 100');const docs=docRoles.includes(u.role)?await all(db,'SELECT id,title,category,created_at FROM documents WHERE hidden=0 ORDER BY created_at DESC'):[];const contacts=JSON.parse((await first(db,"SELECT value FROM settings WHERE key='contacts'"))?.value||'[]');const outstanding=isManager(u)?await all(db,"SELECT id,buyer,reg,delta_ml,price_cents,created_at FROM fuel WHERE payment='pending' AND kind='purchase' ORDER BY created_at,id"):undefined;
+ "SELECT f.id,f.kind,CASE WHEN f.kind IN ('flight','adjustment') THEN f.reg END reg,f.delta_ml,f.created_at")+',f.actor=? mine,CASE WHEN f.kind=\'adjustment\' AND f.reg<>\'\' THEN substr(f.note,12,36) END cancels FROM fuel f JOIN members m ON m.uid=f.actor ORDER BY f.created_at DESC LIMIT 100',u.uid);
+ const cancelled=new Set(fuel.map(f=>f.cancels).filter(Boolean)),limit=new Date(Date.now()-cancelWindow).toISOString();
+ for(const f of fuel){
+  f.cancelled=cancelled.has(f.id);
+  f.cancellable=Boolean(f.mine&&f.kind==='flight'&&!f.cancelled&&f.created_at>limit);
+  delete f.mine;delete f.cancels;
+ }const docs=docRoles.includes(u.role)?await all(db,'SELECT id,title,category,created_at FROM documents WHERE hidden=0 ORDER BY created_at DESC'):[];const contacts=JSON.parse((await first(db,"SELECT value FROM settings WHERE key='contacts'"))?.value||'[]');const outstanding=isManager(u)?await all(db,"SELECT id,buyer,reg,delta_ml,price_cents,created_at FROM fuel WHERE payment='pending' AND kind='purchase' ORDER BY created_at,id"):undefined;
  if(['president','admin'].includes(u.role)&&tank?.stock_ml!=null){
   const threshold=await first(db,"SELECT value FROM settings WHERE key='stock_alert_ml'");
   if(threshold)tank.low=tank.stock_ml<=Number(threshold.value);
  }
  await addParticipation(db,u,posts);
- return {tank,aircraft,posts,fuel,outstanding,docs,contacts,asOf:new Date().toISOString()}}
+ const alerts=!!await first(db,'SELECT 1 FROM push_jobs WHERE due<=? LIMIT 1',now()).catch(()=>null);
+ return {alerts,tank,aircraft,posts,fuel,outstanding,docs,contacts,asOf:new Date().toISOString()}}
 function binary(base64,mime,name){const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));return new Response(bytes,{headers:{'Content-Type':mime,'Content-Disposition':name?'attachment; filename="'+name+'"':'inline','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"}})}
 function validBase64(v,max,mime){if(typeof v!=='string'||v.length>max||v.length%4||!/^[A-Za-z0-9+/]+={0,2}$/.test(v))fail(400,'Fichier invalide ou trop volumineux.');let s;try{s=atob(v.slice(0,24))}catch{fail(400,'Fichier invalide.')}if(mime==='application/pdf'&&!s.startsWith('%PDF-'))fail(400,'PDF requis.');if(mime==='image/jpeg'&&!(s.charCodeAt(0)===255&&s.charCodeAt(1)===216))fail(400,'JPEG invalide.');if(mime==='image/png'&&!s.startsWith('\x89PNG\r\n\x1a\n'))fail(400,'PNG invalide.');if(mime==='image/webp'&&!(s.startsWith('RIFF')&&s.slice(8,12)==='WEBP'))fail(400,'WebP invalide.');return v}
 export async function onRequest({request:req,env,waitUntil}){try{
@@ -270,7 +311,7 @@ export async function onRequest({request:req,env,waitUntil}){try{
  const rosterAvailable=async()=>!previewHost||!!await first(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy_roster'");
  if(path==='health'&&method==='GET'){
   await first(db,'SELECT id FROM tank WHERE id=1');
-  return json({ok:true,version:'4.2.3',registration:await rosterAvailable()?'standard':'manual'});
+  return json({ok:true,version:'4.3.1',registration:await rosterAvailable()?'standard':'manual'});
  }
  // One counter per public page and Paris calendar day. Keep the original slots, then assign a distinct slot per new calendar day.
  const reportingDays=()=>{
@@ -282,6 +323,8 @@ export async function onRequest({request:req,env,waitUntil}){try{
   const {page}=await body(req);
   if(!['index','activite','tarifs','contact','devenir-pilote','install','cookies','confidentialite','cgu','mentions-legales'].includes(page))fail(400,'Page inconnue.');
   const day=reportingDays().at(-1);
+  // Plafond quotidien par page : un robot ne doit pas épuiser le quota d'écriture de la base.
+  if(await hasTable(db,'site_views')&&(await first(db,'SELECT views FROM site_views WHERE page=? AND day=?',page,day))?.views>=2000)return json({ok:true});
   await run(db,'CREATE TABLE IF NOT EXISTS site_views(page TEXT,slot INTEGER,day TEXT,views INTEGER NOT NULL,PRIMARY KEY(page,slot))');
   await db.batch([stmt(db,'CREATE INDEX IF NOT EXISTS view_dates ON site_views(day,page)'),stmt(db,"DELETE FROM site_views WHERE day<date(?,'-5 years')",day),
    stmt(db,`INSERT INTO site_views(page,slot,day,views) VALUES(?,coalesce((SELECT slot FROM site_views WHERE page=? AND day=? LIMIT 1),?),?,1)
@@ -295,13 +338,14 @@ export async function onRequest({request:req,env,waitUntil}){try{
  const pushAllowed=!pilot&&url.protocol==='https:'&&((host==='apam-v4-preview.pages.dev'&&env.APAM_ENV==='preview')||(['aeroclubapam.fr','www.aeroclubapam.fr','apam-v4-production.pages.dev'].includes(host)&&env.APAM_ENV==='production'));
  if(['login','register','reset','resend'].includes(path)&&method==='POST'){
   const b=await body(req),email=str(b.email,254).toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))fail(400,'Adresse e-mail invalide.');
-  const ip=req.headers.get('CF-Connecting-IP')||'unknown';await rate(db,'auth-ip:'+await hash(ip),40,3600);
+  const ip=req.headers.get('CF-Connecting-IP')||'unknown';await rate(db,'auth-ip:'+await hash(ip),240,3600);
   if(pilot&&email!==env.APAM_PILOT_EMAIL)fail(403,'Accès réservé.');
   await rate(db,'auth-email:'+await hash(email),10,900);
-  if(!previewHost){try{await verifyProductionFirebase(env)}catch{fail(503,'Configuration Firebase indisponible.')}}
+  if(!previewHost){try{await verifyProductionFirebase(env)}catch{fail(503,'Connexion momentanément indisponible. Réessaie plus tard.')}}
   if(path==='reset'){try{await firebase(env,'sendOobCode',{requestType:'PASSWORD_RESET',email})}catch(e){if(e.status===503||e.status===429)throw e}return json({message:'Si un compte existe, un e-mail de réinitialisation sera envoyé.'})}
   const password=b.password;if(typeof password!=='string'||!password.length||password.length>128)fail(400,'Mot de passe invalide.');if(path==='register'){
    const name=str(b.name,100);if(password.length<12)fail(400,'12 caractères minimum.');const j=await firebase(env,'signUp',{email,password,displayName:name,returnSecureToken:true});
+   if(typeof j?.localId!=='string'||!j.localId.trim()||(j.email!==undefined&&j.email?.toLowerCase()!==email))fail(503,'Création non confirmée. Essaie de te connecter avant de recommencer.');
    await trackRegistration(db,j.localId,email,name);
    return await verification(db,env,j.idToken,email,true,j.localId);
   }
@@ -313,7 +357,7 @@ export async function onRequest({request:req,env,waitUntil}){try{
     return await knownMemberLogin(db,account.localId,email);
    if(!pilot)await trackRegistration(db,j.localId,email,account.displayName);
    if(path==='resend')return await verification(db,env,j.idToken,email,false,j.localId);
-   return json({code:'verify_required',error:'Adresse à vérifier. Ouvre le lien reçu puis reconnecte-toi. Aucun nouvel e-mail n’a été demandé.'},403);
+   return await resumeVerification(db,email,j.localId);
   }
   if(pilot&&path==='resend')return json({alreadyVerified:true,message:'Adresse déjà vérifiée. Tu peux te connecter.'});
   if(pilot){
@@ -325,10 +369,12 @@ export async function onRequest({request:req,env,waitUntil}){try{
    const selected=await first(db,'SELECT uid,email,role,state FROM members WHERE uid=?',j.localId);
    if(!selected||selected.email!==email||selected.role!=='admin'||selected.state!=='active')fail(403,'Compte administrateur non autorisé.');
   }
+  // Une session ouverte avant le dernier changement de mot de passe ne doit pas lui survivre.
+  const passwordChanged=Math.floor(Number(account.passwordUpdatedAt||0)/1000)||0;
   let created=false;
   let u=await first(db,'SELECT * FROM members WHERE uid=?',j.localId);if(!u){created=!!await first(db,'INSERT INTO members(uid,email,name) VALUES(?,?,?) ON CONFLICT(uid) DO NOTHING RETURNING uid',j.localId,email,str((typeof account.displayName==='string'&&account.displayName.trim()?account.displayName.trim():email.split('@')[0]).slice(0,100),100));u=await first(db,'SELECT * FROM members WHERE uid=?',j.localId)}
-  if(u.email.toLowerCase()!==email)fail(403,'Adresse du compte modifiée. Contactez le bureau.');
-  if(u.state==='suspended')fail(403,'Compte suspendu. Contactez le bureau.');
+  if(u.email.toLowerCase()!==email)fail(403,'Adresse du compte modifiée. Contacte le bureau.');
+  if(u.state==='suspended')fail(403,'Compte suspendu. Contacte le bureau.');
   if(!previewHost&&!pilot&&await knownAccount(u.uid)){
    await run(db,`INSERT INTO audit(actor,action,target,detail) SELECT uid,'member.verified',uid,'Firebase'
     FROM members WHERE uid=? AND ${manualIdentity}`,u.uid);
@@ -343,7 +389,7 @@ export async function onRequest({request:req,env,waitUntil}){try{
    ]);
    u=await first(db,'SELECT * FROM members WHERE uid=?',u.uid);
   }
-  if(u.state==='suspended')fail(403,'Compte suspendu. Contactez le bureau.');
+  if(u.state==='suspended')fail(403,'Compte suspendu. Contacte le bureau.');
   try{
    if(await first(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='registration_waiting'"))
     await run(db,'DELETE FROM registration_waiting WHERE uid=? OR email=? COLLATE NOCASE',u.uid,email);
@@ -354,7 +400,7 @@ export async function onRequest({request:req,env,waitUntil}){try{
    if(waitUntil)waitUntil(notify);else await notify;
   }
   if(path==='resend')return json({alreadyVerified:true,message:u.state==='pending'?'Adresse vérifiée. Ton inscription est en attente de validation par le bureau.':'Adresse déjà vérifiée. Tu peux te connecter avec ton mot de passe.'});
-  if(u.state==='active'&&isManager(u))await db.batch([moveDraft(db)]);
+  if(u.state==='active'&&isManager(u))await db.batch([moveDraft(db),stmt(db,'CREATE INDEX IF NOT EXISTS audit_target ON audit(target,action)')]);
   // Rectification unique de l’ancienne flotte de test, uniquement lors d’une connexion validée.
   // Les mouvements de carburant conservent leur immatriculation d’origine.
   if(previewHost&&u.state==='active'&&isManager(u)&&await first(db,"SELECT reg FROM aircraft WHERE reg='F-GYJL' AND model='Socata TB200'")){
@@ -363,13 +409,13 @@ export async function onRequest({request:req,env,waitUntil}){try{
     stmt(db,"INSERT INTO audit(actor,action,target,detail) SELECT ?, 'fleet.correct', 'F-GSZA', 'F-GYJL' WHERE changes()>0",u.uid)
    ]);
   }
-  const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');await db.batch([stmt(db,'DELETE FROM sessions WHERE expires<=?',now()),stmt(db,'INSERT INTO sessions(hash,uid,expires) VALUES(?,?,?)',await hash(token),u.uid,now()+sessionTTL)]);return json({user:memberView(u)},200,{'Set-Cookie':cookie(token)});
+  const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');await db.batch([stmt(db,'DELETE FROM sessions WHERE expires<=? OR (uid=? AND expires<?)',now(),u.uid,passwordChanged?passwordChanged+sessionTTL:0),stmt(db,'INSERT INTO sessions(hash,uid,expires) VALUES(?,?,?)',await hash(token),u.uid,now()+sessionTTL)]);return json({user:memberView(u)},200,{'Set-Cookie':cookie(token)});
  }
  if(path==='logout'&&method==='POST'){const t=getToken(req);if(t)await run(db,'DELETE FROM sessions WHERE hash=?',await hash(t));return json({ok:true},200,{'Set-Cookie':cookie('',0)})}
- const u=await auth(req,db,path==='me');
+ const u=await auth(req,db,['me','start'].includes(path));
  if(pilot&&(u.uid!==env.APAM_PILOT_UID||u.email!==env.APAM_PILOT_EMAIL||u.role!=='admin'||u.state!=='active'))fail(403,'Accès réservé.');
  const expected=req.headers.get('X-APAM-Account');
- if(expected&&expected!==u.uid)fail(401,'Compte modifié. Reconnectez-vous.');
+ if(expected&&expected!==u.uid)fail(401,'Compte modifié. Reconnecte-toi.');
  if(path==='diagnostic'&&method==='GET')return await diagnostic(db,u,env,host);
  if(path==='report'&&method==='GET'){
   const today=reportingDays().at(-1);
@@ -381,7 +427,7 @@ export async function onRequest({request:req,env,waitUntil}){try{
   const ready=await first(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='site_views'");
   return json({days,months:ready?await all(db,"SELECT substr(day,1,7) month,sum(views) total FROM site_views WHERE day>=date(?,'-5 years') GROUP BY month ORDER BY month DESC",days[29]):[],rows:ready?await all(db,'SELECT day,page,views FROM site_views WHERE day BETWEEN ? AND ? ORDER BY day,page',days[0],days[29]):[]});
  }
- if(path==='me'&&method==='GET'){
+ if(['me','start'].includes(path)&&method==='GET'){
   const profile=memberView(u);
   if(u.state==='active'){
    try{
@@ -389,7 +435,7 @@ export async function onRequest({request:req,env,waitUntil}){try{
     if(last?.action==='member.approved')profile.approvedAt=last.created_at;
    }catch{console.warn('APAM approval date unavailable')}
   }
-  return json({user:profile});
+  return json(path==='me'?{user:profile}:{user:profile,data:u.state==='active'?await data(db,u):null});
  }
  if(path==='data'&&method==='GET')return json(await data(db,u));
  if(path==='likes'&&method==='GET'){
@@ -402,14 +448,15 @@ export async function onRequest({request:req,env,waitUntil}){try{
  if(path==='comments'&&method==='GET'){const post=id(url.searchParams.get('post'));if(!await first(db,'SELECT id FROM posts WHERE id=? AND hidden=0',post))fail(404,'Publication introuvable.');return json({comments:await all(db,'SELECT c.id,c.body,c.created_at,(c.uid=?) is_author,m.name author FROM comments c JOIN members m ON m.uid=c.uid WHERE c.post_id=? AND c.hidden=0 ORDER BY c.created_at LIMIT 200',u.uid,post)})}
  if(path.startsWith('photo/')&&method==='GET'){const p=await first(db,'SELECT photo,photo_mime FROM posts WHERE id=? AND hidden=0',id(path.split('/').pop()));if(!p?.photo)fail(404,'Image introuvable.');return binary(p.photo,p.photo_mime)}
  if(path.startsWith('document/')&&method==='GET'){checkRole(u,docRoles);const d=await first(db,'SELECT content FROM documents WHERE id=? AND hidden=0',id(path.split('/').pop()));if(!d)fail(404,'Document introuvable.');return binary(d.content,'application/pdf','document-apam.pdf')}
- if(path==='admin'&&method==='GET'){checkRole(u,managers);return json({clubMail:mailEnabled(env,host)&&!pilot,waiting:await waitingList(db),members:await all(db,'SELECT uid,name,email,role,state,created_at,('+manualIdentity+') AS temporary FROM members ORDER BY state,name'),audit:await all(db,'SELECT a.action,a.target,a.detail,a.created_at,m.name actor FROM audit a JOIN members m ON m.uid=a.actor ORDER BY a.id DESC LIMIT 100'),site:JSON.parse((await first(db,"SELECT value FROM settings WHERE key IN ('site_draft','site') ORDER BY key='site_draft' DESC LIMIT 1"))?.value||'{}')})}
+ if(path==='admin'&&method==='GET'){checkRole(u,managers);return json({clubMail:mailEnabled(env,host)&&!pilot,waiting:await waitingList(db),members:await all(db,'SELECT uid,name,email,role,state,created_at,('+manualIdentity+') AS temporary,EXISTS(SELECT 1 FROM audit WHERE target=members.uid AND action=\'member.delete-request\') AS leaving FROM members ORDER BY state,name'),audit:await all(db,'SELECT a.action,a.target,a.detail,a.created_at,m.name actor FROM audit a JOIN members m ON m.uid=a.actor ORDER BY a.id DESC LIMIT 100'),site:JSON.parse((await first(db,"SELECT value FROM settings WHERE key IN ('site_draft','site') ORDER BY key='site_draft' DESC LIMIT 1"))?.value||'{}')})}
  if(method!=='POST')fail(404,'Action inconnue.');await rate(db,'write:'+u.uid,120,60);const b=await body(req);
 
+ const sendAlerts=()=>{if(waitUntil)waitUntil(deliver(db).catch(()=>console.warn('APAM alerts deferred')))};
  if(path.startsWith('push/')){
   if(!pushAllowed)fail(404,'Action inconnue.');
   const action=path.slice(5);
   if(action==='test')await rate(db,'push-test:'+u.uid,4,60);
-  return json(await handlePush({db,action,b,session:await hash(getToken(req)),manager:isManager(u),role:u.role,fail}));
+  return json(await handlePush({db,action,b,session:await hash(getToken(req)),role:u.role,fail}));
  }
  if(path==='mail/status'){
   checkRole(u,['admin','president']);
@@ -433,23 +480,39 @@ export async function onRequest({request:req,env,waitUntil}){try{
     ...refs.map(ref=>stmt(db,'INSERT OR REPLACE INTO club_signals SELECT ?,?,? WHERE NOT EXISTS(SELECT 1 FROM fuel WHERE id=? AND actor=?)',u.uid,ref,now(),ref,u.uid))]);
   return json({ok:true});
  }
- if(path==='profile'){await run(db,'UPDATE members SET name=? WHERE uid=?',str(b.name,100),u.uid);return json({ok:true})}
+ if(path==='profile'){
+  const name=str(b.name,100).replace(/\s+/g,' ');
+  if(name===u.name)return json({ok:true});
+  const plain=s=>s.normalize('NFD').replace(/[^\p{L}\p{N}]/gu,'').toLowerCase();
+  if((await all(db,'SELECT name FROM members WHERE uid<>?',u.uid)).some(m=>plain(m.name)===plain(name)))fail(409,'Ce nom est déjà utilisé par un autre compte. Contacte le bureau.');
+  await db.batch([stmt(db,'UPDATE members SET name=? WHERE uid=?',name,u.uid),audit(db,u,'profile.name',u.uid,(u.name+' → '+name).slice(0,210))]);
+  return json({ok:true});
+ }
+ if(path==='sessions/close'){
+  await run(db,'DELETE FROM sessions WHERE uid=? AND hash<>?',u.uid,await hash(getToken(req)));
+  return json({ok:true});
+ }
+ if(path==='account/delete-request'){
+  if(!await first(db,"SELECT 1 FROM audit WHERE target=? AND action='member.delete-request'",u.uid))await audit(db,u,'member.delete-request',u.uid).run();
+  return json({ok:true});
+ }
  if(path==='fuel'){
-  if(b.owner!==undefined&&b.owner!==u.uid)fail(403,'Reconnectez le compte ayant saisi ce mouvement.');
+  if(b.owner!==undefined&&b.owner!==u.uid)fail(403,'Reconnecte le compte ayant saisi ce mouvement.');
   const kind=str(b.kind,20);if(!['flight','purchase','delivery','adjustment'].includes(kind))fail(400,'Type invalide.');if(kind!=='flight')checkRole(u,managers);
   const movement=id(b.id),quantity=ml(b.litres);if(kind!=='adjustment'&&quantity<=0)fail(400,'Quantité positive requise.');const delta=['flight','purchase'].includes(kind)?-Math.abs(quantity):kind==='delivery'?Math.abs(quantity):quantity;
   const reg=['flight','purchase'].includes(kind)?str(b.reg,20).toUpperCase():'';const buyer=kind==='purchase'?str(b.buyer,100):'';const note=str(b.note||'',500,kind==='adjustment');const cents=kind==='purchase'?b.price_cents:null;if(kind==='purchase'&&(!Number.isSafeInteger(cents)||cents<0||cents>1000000))fail(400,'Prix total invalide.');
   const old=await first(db,'SELECT id,actor,kind,reg,delta_ml,buyer,price_cents,note FROM fuel WHERE id=?',movement);if(old){if(old.actor!==u.uid||old.kind!==kind||old.reg!==reg||old.delta_ml!==delta||old.buyer!==buyer||old.price_cents!==cents||old.note!==note)fail(409,'Identifiant déjà utilisé.');return json({ok:true,id:movement,replayed:true})}
   try{await db.batch([stmt(db,'INSERT INTO fuel(id,kind,reg,delta_ml,buyer,price_cents,payment,note,actor) VALUES(?,?,?,?,?,?,?,?,?)',movement,kind,reg,delta,buyer,cents,kind==='purchase'?'pending':'na',note,u.uid),audit(db,u,'fuel.add',movement,kind)])}catch(e){const again=await first(db,'SELECT actor,kind,reg,delta_ml,buyer,price_cents,note FROM fuel WHERE id=?',movement);if(again&&again.actor===u.uid&&again.kind===kind&&again.reg===reg&&again.delta_ml===delta&&again.buyer===buyer&&again.price_cents===cents&&again.note===note)return json({ok:true,id:movement,replayed:true});throw e}return json({ok:true,id:movement});
  }
+ if(path==='fuel/cancel')return await cancelFuel(db,u,id(b.id));
  if(path==='fuel/settle'){checkRole(u,managers);const key=id(b.id);await db.batch([stmt(db,"UPDATE fuel SET payment='settled' WHERE id=? AND kind='purchase' AND payment='pending'",key),stmt(db,"INSERT INTO audit(actor,action,target,detail) SELECT ?,'fuel.settle',?,'' WHERE changes()=1",u.uid,key)]);return json({ok:true})}
- if(path==='fleet'){checkRole(u,managers);const reg=str(b.reg,20);if(!['unknown','clear','unavailable'].includes(b.status))fail(400,'Statut invalide.');if(!await first(db,'SELECT reg FROM aircraft WHERE reg=?',reg))fail(404,'Avion inconnu.');const note=str(b.note||'',500,b.status==='unavailable');const alerts=pushAllowed&&b.notify===true?[await enqueue(db,'fleet',crypto.randomUUID(),reg,b.status)]:[];await db.batch([...alerts,stmt(db,"UPDATE aircraft SET status=?,note=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),updated_by=? WHERE reg=?",b.status,note,u.uid,reg),audit(db,u,'fleet.update',reg,b.status)]);return json({ok:true})}
+ if(path==='fleet'){checkRole(u,managers);const reg=str(b.reg,20);if(!['unknown','clear','unavailable'].includes(b.status))fail(400,'Statut invalide.');if(!await first(db,'SELECT reg FROM aircraft WHERE reg=?',reg))fail(404,'Avion inconnu.');const note=str(b.note||'',500,b.status==='unavailable');const alerts=pushAllowed&&b.notify===true?[await enqueue(db,'fleet',crypto.randomUUID(),reg,b.status)]:[];await db.batch([...alerts,stmt(db,"UPDATE aircraft SET status=?,note=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),updated_by=? WHERE reg=?",b.status,note,u.uid,reg),audit(db,u,'fleet.update',reg,b.status)]);if(alerts.length)sendAlerts();return json({ok:true})}
  if(path==='like'||path==='comment'){const post=id(b.post);if(!await first(db,'SELECT id FROM posts WHERE id=? AND hidden=0',post))fail(404,'Publication introuvable.');if(path==='like'){if(typeof b.liked!=='boolean')fail(400,'Réaction invalide.');if(b.liked)await run(db,'INSERT OR IGNORE INTO likes(post_id,uid) VALUES(?,?)',post,u.uid);else await run(db,'DELETE FROM likes WHERE post_id=? AND uid=?',post,u.uid)}else{const key=id(b.id),content=str(b.body,2000);const old=await first(db,'SELECT uid,post_id,body FROM comments WHERE id=?',key);if(old&&(old.uid!==u.uid||old.post_id!==post||old.body!==content))fail(409,'Identifiant déjà utilisé.');await run(db,'INSERT OR IGNORE INTO comments(id,post_id,uid,body) VALUES(?,?,?,?)',key,post,u.uid,content)}return json({ok:true})}
  if(path==='comment/hide'){const key=id(b.id);const c=await first(db,'SELECT uid FROM comments WHERE id=?',key);if(!c)fail(404,'Commentaire introuvable.');if(c.uid!==u.uid&&!isManager(u))fail(403,'Action non autorisée.');await db.batch([stmt(db,'UPDATE comments SET hidden=1 WHERE id=?',key),audit(db,u,'comment.hide',key)]);return json({ok:true})}
  if(path==='post'){checkRole(u,managers);const poll=pollInput(b.poll);if(poll)await prepareClub(db);const key=id(b.id),title=str(b.title,140),content=str(b.body,10000),visibility=b.visibility;if(!['members','public'].includes(visibility))fail(400,'Visibilité invalide.');let event=null;if(b.event_at){const d=new Date(b.event_at);if(!Number.isFinite(d.getTime()))fail(400,'Date invalide.');event=d.toISOString()}const place=str(b.event_place||'',120,false);let photo=null,mime=null;if(b.photo){mime=b.photo_mime;if(!['image/jpeg','image/png','image/webp'].includes(mime))fail(400,'Format image invalide.');photo=validBase64(b.photo,700000,mime)}const replay=async()=>{const old=await first(db,'SELECT title,body,visibility,event_at,event_place,photo,photo_mime,author,hidden FROM posts WHERE id=?',key);if(!old)return false;
  const saved=await hasTable(db,'club_polls')?await first(db,'SELECT spec FROM club_polls WHERE post=?',key):null;
  if((saved?.spec??null)!==poll)fail(409,'Le sondage enregistré est différent.');
- if(old.hidden||old.author!==u.uid||old.title!==title||old.body!==content||old.visibility!==visibility||old.event_at!==event||old.event_place!==place||old.photo!==photo||old.photo_mime!==mime)fail(409,'Cette publication existe déjà avec un contenu différent. Vérifiez le fil avant de recommencer.');return true};if(await replay())return json({ok:true,replayed:true});try{await db.batch([stmt(db,'INSERT INTO posts(id,title,body,visibility,event_at,event_place,photo,photo_mime,author) VALUES(?,?,?,?,?,?,?,?,?)',key,title,content,visibility,event,place,photo,mime,u.uid),audit(db,u,'post.create',key,visibility),...(poll?[stmt(db,'INSERT INTO club_polls(post,spec) VALUES(?,?)',key,poll)]:[]),...(pushAllowed&&b.notify===true?[await enqueue(db,'news',key)]:[])])}catch(e){if(await replay())return json({ok:true,replayed:true});throw e}return json({ok:true})}
+ if(old.hidden||old.author!==u.uid||old.title!==title||old.body!==content||old.visibility!==visibility||old.event_at!==event||old.event_place!==place||old.photo!==photo||old.photo_mime!==mime)fail(409,'Cette publication existe déjà avec un contenu différent. Vérifie le fil avant de recommencer.');return true};if(await replay())return json({ok:true,replayed:true});try{await db.batch([stmt(db,'INSERT INTO posts(id,title,body,visibility,event_at,event_place,photo,photo_mime,author) VALUES(?,?,?,?,?,?,?,?,?)',key,title,content,visibility,event,place,photo,mime,u.uid),audit(db,u,'post.create',key,visibility),...(poll?[stmt(db,'INSERT INTO club_polls(post,spec) VALUES(?,?)',key,poll)]:[]),...(pushAllowed&&b.notify===true?[await enqueue(db,'news',key)]:[])])}catch(e){if(await replay())return json({ok:true,replayed:true});throw e}if(pushAllowed&&b.notify===true)sendAlerts();return json({ok:true})}
  if(path==='post/update'||path==='post/hide'){
   const key=id(b.id),old=await first(db,'SELECT author,visibility FROM posts WHERE id=? AND hidden=0',key);
   if(!old)fail(404,'Publication introuvable.');
@@ -464,7 +527,7 @@ export async function onRequest({request:req,env,waitUntil}){try{
    let event=null;if(b.event_at){const d=new Date(b.event_at);if(!Number.isFinite(d.getTime()))fail(400,'Date invalide.');event=d.toISOString()}
    const place=event?str(b.event_place||'',120,false):'';
    if(b.remove_photo!==undefined&&typeof b.remove_photo!=='boolean')fail(400,'Option photo invalide.');
-   if(b.remove_photo&&b.photo)fail(400,'Choisissez de supprimer ou remplacer la photo.');
+   if(b.remove_photo&&b.photo)fail(400,'Choisis de supprimer ou remplacer la photo.');
    let photo=null,mime=null;if(b.photo!==undefined){mime=b.photo_mime;if(!['image/jpeg','image/png','image/webp'].includes(mime))fail(400,'Format image invalide.');photo=validBase64(b.photo,700000,mime)}
    const replace=Number(Boolean(b.remove_photo||b.photo));
    change=stmt(db,"UPDATE posts SET title=?,body=?,visibility=?,event_at=?,event_place=?,photo=CASE WHEN ?=1 THEN ? ELSE photo END,photo_mime=CASE WHEN ?=1 THEN ? ELSE photo_mime END WHERE id=? AND hidden=0 AND (?=1 OR visibility='public' OR ?='members')",title,content,visibility,event,place,replace,photo,replace,mime,key,Number(isManager(u)),visibility);
@@ -472,17 +535,17 @@ export async function onRequest({request:req,env,waitUntil}){try{
   }
   const cleanup=action==='post.update'&&await hasTable(db,'club_answers')?[stmt(db,"DELETE FROM club_answers WHERE post=? AND kind='event' AND EXISTS(SELECT 1 FROM posts WHERE id=? AND event_at IS NULL)",key,key)]:[];
   const result=await db.batch([change,stmt(db,'INSERT INTO audit(actor,action,target,detail) SELECT ?,?,?,? WHERE changes()>0',u.uid,action,key,detail),...cleanup]);
-  if(Number(result[0].meta?.changes??result[0].changes)===0)fail(409,'Publication modifiée ou supprimée entre-temps. Actualisez le fil.');
+  if(Number(result[0].meta?.changes??result[0].changes)===0)fail(409,'Publication modifiée ou supprimée entre-temps. Actualise le fil.');
   return json({ok:true});
  }
  if(path==='document'){checkRole(u,docRoles);const key=id(b.id),title=str(b.title,140),category=str(b.category,80),content=validBase64(b.content,1300000,'application/pdf');await db.batch([stmt(db,'INSERT INTO documents(id,title,category,content,author) VALUES(?,?,?,?,?)',key,title,category,content,u.uid),audit(db,u,'document.create',key)]);return json({ok:true})}
  if(path==='document/hide'){checkRole(u,managers);const key=id(b.id);await db.batch([stmt(db,'UPDATE documents SET hidden=1 WHERE id=?',key),audit(db,u,'document.hide',key)]);return json({ok:true})}
- if(path==='member'){checkRole(u,managers);const uid=str(b.uid,128);const target=await first(db,`SELECT role,state,(${manualIdentity}) AS temporary FROM members WHERE uid=?`,uid);if(!target)fail(404,'Membre introuvable.');if(uid===u.uid)fail(403,'Vous ne pouvez pas modifier vos propres droits.');if(!roles.includes(b.role)||!['pending','active','suspended'].includes(b.state))fail(400,'Droits invalides.');if(u.role!=='admin'&&(managers.includes(target.role)||managers.includes(b.role)))fail(403,'Seul un administrateur technique peut modifier ces droits.');
+ if(path==='member'){checkRole(u,managers);const uid=str(b.uid,128);const target=await first(db,`SELECT role,state,(${manualIdentity}) AS temporary FROM members WHERE uid=?`,uid);if(!target)fail(404,'Membre introuvable.');if(uid===u.uid)fail(403,'Tu ne peux pas modifier tes propres droits.');if(!roles.includes(b.role)||!['pending','active','suspended'].includes(b.state))fail(400,'Droits invalides.');if(u.role!=='admin'&&(managers.includes(target.role)||managers.includes(b.role)))fail(403,'Seul un administrateur technique peut modifier ces droits.');
   const confirmPresident=target.temporary&&b.state==='active'&&b.role==='president';
   if(target.temporary&&b.state==='active'&&b.role!=='member'){
    if(!confirmPresident||previewHost||pilot||!await knownAccount(uid))
     fail(403,'Vérification de l’adresse requise pour ces droits.');
-   if(u.role!=='admin'||b.confirmIdentity!==true)fail(403,'Confirmez l’identité du président depuis la version 4.2.0 ou ultérieure.');
+   if(u.role!=='admin'||b.confirmIdentity!==true)fail(403,'Confirme l’identité du président depuis la version 4.2.0 ou ultérieure.');
   }
   await db.batch([stmt(db,'UPDATE members SET role=?,state=? WHERE uid=?',b.role,b.state,uid),...(await rosterAvailable()?[stmt(db,"UPDATE legacy_roster SET claimed_uid=?,claimed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE email=(SELECT email FROM members WHERE uid=?) COLLATE NOCASE AND claimed_uid IS NULL",uid,uid)]:[]),stmt(db,'DELETE FROM sessions WHERE uid=?',uid),audit(db,u,'member.update',uid,b.role+':'+b.state+(confirmPresident?':identity-confirmed':'')),
    ...(target.state==='pending'&&b.state==='active'?[audit(db,u,'member.approved',uid)]:[])]);
@@ -492,4 +555,4 @@ export async function onRequest({request:req,env,waitUntil}){try{
   statements.push(stmt(db,'INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',key==='site'?'site_draft':key,JSON.stringify(value)),audit(db,u,'settings.update',key));
   await db.batch(statements);return json({ok:true})}
  fail(404,'Action inconnue.');
- }catch(e){if(e instanceof ApiError)return json({error:e.message},e.status);const m=String(e?.message||'');if(m.includes('aircraft_unknown'))return json({error:'Aéronef inconnu.'},400);if(m.includes('stock_insufficient'))return json({error:'Stock théorique insuffisant. Vérifiez la cuve avec le responsable.'},409);if(m.includes('stock_uninitialized'))return json({error:'Le stock initial doit être renseigné par le responsable.'},409);if(m.includes('last_admin'))return json({error:'Le dernier administrateur ne peut pas être désactivé.'},409);if(m.includes('UNIQUE constraint'))return json({error:'Cet identifiant existe déjà. Actualisez avant de réessayer.'},409);console.error('APAM API error',e?.name||'Error');return json({error:'Service temporairement indisponible. Aucun succès n’est confirmé.'},503)}}
+ }catch(e){if(e instanceof ApiError)return json({error:e.message},e.status);const m=String(e?.message||'');if(m.includes('aircraft_unknown'))return json({error:'Aéronef inconnu.'},400);if(m.includes('stock_insufficient'))return json({error:'Stock théorique insuffisant. Vérifie la cuve avec le responsable.'},409);if(m.includes('stock_uninitialized'))return json({error:'Le stock initial doit être renseigné par le responsable.'},409);if(m.includes('last_admin'))return json({error:'Le dernier administrateur ne peut pas être désactivé.'},409);if(m.includes('UNIQUE constraint'))return json({error:'Cet identifiant existe déjà. Actualise avant de réessayer.'},409);console.error('APAM API error',e?.name||'Error');return json({error:'Service temporairement indisponible. Aucun succès n’est confirmé.'},503)}}
