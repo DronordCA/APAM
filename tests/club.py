@@ -99,12 +99,14 @@ with sync_playwright() as pw:
    return network(url,options);
   }}''')
  p.evaluate('''()=>{window.waitLabel='';new MutationObserver(()=>{const el=document.querySelector('.wait-status');if(el)window.waitLabel=el.textContent}).observe(document.body,{childList:true})}''')
+ tap('admin')
  p.locator('[data-action="admin:diagnostic"]:visible').first.tap()
+ p.locator('.skeleton').wait_for()
  p.locator('.tabbar [data-action="news"]').tap()
  p.wait_for_selector('main[data-page="news"]')
  tap('account')
- tap('admin:diagnostic')
- assert p.evaluate('window.waitLabel')=='Chargement des données du club…'
+ tap('admin');tap('admin:diagnostic')
+ assert p.evaluate('window.waitLabel')==''
  assert not p.locator('.wait-status').count()
  p.get_by_text('Lecture réussie').wait_for();fit();shot('diag42')
  act('admin:overview');act('admin:report')

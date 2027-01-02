@@ -60,8 +60,10 @@ test('Identités membres sur des lignes distinctes, longues valeurs échappées,
  h.context.adminFixture.members.push({uid:'long-member',name:'Prénom très long <Nom>',email:'adresse-tres-longue-sans-espace@example.invalid',state:'active',role:'instructor'});
  const html=h.run("user=current.user;data=fixture;adminData=adminFixture;adminTab='members';admin()");
  assert.match(html,/class="member-name">Prénom très long &lt;Nom&gt;<\/strong><span class="member-email">adresse-tres-longue-sans-espace@example.invalid<\/span><div class="member-meta"><span class="member-role">Instructeur<\/span><span class="member-state state-active">Actif<\/span>/);
- assert.match(html,/id="f-role-long-member"/);
- assert.match(html,/for="f-role-long-member"/);
+ const edit=h.run("memberForm(adminData.members.find(m=>m.uid==='long-member'))");
+ assert.doesNotMatch(html,/data-form="member"/);
+ assert.match(edit,/id="f-role-long-member"/);
+ assert.match(edit,/for="f-role-long-member"/);
  assert.doesNotMatch(html,/data-action="approve:demo-user"/);
  assert.match(html,/data-action="approve:demo-2"/);
 });
@@ -136,13 +138,16 @@ test('PWA autonome : bloque le zoom de page, permet le scroll et préserve le zo
  const scope={};vm.createContext(scope);
  const start=source.indexOf('function configureNativeViewport('),end=source.indexOf('const VERSION=',start);
  vm.runInContext(source.slice(start,end)+';this.configureNativeViewport=configureNativeViewport;',scope);
- const records=()=>{const listeners={},classes=[],meta=[];return {listeners,classes,meta,doc:{documentElement:{classList:{add:v=>classes.push(v)}},querySelector:()=>({setAttribute:(k,v)=>meta.push([k,v])}),addEventListener:(n,cb,opts)=>listeners[n]={cb,opts}}}};
+ const records=()=>{const listeners={},classes=[],meta=[];return {listeners,classes,meta,doc:{documentElement:{classList:{add:v=>classes.push(v)}},querySelector:()=>({setAttribute:(k,v)=>meta.push([k,v])}),addEventListener:(n,cb,opts)=>listeners[n]={cb,opts},removeEventListener:n=>delete listeners[n]}}};
  const browser=records();scope.configureNativeViewport({matchMedia:()=>({matches:false})},browser.doc,{standalone:false});assert.deepEqual(browser.classes,[]);assert.deepEqual(browser.listeners,{});
  for(const ios of [true,false]){
   const pwa=records();scope.configureNativeViewport({matchMedia:()=>({matches:!ios})},pwa.doc,{standalone:ios});assert.deepEqual(pwa.classes,['native-viewport']);assert.match(pwa.meta[0][1],/maximum-scale=1,user-scalable=no/);
   let stopped=0;const event=touches=>({touches,cancelable:true,preventDefault:()=>stopped++});
-  pwa.listeners.touchmove.cb(event([1]));assert.equal(stopped,0);
+  assert.equal(pwa.listeners.touchmove,undefined);assert.equal(pwa.listeners.touchstart.opts.passive,true);
+  pwa.listeners.touchstart.cb(event([1]));assert.equal(pwa.listeners.touchmove,undefined);
+  pwa.listeners.touchstart.cb(event([1,2]));pwa.listeners.touchmove.cb(event([1]));assert.equal(stopped,0);
   pwa.listeners.touchmove.cb(event([1,2]));assert.equal(stopped,1);assert.equal(pwa.listeners.touchmove.opts.passive,false);
+  pwa.listeners.touchend.cb(event([1]));assert.equal(pwa.listeners.touchmove,undefined);
   for(const type of ['gesturestart','gesturechange','gestureend'])pwa.listeners[type].cb(event([]));assert.equal(stopped,4);
  }
 });
@@ -176,13 +181,13 @@ test('Revue design : contraste des textes secondaires et actions principales opa
  assert.match(css,/\.actions button\.liked svg \{ animation:apam-like-pop \.18s ease-out; \}/);
 });
 
-test('Compte 4.5.0 affiche Notifications en premier sur chaque origine stable',async()=>{
+test('Compte 4.6.0 affiche Notifications en premier sur chaque origine stable',async()=>{
  const fixture=await demoApi('data'),current=await demoApi('me');
  for(const hostname of ['apam-v4-preview.pages.dev','apam-v4-production.pages.dev','www.aeroclubapam.fr','aeroclubapam.fr']){
   const ctx=vm.createContext({document:{querySelector:()=>({addEventListener(){},setAttribute(){}}),documentElement:{dataset:{}},addEventListener(){}},location:{hostname},window:{matchMedia:()=>({matches:false})},localStorage:{getItem:()=>null},I:()=>'',fixture,current,Intl,Date,URLSearchParams});
   vm.runInContext(source,ctx);
   const html=vm.runInContext("pilot=false;user=current.user;data=fixture;tab='account';account()",ctx);
-  assert.match(html,/data-action="push".*Notifications.*data-action="appearance".*Version 4\.5\.0/s);
+  assert.match(html,/data-action="push".*Notifications.*data-action="appearance".*Version 4\.6\.0/s);
  }
 });
 test('Inscription et renvoi sans promesse de livraison',()=>{
