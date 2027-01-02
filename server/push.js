@@ -57,7 +57,7 @@ export async function enqueue(db,kind,event,reg,status){
  await setup(db);
  const now=seconds();
  const condition=kind==='fleet'?' AND EXISTS(SELECT 1 FROM aircraft WHERE reg=? AND status<>?)':'';
- return q(db,'INSERT OR IGNORE INTO push_jobs(event,kind,endpoint,created,due) SELECT ?,?,d.endpoint,?,?'+eligible+' AND d.'+kind+'=1'+condition,event,kind,now,now,now,...(condition?[reg,status]:[]));
+ return q(db,'INSERT OR IGNORE INTO push_jobs(event,kind,endpoint,created,due) SELECT ?,?,d.endpoint,?,?'+eligible+' AND d.'+kind+'=1'+condition+' ORDER BY random()',event,kind,now,now,now,...(condition?[reg,status]:[]));
 }
 const officers=" AND m.role IN ('admin','president') AND EXISTS(SELECT 1 FROM push_registration r WHERE r.endpoint=d.endpoint)";
 export async function notifyRegistration(db,uid){
@@ -80,6 +80,7 @@ async function drain(db,onlyRegistrations=false){
  if(!jobs.length)return {more:false,retry:!!await q(db,'SELECT id FROM push_jobs WHERE due>? LIMIT 1',now).first()};
  if(!await budget(db,jobs.length))return {more:false,limited:true};
  const keys=await identity(db);
+ let accepted=0;
  await Promise.all(jobs.map(async job=>{
   const registration=job.kind==='registration';
   const filter=registration?officers:job.kind==='news'?' AND d.news=1':' AND d.fleet=1';
@@ -89,14 +90,20 @@ async function drain(db,onlyRegistrations=false){
   const applicant=pending?.name?.trim();
   const display=applicant&&/^[\p{L}\p{M} ’'.-]{1,70}$/u.test(applicant)?applicant:undefined;
   const status=valid?await send(d,job.kind,keys,display).catch(()=>503):204;
+  if(valid&&status>=200&&status<300)accepted++;
   if(status===404||status===410)await q(db,'DELETE FROM push_devices WHERE endpoint=?',job.endpoint).run();
   if((status>=500||status===429)&&job.attempts<3)return;
   await q(db,'DELETE FROM push_jobs WHERE id=? AND event=? AND endpoint=?',job.id,job.event,job.endpoint).run();
  }));
- return {more:jobs.length===4,retry:jobs.length<4&&!!await q(db,'SELECT id FROM push_jobs WHERE due>? LIMIT 1',now).first()};
+ return {accepted,more:jobs.length===4,retry:jobs.length<4&&!!await q(db,'SELECT id FROM push_jobs WHERE due>? LIMIT 1',now).first()};
 }
-// Un seul lot par requête, pour rester sous la limite de requêtes D1.
-export async function deliver(db){await setup(db);return drain(db)}
+// Limites gratuites de Cloudflare : un lot par requête, un second seulement si aucun
+// téléphone du premier n'a accepté l'alerte. Les téléphones servis relaient la suite.
+export async function deliver(db){
+ await setup(db);
+ const first=await drain(db);
+ return first.more&&!first.accepted?drain(db):first;
+}
 export async function handlePush({db,action,session,b,fail,role}){
  await setup(db);
  if(action==='drain')return drain(db);

@@ -1,4 +1,4 @@
-import {I} from './icons.js?v=83192b68af48a11c';
+import {I} from './icons.js?v=fa7f47e245a4f675';
 // Uniquement dans la PWA installée : comportement tactile natif sans grossissement accidentel.
 function configureNativeViewport(win,doc,nav){
  const installed=nav.standalone===true||win.matchMedia?.('(display-mode: standalone)').matches;
@@ -10,11 +10,11 @@ function configureNativeViewport(win,doc,nav){
  for(const type of ['gesturestart','gesturechange','gestureend'])doc.addEventListener(type,stop,{passive:false});
  doc.addEventListener('touchmove',event=>{if(event.touches.length>1)stop(event)},{passive:false});
 }
-const VERSION='4.3.1',RELEASE='83192b68af48a11c';
+const VERSION='4.3.2',RELEASE='fa7f47e245a4f675';
 const productionHost=['apam-v4-production.pages.dev','aeroclubapam.fr','www.aeroclubapam.fr'].includes(location.hostname);
 let pilot=productionHost;
 const demo=['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&new URLSearchParams(location.search).get('demo')==='1';
-const demoModule=demo?await import('./demo.js?v=83192b68af48a11c'):null;
+const demoModule=demo?await import('./demo.js?v=fa7f47e245a4f675'):null;
 const app=document.querySelector('#app');const clubLogo=()=>`<span class="club-brand">${demo?'<span class="club-wordmark">APAM</span>':'<img class="club-logo" src="/icon-180x180.png" alt="APAM">'} </span>`;const nav={home:['Accueil','home'],news:['Actualités','news'],club:['Club','plane'],account:['Compte','user']};const managerRoles=['admin','admin2','president'];const documentRoles=['instructor','staff',...managerRoles];const roles={member:'Membre',instructor:'Instructeur',staff:'Personnel du club',admin2:'Membre du bureau',president:'Président',admin:'Administrateur technique'};
 let user=null,data=null,adminData=null,tab='home',detail='',adminTab='overview',loginMode='login',fuelKind='flight',busy=false,expanded='',comments=[],error='',offline=false,updateAvailable=false,swReg=null,refreshTimer=null,requestId=null,noticeTimer=null,editingPost=null,loginEmail='',authNotice='';
 const E=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const fmt=n=>(Number(n)+0).toLocaleString('fr-FR',{maximumFractionDigits:3});const date=(v,opts={day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})=>v?new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',...opts}).format(new Date(v)):'Non renseigné';const day=v=>date(v,{day:'numeric'});const month=v=>date(v,{month:'short'});const initials=n=>String(n||'').split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase();const manager=()=>managerRoles.includes(user?.role);const docsAllowed=()=>documentRoles.includes(user?.role);const newId=()=>crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),(b,i)=>((i===6?(b&15)|64:i===8?(b&63)|128:b).toString(16).padStart(2,"0"))+(i===3||i===5||i===7||i===9?"-":"")).join("");const url='/api/v4/';
@@ -233,6 +233,7 @@ function archive(){
 }
 function changes(){
  return back()+intro('Nouveautés','APAM · '+VERSION)+group([
+  ['4.3.2','Notifications','Les alertes arrivent à tous les abonnés, même si personne n’ouvre l’application.'],
   ['4.3.1','Plus fluide','Bouton Retour d’Android, annulation d’un plein pendant 24 h, actualités non lues et liens cliquables.'],
   ['4.3.0','Inscription','Reprends ta demande après une interruption et retrouve le délai avant de pouvoir renvoyer le lien.'],
   ['4.2.3','Navigation tactile','Retour à ta position de lecture, boutons plus faciles à toucher et progression des opérations.'],

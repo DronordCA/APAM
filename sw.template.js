@@ -14,10 +14,21 @@ self.addEventListener('push',event=>{
  const name=typeof applicant==='string'&&/^[\p{L}\p{M} ’'.-]{1,70}$/u.test(applicant)?applicant.trim():'';
  const messages={registration:name?name+' a demandé à rejoindre le club.':'Une inscription attend ta validation.',news:'Une nouvelle actualité est disponible.',fleet:'Le statut d’un avion a changé.',test:'Les notifications fonctionnent sur cet appareil.'};
  const safe=Object.hasOwn(messages,kind)?kind:'test';
- event.waitUntil(self.registration.showNotification(self.location.origin==='https://apam-v4-preview.pages.dev'?'APAM Test':'APAM',{
+ const shown=self.registration.showNotification(self.location.origin==='https://apam-v4-preview.pages.dev'?'APAM Test':'APAM',{
   body:messages[safe],icon:'/icon-192x192.png',...(safe==='registration'?{}:{tag:'apam-'+safe}),data:{kind:safe}
- }));
+ });
+ event.waitUntil((async()=>{await shown;if(safe!=='test')await relay()})());
 });
+// Chaque téléphone qui reçoit une alerte fait partir les suivantes, même application fermée.
+// Le serveur choisit les destinataires : ce relais ne transmet ni texte ni adresse.
+async function relay(){
+ try{
+  for(let i=0;i<20;i++){
+   const r=await fetch('/api/v4/push/drain',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:'{}'});
+   if(!r.ok||!(await r.json()).more)return;
+  }
+ }catch{/* Un autre téléphone ou une ouverture de l'application prendra la suite. */}
+}
 self.addEventListener('notificationclick',event=>{
  event.notification.close();
  const kind=event.notification.data?.kind;

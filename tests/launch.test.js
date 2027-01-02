@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {DatabaseSync} from 'node:sqlite';import fs from 'node:fs';import {onRequest} from '../functions/api/v4/[[route]].js';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {DatabaseSync} from 'node:sqlite';import fs from 'node:fs';import vm from 'node:vm';import {onRequest} from '../functions/api/v4/[[route]].js';
 const sql=fs.readFileSync(new URL('../db/001.sql',import.meta.url),'utf8');const db=new DatabaseSync(':memory:');db.exec(sql);
 const adapter={prepare(s){return {bind(...a){return {s,a,async first(){return db.prepare(s).get(...a)||null},async all(){return {results:db.prepare(s).all(...a)}},async run(){return db.prepare(s).run(...a)}}}}},async batch(stmts){db.exec('BEGIN');try{const r=stmts.map(x=>db.prepare(x.s).run(...x.a));db.exec('COMMIT');return r}catch(e){db.exec('ROLLBACK');throw e}}};
 db.exec("INSERT INTO settings VALUES('environment','preview')");
@@ -6,6 +6,7 @@ const env={APAM_DB:adapter,APAM_ENV:'preview',FIREBASE_PROJECT_ID:'apam-v4-prepr
 const call=async(path,user,b,opts={})=>{const headers={...(user?{Cookie:'__Host-apam_session='+token[user]}:{}),...(b!==undefined?{'Content-Type':'application/json',Origin:origin}:{}),...opts.headers};const r=await onRequest({waitUntil:opts.waitUntil,request:new Request(origin+'/api/v4/'+path,{method:b===undefined?'GET':'POST',headers,body:b===undefined?undefined:JSON.stringify(b)}),env});return {status:r.status,body:await r.json()}};const uuid=()=>crypto.randomUUID();const stock=()=>db.prepare('SELECT stock_ml FROM tank').get().stock_ml;
 
 const last=()=>db.prepare('SELECT * FROM fuel ORDER BY rowid DESC').get();
+const worker=fs.readFileSync(new URL('../sw.js',import.meta.url),'utf8');
 test('Annulation d’un plein : auteur seul, une fois, registre immuable, rapport net',async()=>{
  await call('fuel','admin',{id:uuid(),kind:'adjustment',litres:1000,note:'Initialisation'});
  const a={id:uuid(),kind:'flight',reg:'F-GHKE',litres:450},b={id:uuid(),kind:'flight',reg:'F-GHKE',litres:40};
@@ -80,6 +81,56 @@ test('Alertes : premier lot envoyé par le serveur, signalé aux membres ensuite
  assert.equal((await call('data','member')).body.alerts,true);
  await call('push/drain','member',{});assert.equal(ttl.length,6);
  assert.equal((await call('data','member')).body.alerts,false);
+});
+// Simule les téléphones : chaque alerte acceptée exécute le vrai service worker avec la session du destinataire.
+async function phones(t,count,{off=()=>false,dead=()=>false}={}){
+ db.exec("DELETE FROM push_devices; DELETE FROM push_jobs; DELETE FROM push_budget");
+ const pub=Buffer.from(await crypto.subtle.exportKey('raw',(await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits'])).publicKey)).toString('base64url');
+ const keys=JSON.stringify({p256dh:pub,auth:Buffer.alloc(16,1).toString('base64url')}),tokens=new Map();
+ for(let i=0;i<count;i++){
+  const tk=Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('tel'+i+count))).toString('hex'),h=Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(tk))).toString('hex');
+  const uid='tel'+i;db.prepare("INSERT OR IGNORE INTO members(uid,email,name,role,state) VALUES(?,?,?,'member','active')").run(uid,uid+'@example.invalid',uid);
+  db.prepare('INSERT OR REPLACE INTO sessions VALUES(?,?,?)').run(h,uid,9e9);
+  const endpoint='https://web.push.apple.com/abcdefgh12345'+i;tokens.set(endpoint,[tk,i]);
+  db.prepare('INSERT INTO push_devices VALUES(?,?,?,1,1)').run(endpoint,h,keys);
+ }
+ const shown=new Map(),work=[];let opens=0;
+ const wake=endpoint=>{
+  const [tk,i]=tokens.get(endpoint),handlers={};
+  if(off(i))return;
+  const api=async(path,init)=>onRequest({waitUntil:p=>work.push(p),env,request:new Request(origin+path,{method:init.method,body:init.body,headers:{...init.headers,Origin:origin,Cookie:'__Host-apam_session='+tk}})});
+  const self={location:{origin},addEventListener:(n,f)=>handlers[n]=f,registration:{showNotification:async()=>{shown.set(i,(shown.get(i)||0)+1)}},clients:{}};
+  vm.runInNewContext(worker,{self,caches:{},fetch:api,URL,Response,Request,setTimeout});
+  handlers.push({data:{json:()=>({kind:'news'})},waitUntil:p=>work.push(p)});
+ };
+ t.mock.method(globalThis,'fetch',async url=>{
+  const i=tokens.get(url)[1];if(dead(i))return new Response(null,{status:410});
+  wake(url);return new Response(null,{status:201});
+ });
+ const r=await call('post','admin',{id:uuid(),title:'A',body:'B',visibility:'members',notify:true},{waitUntil:p=>work.push(p)});
+ assert.equal(r.status,200);
+ for(let i=0;i<work.length;i++)await work[i];
+ return {shown,left:db.prepare('SELECT count(*) n FROM push_jobs').get().n,wake};
+}
+test('Personne n’ouvre l’application : 60 téléphones alertés une seule fois',async t=>{
+ const {shown,left}=await phones(t,60);
+ assert.equal(shown.size,60);assert.ok([...shown.values()].every(n=>n===1));assert.equal(left,0);
+});
+test('Téléphones éteints : les autres sont tous alertés',async t=>{
+ const {shown,left}=await phones(t,40,{off:i=>i<3});
+ assert.equal(shown.size,37);assert.equal(left,0);
+});
+test('Premier lot sans aucun téléphone valide : le serveur envoie le suivant',async t=>{
+ const {shown,left}=await phones(t,5,{dead:i=>i<4});
+ assert.equal(shown.size,1);assert.equal(left,0);
+});
+test('Quatre premiers téléphones éteints : la suite repart dès que l’un se rallume',async t=>{
+ let on=false;const sleeping=[];
+ const {shown,left,wake}=await phones(t,12,{off:i=>{if(on)return false;sleeping.push(i);return true}});
+ assert.equal(shown.size,0);assert.equal(left,8);
+ on=true;wake('https://web.push.apple.com/abcdefgh12345'+sleeping[0]);
+ await new Promise(r=>setTimeout(r,400));
+ assert.equal(db.prepare('SELECT count(*) n FROM push_jobs').get().n,0);assert.equal(shown.size,9);
 });
 test('Historique : recherche par membre indexée',()=>{
  const plan=db.prepare("EXPLAIN QUERY PLAN SELECT action,created_at FROM audit WHERE target=? AND action IN ('member.approved','member.update') ORDER BY id DESC LIMIT 1").all('x').map(r=>r.detail).join();
