@@ -66,11 +66,14 @@ with sync_playwright() as p:
   q=page_for(width,height,stress,width<700);q.get_by_role('heading',name=re.compile(r'^(Bonjour|Bonsoir) Camille')).wait_for()
   if width<700:q.evaluate("document.documentElement.style.setProperty('--app-safe-bottom','34px')")
   def fit():
+   over=q.evaluate('''()=>[...document.querySelectorAll('.card,.group,.post,.stat,.cells')].flatMap(c=>{const b=c.getBoundingClientRect();return b.width?[...c.querySelectorAll('*')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&r.height&&!e.closest('svg,.post-menu-panel,.spark,.sr-only')&&(r.right>b.right+1||r.left<b.left-1)}).map(e=>c.className+' > '+e.tagName+'.'+e.className):[]}).slice(0,4)''')
+   assert not over,(width,over)
    assert q.evaluate("document.documentElement.scrollWidth <= innerWidth+1"),(width,q.locator('h1').first.inner_text())
    assert q.evaluate("[...document.querySelectorAll('.fill,.member-info,.field,.section-head,.row,.tabbar button')].filter(e=>e.getBoundingClientRect().width>0).every(e=>e.scrollWidth<=e.clientWidth+2)"),(width,q.locator('h1').first.inner_text())
   fit()
   for action in ['fuel','home','fleet','home','news','compose','cancel-compose','club','contacts','back','links','back','docs','back','account','profile','back','appearance','back','security','back','about','back','admin']:
    act(q,action);fit()
+  act(q,'exit-admin');act(q,'news');q.locator('[data-action^="comments:"]').first.click();q.locator('.comment-form').wait_for();fit();act(q,'account');act(q,'admin')
   act(q,'admin:members');fit();q.wait_for_timeout(400)
   member=q.locator('.member-card').filter(has_text='Alexandre de la Roche').first
   name=member.locator('.member-name').bounding_box();email=member.locator('.member-email').bounding_box();meta=member.locator('.member-meta').bounding_box()
