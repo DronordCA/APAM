@@ -22,3 +22,18 @@ Les sources V1 à V3, la boutique, les scripts Google historiques et OneSignal n
 La PWA installée verrouille les gestes de grossissement de page (pinch et double tap) : viewport dynamique, touch-action pan-x pan-y et interception des gestes multi-doigts WebKit. Les champs gardent une taille de 16 px sur tactile. Safari en mode navigateur garde le zoom pour l'accessibilité ; le zoom d'accessibilité du système n'est pas désactivé. Vérifier physiquement sur iOS ; WebKit peut imposer son propre comportement.
 
 Le chemin historique /mon-compte.html est servi sans redirection par une Function contenant le shell exact généré par le build (scripts/generated-shell.js). Le build intègre le même mécanisme dans les deux environnements.
+
+## Lancement des membres et cadence mensuelle
+
+La 4.3.0 est candidate au lancement. La version officielle reste sur v4-production. Le travail quotidien, y compris les prototypes, reste sur v4-development et APAM Test. Les membres conservent leur application installée. Aucun déploiement automatique de développement vers le site officiel.
+
+- Une fois par mois, sélectionner uniquement les changements validés, préparer une version candidate, geler les ajouts et documenter les nouveautés. Si la recette échoue, conserver la version stable. Pas de mise à jour vide.
+- Une correction anticipée reste possible pour perte de données, anomalie de cuve, faille de sécurité ou accès bloqué. Isoler la correction, vérifier le retour arrière, faire valider la publication puis réintégrer la modification en développement.
+- Avant diffusion, tester inscription, réception réelle du premier lien, reconnexion après coupure et attente du bureau. Tester un compte fictif avec boîte autorisée puis sa validation. Vérifier les confirmations et la récupération du mot de passe. Contrôler la réception auprès de plusieurs fournisseurs, dont AOL si une boîte de test est disponible. Ne jamais journaliser un lien ou une clé.
+- Vérifier les rôles, les publications publiques et privées, les notifications et la mise à jour de la PWA sur iPhone et Android. Simuler deux soumissions et un redémarrage hors ligne sur la cuve de test, puis vérifier un seul mouvement au retour du réseau. Conserver le carnet en parallèle durant le premier mois.
+- En cas de problème, rétablir le dernier déploiement validé sans effacer le stockage des appareils ni restaurer une ancienne base par-dessus les mouvements récents. Vérifier les inscriptions et les données en attente.
+
+### État de la recette du 2 janvier 2027
+
+Les deux confirmations Brevo de test sont arrivées sur Gmail. La langue Firebase par défaut est passée en français. La personnalisation de son modèle est indisponible sur ce projet. Ne pas confondre les essais Brevo et la livraison effective du premier lien Firebase.
+La 4.3.0 reprend les composants et le style existants. Tests automatisés de reprise, de blocage avant validation et de temporisation. Revue visuelle locale partielle, navigateur Chromium absent. Les essais sur téléphones physiques restent à effectuer.

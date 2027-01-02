@@ -176,13 +176,13 @@ test('Revue design : contraste des textes secondaires et actions principales opa
  assert.match(css,/\.actions button\.liked svg \{ animation:apam-like-pop \.18s ease-out; \}/);
 });
 
-test('Compte 4.2.3 affiche Notifications en premier sur chaque origine stable',async()=>{
+test('Compte 4.3.0 affiche Notifications en premier sur chaque origine stable',async()=>{
  const fixture=await demoApi('data'),current=await demoApi('me');
  for(const hostname of ['apam-v4-preview.pages.dev','apam-v4-production.pages.dev','www.aeroclubapam.fr','aeroclubapam.fr']){
   const ctx=vm.createContext({document:{querySelector:()=>({addEventListener(){},setAttribute(){}}),documentElement:{dataset:{}},addEventListener(){}},location:{hostname},window:{matchMedia:()=>({matches:false})},localStorage:{getItem:()=>null},I:()=>'',fixture,current,Intl,Date,URLSearchParams});
   vm.runInContext(source,ctx);
   const html=vm.runInContext("pilot=false;user=current.user;data=fixture;tab='account';account()",ctx);
-  assert.match(html,/data-action="push".*Notifications.*data-action="appearance".*Version 4\.2\.3/s);
+  assert.match(html,/data-action="push".*Notifications.*data-action="appearance".*Version 4\.3\.0/s);
  }
 });
 test('Inscription et renvoi sans promesse de livraison',()=>{
@@ -209,4 +209,18 @@ test('Mise à jour depuis une URL déjà versionnée avec un ancien écran en ca
  calls.length=0;h.context.location.search='?_v=old';h.context.location.hash='';
  await h.run('updateApp()');
  assert.deepEqual(calls,['/mon-compte.html?_v=future#account']);
+});
+test('Reprise après interruption sans confirmation fictive et délai lié à la bonne adresse',()=>{
+ const h=harness();
+ h.run("loginEmail='Test@example.invalid';loginMode='register';resumeAuth({status:503})");
+ assert.equal(h.run('loginMode'),'login');
+ assert.match(h.run('login()'),/Réponse non reçue/);
+ h.run("resumeAuth({code:'verify_required',verificationSent:true,retryAfter:43,message:'Demande acceptée'})");
+ assert.equal(h.run("resendEmail"),'test@example.invalid');
+ assert.ok(h.run('resendUntil>Date.now()'));
+ assert.equal(h.run('loginMode'),'verify');
+ assert.match(h.run("login()"),/Demande acceptée/);
+ h.run("resumeAuth({code:'verify_required',verificationSent:false,message:'Envoi non confirmé'})");
+ assert.equal(h.run('loginMode'),'verifyFailed');
+ assert.doesNotMatch(h.run('login()'),/Demande acceptée/);
 });
