@@ -10,13 +10,14 @@ const now=()=>Math.floor(Date.now()/1000);
 const sql=(db,s,...args)=>db.prepare(s).bind(...args);
 export function message(stage,email){
  const accepted=stage==='active';
- const title=accepted?'Ton accès au club est ouvert':'Le bureau a reçu ta demande';
- const copy=accepted?'Le bureau a validé ton inscription. Ouvre l’application APAM et reconnecte-toi avec tes identifiants habituels.':'Ton adresse est vérifiée et ta demande est enregistrée. Le bureau doit encore valider ton inscription. Inutile de créer un autre compte.';
+ const title=accepted?'Bienvenue à bord ! Ton accès est ouvert':'Le bureau a reçu ta demande';
+ const copy=accepted?'Le bureau a validé ton inscription. Connecte-toi avec les identifiants que tu as choisis pour découvrir les dernières nouvelles du club, consulter la flotte et retrouver les prochains rendez-vous.':'Merci pour ton inscription ! Ton adresse est confirmée. Le bureau va maintenant examiner ta demande. Tu peux suivre son avancée dans ton espace membre, sans refaire ton inscription.';
+ const action=accepted?'Découvrir mon espace membre':'Suivre ma demande';
  const help='Une question ? Réponds à cet e-mail. Ne communique jamais ton mot de passe ou un lien de vérification.';
  const link='https://aeroclubapam.fr/mon-compte.html';
- return {sender:{name:'Aéro-Club APAM',email:'bienvenue@aeroclubapam.fr'},to:[{email}],replyTo:{email:'apam61@orange.fr'},
-  subject:'APAM · '+title,textContent:[title,'Bonjour,',copy,link,help,'Le bureau de l’APAM'].join('\n\n'),
-  htmlContent:`<!doctype html><html lang="fr"><body style="background:#f3f6fa;color:#15263d;font:16px/1.6 Arial,sans-serif;margin:0;padding:24px 12px"><div style="max-width:520px;background:white;margin:auto;padding:24px;border-radius:18px"><strong style="color:#185db4">APAM · Espace membres</strong><h1 style="font-size:24px;line-height:1.25">${title}</h1><p>Bonjour,</p><p>${copy}</p><p><a href="${link}" style="display:inline-block;background:#165cb2;color:white;padding:12px 18px;border-radius:12px;text-decoration:none">Ouvrir l’application</a></p><p>À bientôt au club,<br>Le bureau de l’APAM</p><p style="font-size:14px;color:#465668">${help}</p></div></body></html>`};
+ return {sender:{name:'Aéro-Club APAM',email:'bienvenue@membres.aeroclubapam.fr'},to:[{email}],replyTo:{email:'apam61@orange.fr'},
+  subject:'APAM · '+title,textContent:[title,'Bonjour,',copy,action+' · '+link,'À bientôt au club,\nLe bureau de l’APAM',help].join('\n\n'),
+  htmlContent:`<!doctype html><html lang="fr"><body style="background:#f3f6fa;color:#15263d;font:16px/1.6 Arial,sans-serif;margin:0;padding:24px 12px"><div style="max-width:520px;background:white;margin:auto;padding:24px;border-radius:18px"><strong style="color:#185db4">APAM · Espace membres</strong><h1 style="font-size:24px;line-height:1.25">${title}</h1><p>Bonjour,</p><p>${copy}</p><p><a href="${link}" style="display:inline-block;background:#165cb2;color:white;padding:12px 18px;border-radius:12px;text-decoration:none">${action}</a></p><p>À bientôt au club,<br>Le bureau de l’APAM</p><p style="font-size:14px;color:#465668">${help}</p></div></body></html>`};
 }
 async function prepare(db){
  await sql(db,`CREATE TABLE IF NOT EXISTS club_mail(
