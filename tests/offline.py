@@ -29,6 +29,7 @@ with sync_playwright() as p:
  browser=p.chromium.launch(executable_path=os.getenv('APAM_CHROMIUM'),args=['--no-sandbox'])
  ctx=browser.new_context(viewport={'width':390,'height':844},is_mobile=True)
  ctx.set_default_timeout(5000)
+ ctx.add_init_script("""localStorage.setItem('apam:guide:v2:demo-user:admin','read');localStorage.setItem('apam:guide:v2:other:admin','read')""")
  url='http://127.0.0.1:%d/mon-compte.html'%server.server_port
  def start():
   pg=ctx.new_page();pg.on('pageerror',lambda e:print(str(e)));pg.goto(url);return pg

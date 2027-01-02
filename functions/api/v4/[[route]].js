@@ -36,6 +36,10 @@ const run=async(db,sql,...args)=>db.prepare(sql).bind(...args).run();
 const stmt=(db,sql,...args)=>db.prepare(sql).bind(...args);
 const audit=(db,u,action,target,detail='')=>stmt(db,'INSERT INTO audit(actor,action,target,detail) VALUES(?,?,?,?)',u.uid,action,target,detail);
 async function body(req){const size=Number(req.headers.get('Content-Length')||0);if(size>1500000)fail(413,'Fichier trop volumineux.');if(!req.headers.get('Content-Type')?.startsWith('application/json'))fail(415,'JSON requis.');const t=await req.text();if(t.length>1500000)fail(413,'Fichier trop volumineux.');try{const b=JSON.parse(t);if(!b||typeof b!=='object'||Array.isArray(b))throw Error();return b}catch{fail(400,'Requête invalide.')}}
+// Demandes envoyées depuis le formulaire du site public. Effacées après 12 mois.
+const askSubjects=['Vol découverte','Formation','Tarifs','Adhésion','Autre demande'],askTTL=365*86400;
+const askTable=db=>stmt(db,`CREATE TABLE IF NOT EXISTS club_requests(id TEXT PRIMARY KEY,subject TEXT NOT NULL,name TEXT NOT NULL,
+ email TEXT NOT NULL,phone TEXT NOT NULL,message TEXT NOT NULL,created INTEGER NOT NULL,done INTEGER,done_by TEXT)`);
 async function rate(db,key,max,seconds){const bucket=Math.floor(now()/seconds);const row=await db.prepare('INSERT INTO rate_limits(key,bucket,count) VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN bucket=excluded.bucket THEN count+1 ELSE 1 END,bucket=excluded.bucket RETURNING count').bind(key,bucket).first();if(row.count>max)fail(429,'Trop de tentatives. Réessaie plus tard.');}
 // Existing, individually identified account only. Never create a new
 // member or upgrade rights from a login, name or declared email address.
@@ -339,6 +343,17 @@ export async function onRequest({request:req,env,waitUntil}){try{
    day=excluded.day WHERE day<=excluded.day`,page,page,day,Date.parse(day)/86400000,day)]);
   return json({ok:true});
  }
+ if(path==='public/request'&&method==='POST'&&!pilot){
+  const b=await body(req);
+  if(b.honey)return json({ok:true}); // Robot : ne rien enregistrer, ne rien révéler.
+  const key=id(b.id),subject=str(b.subject,40),name=str(b.name,150),email=str(b.email,200),phone=str(b.phone||'',40,false),message=str(b.message,4000);
+  if(!askSubjects.includes(subject)||!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email))fail(400,'Champ invalide.');
+  await rate(db,'ask-ip:'+await hash(req.headers.get('CF-Connecting-IP')||'unknown'),6,3600);
+  await rate(db,'ask-all',150,86400);
+  await db.batch([askTable(db),stmt(db,'DELETE FROM club_requests WHERE created<?',now()-askTTL),
+   stmt(db,'INSERT OR IGNORE INTO club_requests(id,subject,name,email,phone,message,created) VALUES(?,?,?,?,?,?,?)',key,subject,name,email,phone,message,now())]);
+  return json({ok:true});
+ }
  if(path==='public/posts'&&method==='GET')return json({posts:await all(db,'SELECT id,title,body,event_at,event_place,created_at,CASE WHEN photo IS NULL THEN 0 ELSE 1 END has_photo FROM posts WHERE hidden=0 AND visibility=\'public\' ORDER BY created_at DESC LIMIT 50')});
  if(path.startsWith('public/photo/')&&method==='GET'){const p=await first(db,"SELECT photo,photo_mime FROM posts WHERE id=? AND hidden=0 AND visibility='public'",id(path.split('/').pop()));if(!p?.photo)fail(404,'Image introuvable.');return binary(p.photo,p.photo_mime)}
  if(path==='public/site')fail(404,'Page introuvable.');
@@ -456,7 +471,13 @@ export async function onRequest({request:req,env,waitUntil}){try{
  if(path.startsWith('photo/')&&method==='GET'){const p=await first(db,'SELECT photo,photo_mime FROM posts WHERE id=? AND hidden=0',id(path.split('/').pop()));if(!p?.photo)fail(404,'Image introuvable.');return binary(p.photo,p.photo_mime)}
  if(path.startsWith('document/')&&method==='GET'){checkRole(u,docRoles);const d=await first(db,'SELECT content FROM documents WHERE id=? AND hidden=0',id(path.split('/').pop()));if(!d)fail(404,'Document introuvable.');return binary(d.content,'application/pdf','document-apam.pdf')}
  if(path==='guide'&&method==='GET'){checkRole(u,publishers);return json(guidesFor(u.role))}
- if(path==='admin'&&method==='GET'){checkRole(u,managers);return json({clubMail:mailEnabled(env,host)&&!pilot,waiting:await waitingList(db),members:await all(db,'SELECT uid,name,email,role,state,created_at,('+manualIdentity+') AS temporary,EXISTS(SELECT 1 FROM audit WHERE target=members.uid AND action=\'member.delete-request\') AS leaving FROM members ORDER BY state,name'),audit:!directors.includes(u.role)?[]:await all(db,'SELECT a.action,a.target,a.detail,a.created_at,m.name actor FROM audit a JOIN members m ON m.uid=a.actor ORDER BY a.id DESC LIMIT 100'),site:!directors.includes(u.role)?{}:JSON.parse((await first(db,"SELECT value FROM settings WHERE key IN ('site_draft','site') ORDER BY key='site_draft' DESC LIMIT 1"))?.value||'{}')})}
+ if(path==='requests'&&method==='GET'){
+  checkRole(u,managers);
+  if(!await hasTable(db,'club_requests'))return json({requests:[]});
+  await run(db,'DELETE FROM club_requests WHERE created<?',now()-askTTL);
+  return json({requests:await all(db,'SELECT r.id,r.subject,r.name,r.email,r.phone,r.message,r.created,r.done,m.name done_by FROM club_requests r LEFT JOIN members m ON m.uid=r.done_by ORDER BY r.done IS NOT NULL,r.created DESC LIMIT 200')});
+ }
+ if(path==='admin'&&method==='GET'){checkRole(u,managers);return json({asks:await hasTable(db,'club_requests')?(await first(db,'SELECT count(*) n FROM club_requests WHERE done IS NULL')).n:0,clubMail:mailEnabled(env,host)&&!pilot,waiting:await waitingList(db),members:await all(db,'SELECT uid,name,email,role,state,created_at,('+manualIdentity+') AS temporary,EXISTS(SELECT 1 FROM audit WHERE target=members.uid AND action=\'member.delete-request\') AS leaving FROM members ORDER BY state,name'),audit:!directors.includes(u.role)?[]:await all(db,'SELECT a.action,a.target,a.detail,a.created_at,m.name actor FROM audit a JOIN members m ON m.uid=a.actor ORDER BY a.id DESC LIMIT 100'),site:!directors.includes(u.role)?{}:JSON.parse((await first(db,"SELECT value FROM settings WHERE key IN ('site_draft','site') ORDER BY key='site_draft' DESC LIMIT 1"))?.value||'{}')})}
  if(method!=='POST')fail(404,'Action inconnue.');await rate(db,'write:'+u.uid,120,60);const b=await body(req);
 
  const sendAlerts=()=>{if(waitUntil)waitUntil(deliver(db).catch(()=>console.warn('APAM alerts deferred')))};
@@ -547,6 +568,16 @@ export async function onRequest({request:req,env,waitUntil}){try{
   return json({ok:true});
  }
  if(path==='document'){checkRole(u,docRoles);const key=id(b.id),title=str(b.title,140),category=str(b.category,80),content=validBase64(b.content,1300000,'application/pdf');await db.batch([stmt(db,'INSERT INTO documents(id,title,category,content,author) VALUES(?,?,?,?,?)',key,title,category,content,u.uid),audit(db,u,'document.create',key)]);return json({ok:true})}
+ if(path==='request/done'||path==='request/delete'){
+  checkRole(u,managers);
+  const key=id(b.id),done=b.done===true;
+  if(path==='request/done'&&typeof b.done!=='boolean')fail(400,'Choix invalide.');
+  if(!await hasTable(db,'club_requests')||!await first(db,'SELECT 1 FROM club_requests WHERE id=?',key))fail(404,'Demande introuvable.');
+  await db.batch([path==='request/delete'?stmt(db,'DELETE FROM club_requests WHERE id=?',key):
+    stmt(db,'UPDATE club_requests SET done=?,done_by=? WHERE id=?',done?now():null,done?u.uid:null,key),
+   audit(db,u,path==='request/delete'?'request.delete':done?'request.done':'request.reopen',key)]);
+  return json({ok:true});
+ }
  if(path==='document/hide'){checkRole(u,managers);const key=id(b.id);await db.batch([stmt(db,'UPDATE documents SET hidden=1 WHERE id=?',key),audit(db,u,'document.hide',key)]);return json({ok:true})}
  if(path==='member'){checkRole(u,managers);const uid=str(b.uid,128);const target=await first(db,`SELECT role,state,(${manualIdentity}) AS temporary FROM members WHERE uid=?`,uid);if(!target)fail(404,'Membre introuvable.');if(uid===u.uid)fail(403,'Tu ne peux pas modifier tes propres droits.');if(!roles.includes(b.role)||!['pending','active','suspended'].includes(b.state))fail(400,'Droits invalides.');if(!grants[u.role].includes(target.role)||!grants[u.role].includes(b.role))fail(403,'Ton rôle ne permet pas de modifier ces droits.');
   const confirmPresident=target.temporary&&b.state==='active'&&b.role==='president';

@@ -69,5 +69,12 @@ Rétablir le déploiement précédent dans Cloudflare Pages. Les annulations dé
 | Administrateur | `admin` | Tous les comptes ; seul à nommer le président, un adjoint ou un administrateur |
 
 Chacun ne modifie et n’attribue que les rôles situés sous le sien. `tests/roles.test.js` vérifie chaque rôle sur chaque action.
-Chaque rôle, sauf Membre, a son guide (`server/guides.js`, envoyé par `GET guide` selon le rôle) : Compte → Ton guide. Un message le propose à la première ouverture ; la carte des rôles est en bas du guide.
+Chaque rôle, sauf Membre, a son guide (`server/guides.js`, envoyé par `GET guide` selon le rôle) : Compte → Ton guide. Un message le propose une seule fois par appareil (`guideEdition` dans app.js pour le remontrer à tous) ; la carte « Qui fait quoi » est en haut du guide. Chacun voit son guide et ceux des rôles qu’il gère ; la carte suit la hiérarchie.
 Avant la fusion : les comptes déjà « Personnel du club » deviennent Gestionnaire, et « Membre du bureau » devient Administrateur adjoint. Les vérifier dans Membres.
+
+## Version ordinateur et demandes du site
+
+- Dès 1000 px : menu latéral (`side()`), colonnes, tableaux, réglages en deux volets. Styles à la fin de `app.css`, sous `.desk`. En dessous de 1000 px, rien ne change.
+- Le formulaire de contact envoie en parallèle l’e-mail (FormSubmit) et `POST public/request`. Un seul des deux suffit pour confirmer au visiteur.
+- Table `club_requests`, créée à la première demande, effacée après 12 mois. Limites : 6 par heure et par connexion, 150 par jour au total, champ piège contre les robots.
+- Lecture, traitement et suppression : gestionnaires, président, adjoint et administrateur. Chaque action est inscrite dans l’historique, sans données personnelles.

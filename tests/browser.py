@@ -59,7 +59,7 @@ with sync_playwright() as p:
  act(page,'account');act(page,'appearance');act(page,'theme:dark');act(page,'home')
  assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().toUpperCase()==='#000000'")
  shot(page,'sombre');print('Mode sombre : OK',flush=True)
- desk=page_for(1280,900,admin_html);desk.get_by_role('heading',name='Gestion du club').wait_for();assert desk.locator('.admin-menu').is_visible();shot(desk,'administration');act(desk,'admin:posts');act(desk,'compose');desk.get_by_role('heading',name='Nouvelle actualité').wait_for();print('Administration bureau directe et accès publication : OK',flush=True)
+ desk=page_for(1280,900,admin_html);desk.get_by_role('heading',name='Gestion du club').wait_for();assert desk.locator('.side').is_visible() and not desk.locator('.tabbar').is_visible();shot(desk,'administration');act(desk,'side:admin:posts');act(desk,'compose');desk.get_by_role('heading',name='Nouvelle actualité').wait_for();print('Administration bureau directe et accès publication : OK',flush=True)
  # Responsive geometry with deliberately long identities, not production data.
  stress=html.replace('Alex Exemple','Alexandre de la Roche Exemple Nom Très Long').replace('alex@example.invalid','adresse-email-tres-longue-sans-espace-pour-tester-la-mise-en-page@example.invalid').replace('Camille Martin','Camille Alexandre Martin avec un nom de famille particulièrement long')
  for width,height in [(320,568),(390,844),(430,932),(768,1024),(1280,900)]:
@@ -71,6 +71,12 @@ with sync_playwright() as p:
    assert q.evaluate("document.documentElement.scrollWidth <= innerWidth+1"),(width,q.locator('h1').first.inner_text())
    assert q.evaluate("[...document.querySelectorAll('.fill,.member-info,.field,.section-head,.row,.tabbar button')].filter(e=>e.getBoundingClientRect().width>0).every(e=>e.scrollWidth<=e.clientWidth+2)"),(width,q.locator('h1').first.inner_text())
   fit()
+  if width>=1000:
+   # Version ordinateur : menu latéral toujours visible, réglages en deux volets.
+   for action in ['side:fuel','side:fleet','side:contacts','side:links','side:news','compose','cancel-compose','side:account','appearance','security','about','profile','side:home']+['side:admin:'+x for x in ('overview','members','requests','posts','fuel','fleet','docs','settings','traffic','audit')]:
+    act(q,action);fit();assert q.locator('.side [aria-current=page]').count()==1,action
+    if action=='side:admin:members':q.locator('.member-card').filter(has_text='Alexandre de la Roche').first.locator('summary').click();fit()
+   q.close();continue
   for action in ['fuel','home','fleet','home','news','compose','cancel-compose','club','contacts','back','links','back','docs','back','account','profile','back','appearance','back','security','back','about','back','admin']:
    act(q,action);fit()
   act(q,'exit-admin');act(q,'news');q.locator('[data-action^="comments:"]').first.click();q.locator('.comment-form').wait_for();fit();act(q,'account');act(q,'admin')
