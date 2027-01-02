@@ -49,3 +49,16 @@ test('Aucune reprise aveugle après une réponse perdue ou un quota',async()=>{
   assert.equal((await history(db,env,host)).rows[0].status,code===429?'limited':code?'refused':'unknown');
  }
 });
+test('Les deux formats indiquent la prochaine étape et utilisent le compte du club',async()=>{
+ const {message}=await import('../server/mail.js');
+ for(const [stage,action] of [['pending','Suivre ma demande'],['active','Découvrir mon espace membre']]){
+  const mail=message(stage,'test@example.invalid');
+  assert.equal(mail.sender.email,'bienvenue@membres.aeroclubapam.fr');
+  assert.equal(mail.replyTo.email,'apam61@orange.fr');
+  for(const body of [mail.textContent,mail.htmlContent]){
+   assert.ok(body.includes(action));
+   assert.ok(body.includes('https://aeroclubapam.fr/mon-compte.html'));
+   if(stage==='pending')assert.doesNotMatch(body,/accès est ouvert/);
+  }
+ }
+});
