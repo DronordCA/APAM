@@ -56,3 +56,17 @@ Téléphones réels, réception des e-mails et des notifications, comportement d
 
 ## Retour arrière
 Rétablir le déploiement précédent dans Cloudflare Pages. Les annulations déjà enregistrées restent valides et s'affichent comme des régularisations.
+
+## Rôles (avant le lancement)
+
+| Rôle affiché | Valeur en base | Droits |
+| --- | --- | --- |
+| Membre | `member` | Lecture, réactions, réponses, carburant de ses vols |
+| Instructeur | `instructor` | + publier pour les membres, documents internes |
+| Gestionnaire | `staff` | + site public, modération, flotte, cuve, membres et instructeurs |
+| Président | `president` | + gestionnaires, coordonnées et textes, tableau de bord, statistiques, historique, seuil |
+| Administrateur adjoint | `admin2` | + diagnostic, suivi des e-mails, nommer ou remplacer le président |
+| Administrateur | `admin` | Tous les comptes ; seul à nommer un adjoint ou un administrateur |
+
+Chacun ne modifie et n’attribue que les rôles situés sous le sien. `tests/roles.test.js` vérifie chaque rôle sur chaque action.
+Avant la fusion : les comptes déjà « Personnel du club » deviennent Gestionnaire, et « Membre du bureau » devient Administrateur adjoint. Les vérifier dans Membres.

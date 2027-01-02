@@ -41,7 +41,7 @@ with sync_playwright() as p:
   else:
    dialog=page.locator('dialog')
    dialog.wait_for()
-   assert ('écran verrouillé' in dialog.inner_text())==(role in ['admin','president'])
+   assert ('écran verrouillé' in dialog.inner_text())==(role in ['admin','admin2','president'])
    assert dialog.evaluate('d=>d.scrollWidth<=d.clientWidth')
    if action=='later':
     dialog.get_by_text('Plus tard').click()
@@ -52,7 +52,7 @@ with sync_playwright() as p:
     page.get_by_text('Notifications activées sur cet appareil.',exact=True).wait_for()
     assert page.evaluate('permissionsCalled')==(0 if action=='existing' else 1)
     if action=='existing':assert calls[0]['news']==False and calls[0]['fleet']==True
-    assert len(calls)==1 and calls[0]['registration']==(role in ['admin','president'])
+    assert len(calls)==1 and calls[0]['registration']==(role in ['admin','admin2','president'])
   assert not errors,errors
   page.close()
   print(role,action,'OK')

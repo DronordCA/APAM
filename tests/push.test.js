@@ -73,11 +73,11 @@ test('100 appareils fictifs en lots, interruption temporaire et limite quotidien
  assert.equal((await drain()).body.limited,true);assert.equal(calls.length,101);
 });
 
-test('Inscription vérifiée en attente uniquement, une alerte par appareil du président et de l’admin',async t=>{
+test('Inscription vérifiée en attente uniquement, une alerte par appareil du président et des administrateurs',async t=>{
  db.exec("DELETE FROM push_devices; DELETE FROM push_budget; UPDATE members SET role='president' WHERE uid='instructor'");
  const saves=(user)=>call('push/subscribe',user,{subscription:{...subscription,endpoint:subscription.endpoint+user},registration:true,news:false,fleet:false});
- for(const user of ['other','admin2'])assert.equal((await saves(user)).status,403);
- for(const user of ['admin','instructor']){
+ for(const user of ['other'])assert.equal((await saves(user)).status,403);
+ for(const user of ['admin','admin2','instructor']){
   assert.equal((await saves(user)).status,200);
   assert.equal((await call('push/state',user,{})).body.registration,true);
  }
