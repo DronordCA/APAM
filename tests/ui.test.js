@@ -245,3 +245,13 @@ test('Zéro litre sans signe moins et alerte de quantité inhabituelle',()=>{
  assert.equal(h.run("unusual({kind:'flight',reg:'F-GHKE',litres:450})"),true);
  assert.equal(h.run("unusual({kind:'flight',reg:'F-GHKE',litres:95})"),false);
 });
+test('Abonnement : ancienne clé, adresse remplacée ou absence jamais considérés comme actifs',()=>{
+ const h=harness();
+ h.context.btoa=btoa;h.context.atob=atob;
+ h.run("var pk=btoa(String.fromCharCode(...Array.from({length:65},(_,i)=>i))).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');var good=new Uint8Array(65).map((_,i)=>i).buffer");
+ const usable=code=>h.run('usable('+code+')');
+ assert.equal(usable("{endpoint:'a',options:{applicationServerKey:good}},{publicKey:pk,endpoint:'a'}"),true);
+ assert.equal(usable("{endpoint:'b',options:{applicationServerKey:good}},{publicKey:pk,endpoint:'a'}"),false);
+ assert.equal(usable("{endpoint:'a',options:{applicationServerKey:new Uint8Array(65).buffer}},{publicKey:pk,endpoint:'a'}"),false);
+ assert.equal(usable("null,{publicKey:pk}"),false);
+});

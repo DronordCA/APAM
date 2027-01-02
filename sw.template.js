@@ -17,10 +17,13 @@ self.addEventListener('push',event=>{
  const shown=self.registration.showNotification(self.location.origin==='https://apam-v4-preview.pages.dev'?'APAM Test':'APAM',{
   body:messages[safe],icon:'/icon-192x192.png',...(safe==='registration'?{}:{tag:'apam-'+safe}),data:{kind:safe}
  });
- event.waitUntil((async()=>{await shown;if(safe!=='test')await relay()})());
+ event.waitUntil((async()=>{await shown;await tell({type:'REFRESH'});if(safe!=='test')await relay()})());
 });
 // Chaque téléphone qui reçoit une alerte fait partir les suivantes, même application fermée.
 // Le serveur choisit les destinataires : ce relais ne transmet ni texte ni adresse.
+async function tell(message){
+ try{for(const c of await self.clients.matchAll({type:'window',includeUncontrolled:true}))c.postMessage(message)}catch{}
+}
 async function relay(){
  try{
   for(let i=0;i<20;i++){
@@ -36,6 +39,7 @@ self.addEventListener('notificationclick',event=>{
  event.waitUntil((async()=>{
   const open=(await self.clients.matchAll({type:'window'})).find(c=>new URL(c.url).pathname.startsWith('/mon-compte'));
   if(!open)return self.clients.openWindow('/mon-compte.html'+hash);
+  try{await (await caches.open('apam-target')).put('/target',new Response(hash+'|'+Date.now()))}catch{}
   await open.focus();open.postMessage({type:'OPEN',hash});
  })());
 });

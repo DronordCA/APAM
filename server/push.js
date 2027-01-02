@@ -43,7 +43,7 @@ function allowed(endpoint){
 async function send(device,kind,keys,applicant){
  if(!allowed(device.endpoint))return 400;
  const sub={endpoint:device.endpoint,keys:JSON.parse(device.keys)};
- const init=await buildPushPayload({data:{kind,applicant},options:{ttl:86400}},sub,keys);
+ const init=await buildPushPayload({data:{kind,applicant},options:{ttl:86400,urgency:'high'}},sub,keys);
  const r=await fetch(sub.endpoint,{...init,redirect:'manual',signal:AbortSignal.timeout(6000)});
  await r.body?.cancel();
  return r.status;
@@ -91,7 +91,7 @@ async function drain(db,onlyRegistrations=false){
   const display=applicant&&/^[\p{L}\p{M} ’'.-]{1,70}$/u.test(applicant)?applicant:undefined;
   const status=valid?await send(d,job.kind,keys,display).catch(()=>503):204;
   if(valid&&status>=200&&status<300)accepted++;
-  if(status===404||status===410)await q(db,'DELETE FROM push_devices WHERE endpoint=?',job.endpoint).run();
+  if([400,403,404,410].includes(status))await q(db,'DELETE FROM push_devices WHERE endpoint=?',job.endpoint).run();
   if((status>=500||status===429)&&job.attempts<3)return;
   await q(db,'DELETE FROM push_jobs WHERE id=? AND event=? AND endpoint=?',job.id,job.event,job.endpoint).run();
  }));
@@ -111,7 +111,7 @@ export async function handlePush({db,action,session,b,fail,role}){
  const device=()=>q(db,'SELECT * FROM push_devices WHERE session=?',session).first();
  if(action==='state'){
   const d=await device();
-  return {publicKey:(await identity(db)).publicKey,enabled:!!d,registration:!!(officer&&d&&await q(db,'SELECT 1 FROM push_registration WHERE endpoint=?',d.endpoint).first()),news:!!d?.news,fleet:!!d?.fleet};
+  return {publicKey:(await identity(db)).publicKey,enabled:!!d,registration:!!(officer&&d&&await q(db,'SELECT 1 FROM push_registration WHERE endpoint=?',d.endpoint).first()),news:!!d?.news,fleet:!!d?.fleet,endpoint:d?.endpoint};
  }
  if(action==='off'){
   await q(db,'DELETE FROM push_devices WHERE session=?',session).run();
@@ -131,7 +131,8 @@ export async function handlePush({db,action,session,b,fail,role}){
   if(!d)fail(409,'Active les notifications sur cet appareil.');
   if(!await budget(db,1))fail(429,'Limite quotidienne atteinte.');
   const status=await send(d,'test',await identity(db)).catch(()=>503);
-  if(status===404||status===410)await q(db,'DELETE FROM push_devices WHERE session=?',session).run();
+  if([400,403,404,410].includes(status))await q(db,'DELETE FROM push_devices WHERE session=?',session).run();
+  if(status<200||status>=300)console.warn('APAM push test refused',status);
   if(status<200||status>=300)fail(503,'Test non envoyé. Vérifie les autorisations et réactive les notifications.');
   return {ok:true};
  }

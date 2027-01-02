@@ -13,6 +13,11 @@ Base : version officielle 4.2.3, reprise d'inscription de la 4.3.0 et correction
 - **Suppression de compte :** la demande apparaît dans Gestion du club. L'effacement reste manuel, dans D1 et Firebase.
 - **Compteur de visites :** 2 000 vues par page et par jour au maximum.
 
+## 4.3.2 · Abonnements et actualités
+- L'ancienne application (OneSignal) a pu laisser dans le téléphone un abonnement créé avec une autre clé, refusé à l'envoi. L'application le détecte, le remplace à l'ouverture, et « Recevoir un test » répare puis réessaie.
+- Un abonnement refusé (400, 403, 404, 410) est retiré du serveur au lieu d'être gardé sans effet.
+- Une alerte reçue actualise l'application ouverte. Toucher l'alerte ouvre la rubrique et recharge les données, avec trois essais au réveil. Application ouverte : actualisation chaque minute, ou en touchant l'onglet actif.
+
 ## Base de données
 Aucune migration manuelle. L'index `audit_target` est créé à la prochaine connexion d'un responsable.
 

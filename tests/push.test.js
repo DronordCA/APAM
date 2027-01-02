@@ -102,3 +102,14 @@ test('Inscription vérifiée en attente uniquement, une alerte par appareil du p
  db.exec("UPDATE members SET role='member' WHERE uid='instructor'");
  who='second';assert.equal((await login()).body.user.state,'pending');assert.equal(sent.length,2);
 });
+test('Abonnement refusé par Apple ou Google : retiré au lieu d’échouer en silence',async t=>{
+ db.exec("DELETE FROM push_devices; DELETE FROM push_budget; DELETE FROM rate_limits");
+ for(const status of [400,403,404,410]){
+  t.mock.method(globalThis,'fetch',async()=>new Response(null,{status}));
+  await call('push/subscribe','admin2',opts);assert.equal((await call('push/state','admin2',{})).body.endpoint,subscription.endpoint);
+  assert.equal((await call('push/test','admin2',{})).status,503);assert.equal(num('devices'),0);
+  db.exec('DELETE FROM rate_limits');
+ }
+ t.mock.method(globalThis,'fetch',async()=>new Response(null,{status:503}));
+ await call('push/subscribe','admin2',opts);await call('push/test','admin2',{});assert.equal(num('devices'),1);
+});

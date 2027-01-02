@@ -1,5 +1,5 @@
 /* APAM V4. Same URL and scope as V3; never cache authenticated data. */
-const RELEASE='fa7f47e245a4f675',CACHE='apam-v4-'+RELEASE;
+const RELEASE='03286d11fabc9a1c',CACHE='apam-v4-'+RELEASE;
 const SHELL=['/mon-compte.html','/assets/apam-v4/app.css?v='+RELEASE,'/assets/apam-v4/app.js?v='+RELEASE,'/assets/apam-v4/icons.js?v='+RELEASE];
 self.addEventListener('install',e=>{e.waitUntil((async()=>{const legacy=(await caches.keys()).some(k=>k.startsWith('apam-cache-'))||Boolean(await caches.match('/assets/pause-v4.js',{ignoreSearch:true}));const c=await caches.open(CACHE);await c.addAll(SHELL.map(u=>new Request(u,{cache:'reload'})));if(legacy)await self.skipWaiting()})())});
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k!==CACHE&&(k.startsWith('apam-cache-')||k.startsWith('apam-v4-')))await caches.delete(k);await self.clients.claim()})()));
@@ -17,10 +17,13 @@ self.addEventListener('push',event=>{
  const shown=self.registration.showNotification(self.location.origin==='https://apam-v4-preview.pages.dev'?'APAM Test':'APAM',{
   body:messages[safe],icon:'/icon-192x192.png',...(safe==='registration'?{}:{tag:'apam-'+safe}),data:{kind:safe}
  });
- event.waitUntil((async()=>{await shown;if(safe!=='test')await relay()})());
+ event.waitUntil((async()=>{await shown;await tell({type:'REFRESH'});if(safe!=='test')await relay()})());
 });
 // Chaque téléphone qui reçoit une alerte fait partir les suivantes, même application fermée.
 // Le serveur choisit les destinataires : ce relais ne transmet ni texte ni adresse.
+async function tell(message){
+ try{for(const c of await self.clients.matchAll({type:'window',includeUncontrolled:true}))c.postMessage(message)}catch{}
+}
 async function relay(){
  try{
   for(let i=0;i<20;i++){
@@ -36,6 +39,7 @@ self.addEventListener('notificationclick',event=>{
  event.waitUntil((async()=>{
   const open=(await self.clients.matchAll({type:'window'})).find(c=>new URL(c.url).pathname.startsWith('/mon-compte'));
   if(!open)return self.clients.openWindow('/mon-compte.html'+hash);
+  try{await (await caches.open('apam-target')).put('/target',new Response(hash+'|'+Date.now()))}catch{}
   await open.focus();open.postMessage({type:'OPEN',hash});
  })());
 });
