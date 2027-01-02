@@ -1118,7 +1118,7 @@ input[type=file]::file-selector-button{margin-right:10px;padding:8px 14px;border
  .news-row .chev{align-self:center}
  .plane-art{display:block;object-fit:contain}
  .plane-row{gap:16px;padding-block:12px}
- .plane-row .plane-art{width:112px;height:44px;flex:none}
+ .plane-row .plane-art{width:124px;height:auto;flex:none}
  .plane-row .status{margin-top:5px}
 
  .desk .group>button.row:hover,.desk .group>a.row:hover,.desk .member-head:hover,.desk .table-card tbody tr:hover{background:color-mix(in srgb,var(--text) 3.5%,var(--card))}
@@ -1145,7 +1145,7 @@ input[type=file]::file-selector-button{margin-right:10px;padding:8px 14px;border
  .desk-side .seg button{flex:auto;padding-inline:4px;font-size:.8125rem;hyphens:none}
  .planes{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;align-items:start}
  .desk .planes>.card{margin:0}
- .planes .plane-art{width:100%;height:120px;margin-bottom:12px}
+ .planes .plane-art{width:100%;height:auto;margin-bottom:14px}
  .desk .plane-edit summary{padding:20px}.desk .plane-edit>.section{margin:0;padding:0 20px 20px}
  .planes>.plane-card:not(.plane-edit){padding:20px}
  .planes+.notice{margin-top:20px}
@@ -1223,6 +1223,6 @@ input[type=file]::file-selector-button{margin-right:10px;padding:8px 14px;border
  .desk .panes{grid-template-columns:250px minmax(0,1fr);gap:28px}
  .desk-grid:has(.table-card){grid-template-columns:minmax(0,1fr)}
  .desk-grid:has(.table-card)>.desk-side{order:-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}.desk-grid:has(.table-card)>.desk-side>.section{margin-top:0}
- .plane-row .plane-art{width:88px}
+ .plane-row .plane-art{width:96px}
 }
 @media print{.side,.desk-side .form{display:none!important}.shell.desk{padding:0!important}}
