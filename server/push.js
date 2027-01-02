@@ -59,7 +59,7 @@ export async function enqueue(db,kind,event,reg,status){
  const condition=kind==='fleet'?' AND EXISTS(SELECT 1 FROM aircraft WHERE reg=? AND status<>?)':'';
  return q(db,'INSERT OR IGNORE INTO push_jobs(event,kind,endpoint,created,due) SELECT ?,?,d.endpoint,?,?'+eligible+' AND d.'+kind+'=1'+condition+' ORDER BY random()',event,kind,now,now,now,...(condition?[reg,status]:[]));
 }
-const officers=" AND m.role IN ('admin','president') AND EXISTS(SELECT 1 FROM push_registration r WHERE r.endpoint=d.endpoint)";
+const officers=" AND m.role IN ('admin','admin2','president') AND EXISTS(SELECT 1 FROM push_registration r WHERE r.endpoint=d.endpoint)";
 export async function notifyRegistration(db,uid){
  await setup(db);
  const now=seconds();
@@ -107,7 +107,7 @@ export async function deliver(db){
 export async function handlePush({db,action,session,b,fail,role}){
  await setup(db);
  if(action==='drain')return drain(db);
- const officer=role==='admin'||role==='president';
+ const officer=['admin','admin2','president'].includes(role);
  const device=()=>q(db,'SELECT * FROM push_devices WHERE session=?',session).first();
  if(action==='state'){
   const d=await device();
@@ -119,7 +119,7 @@ export async function handlePush({db,action,session,b,fail,role}){
  }
  if(action==='subscribe'){
   const {endpoint,keys}=b.subscription||{};
-  if(b.registration===true&&!officer)fail(403,'Réservé au président et à l’administrateur.');
+  if(b.registration===true&&!officer)fail(403,'Réservé au président et aux administrateurs.');
   if(!allowed(endpoint)||!/^B[A-Za-z0-9_-]{86}$/.test(keys?.p256dh||'')||!/^[-_A-Za-z0-9]{22}$/.test(keys?.auth||'')||!(b.news===true||b.fleet===true||b.registration===true))fail(400,'Abonnement invalide ou navigateur non pris en charge.');
   await db.batch([q(db,'DELETE FROM push_devices WHERE endpoint=? OR session=?',endpoint,session),
    q(db,'INSERT INTO push_devices VALUES(?,?,?,?,?)',endpoint,session,JSON.stringify({p256dh:keys.p256dh,auth:keys.auth}),Number(b.news===true),Number(b.fleet===true)),

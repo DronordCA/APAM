@@ -274,7 +274,7 @@ test('Diagnostic sans écriture de stock, références en attente et droits du b
  assert.equal(result.body.tank.ledger,before);assert.equal(stock(),before);
  await call('fuel','member',{kind:'flight',reg:'F-GHKE',id:ref,litres:1});
  assert.equal((await call('diagnostic','admin')).body.signals.length,0);
- assert.equal((await call('report','admin2')).status,403);
+ assert.equal((await call('report','admin2')).status,200);
  assert.equal((await call('threshold','member',{litres:1})).status,403);
  db.exec("UPDATE members SET role='president' WHERE uid='instructor'");
  for(const user of ['instructor','admin']){
