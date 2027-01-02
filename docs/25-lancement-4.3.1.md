@@ -1,0 +1,23 @@
+# APAM 4.3.1 · Lancement auprès des membres
+
+Base : version officielle 4.2.3, reprise d'inscription de la 4.3.0 et corrections de l'audit du 2 janvier 2027.
+
+## Changements à connaître
+- **Inscriptions :** 240 demandes par heure et par connexion Internet (40 avant). La limite de 10 essais par adresse e-mail en 15 minutes ne change pas.
+- **Carburant :** l'auteur d'un plein peut l'annuler pendant 24 heures. Le registre reste immuable : une écriture inverse « Annulation » est ajoutée et déduite du rapport. Une quantité supérieure à 150 L (F-GHKE), 215 L (F-GSZA) ou 210 L (F-GBQH) affiche une alerte non bloquante. Valeurs constructeur maximales, à ajuster dans `tankMax` si besoin.
+- **Démarrage :** un seul appel `GET /api/v4/start`. Les anciennes versions continuent d'utiliser `me` et `data`. Sur réseau faible, la copie locale s'ouvre après 2,5 s.
+- **Retour Android et iOS :** une entrée d'historique par niveau d'écran.
+- **Notifications :** valables 24 h. Le serveur envoie les 4 premières, puis l'application de tout membre actif envoie la suite.
+- **Sessions :** la première connexion après un changement de mot de passe ferme les anciennes sessions. Bouton « Déconnecter mes autres appareils » dans Sécurité du compte.
+- **Noms :** un nom déjà porté est refusé. Chaque changement figure dans l'historique.
+- **Suppression de compte :** la demande apparaît dans Gestion du club. L'effacement reste manuel, dans D1 et Firebase.
+- **Compteur de visites :** 2 000 vues par page et par jour au maximum.
+
+## Base de données
+Aucune migration manuelle. L'index `audit_target` est créé à la prochaine connexion d'un responsable.
+
+## Non vérifié
+Téléphones réels, réception des e-mails et des notifications, comportement du balayage Retour sur iOS.
+
+## Retour arrière
+Rétablir le déploiement précédent dans Cloudflare Pages. Les annulations déjà enregistrées restent valides et s'affichent comme des régularisations.

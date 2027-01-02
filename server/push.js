@@ -43,7 +43,7 @@ function allowed(endpoint){
 async function send(device,kind,keys,applicant){
  if(!allowed(device.endpoint))return 400;
  const sub={endpoint:device.endpoint,keys:JSON.parse(device.keys)};
- const init=await buildPushPayload({data:{kind,applicant},options:{ttl:900}},sub,keys);
+ const init=await buildPushPayload({data:{kind,applicant},options:{ttl:86400}},sub,keys);
  const r=await fetch(sub.endpoint,{...init,redirect:'manual',signal:AbortSignal.timeout(6000)});
  await r.body?.cancel();
  return r.status;
@@ -73,7 +73,7 @@ export async function notifyRegistration(db,uid){
 }
 async function drain(db,onlyRegistrations=false){
  const now=seconds();
- await q(db,'DELETE FROM push_jobs WHERE created<? OR (attempts>=3 AND due<=?)',now-900,now).run();
+ await q(db,'DELETE FROM push_jobs WHERE created<? OR (attempts>=3 AND due<=?)',now-86400,now).run();
  await q(db,'DELETE FROM push_devices WHERE session NOT IN (SELECT hash FROM sessions WHERE expires>?)',now).run();
  const jobs=(await q(db,`UPDATE push_jobs SET due=?,attempts=attempts+1 WHERE id IN
   (SELECT id FROM push_jobs WHERE due<=? ${onlyRegistrations?"AND kind='registration'":''} ORDER BY due,id LIMIT 4) RETURNING id,kind,endpoint,event,attempts`,now+45,now).all()).results;
@@ -95,8 +95,9 @@ async function drain(db,onlyRegistrations=false){
  }));
  return {more:jobs.length===4,retry:jobs.length<4&&!!await q(db,'SELECT id FROM push_jobs WHERE due>? LIMIT 1',now).first()};
 }
-export async function handlePush({db,action,session,b,fail,manager,role}){
- if(action==='drain'&&!manager)fail(403,'Responsable requis.');
+// Un seul lot par requête, pour rester sous la limite de requêtes D1.
+export async function deliver(db){await setup(db);return drain(db)}
+export async function handlePush({db,action,session,b,fail,role}){
  await setup(db);
  if(action==='drain')return drain(db);
  const officer=role==='admin'||role==='president';
@@ -120,11 +121,11 @@ export async function handlePush({db,action,session,b,fail,manager,role}){
  }
  if(action==='test'){
   const d=await device();
-  if(!d)fail(409,'Activez les notifications sur cet appareil.');
+  if(!d)fail(409,'Active les notifications sur cet appareil.');
   if(!await budget(db,1))fail(429,'Limite quotidienne atteinte.');
   const status=await send(d,'test',await identity(db)).catch(()=>503);
   if(status===404||status===410)await q(db,'DELETE FROM push_devices WHERE session=?',session).run();
-  if(status<200||status>=300)fail(503,'Test non envoyé. Vérifiez les autorisations et réactivez les notifications.');
+  if(status<200||status>=300)fail(503,'Test non envoyé. Vérifie les autorisations et réactive les notifications.');
   return {ok:true};
  }
  fail(404,'Action inconnue.');

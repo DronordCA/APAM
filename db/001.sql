@@ -31,3 +31,4 @@ CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
 UPDATE settings SET key='site_draft' WHERE key='site' AND NOT EXISTS(SELECT 1 FROM settings WHERE key='site_draft');
 INSERT OR IGNORE INTO settings VALUES('contacts','[]'),('site_draft','{}');
 CREATE TRIGGER IF NOT EXISTS protect_last_admin BEFORE UPDATE ON members WHEN OLD.role='admin' AND OLD.state='active' AND (NEW.role<>'admin' OR NEW.state<>'active') AND (SELECT count(*) FROM members WHERE role='admin' AND state='active')<=1 BEGIN SELECT RAISE(ABORT,'last_admin'); END;
+CREATE INDEX IF NOT EXISTS audit_target ON audit(target,action);

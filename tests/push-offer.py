@@ -3,6 +3,7 @@ import json,os,subprocess
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 fixtures=json.loads(subprocess.check_output(['node','--input-type=module','-e',"""import {demoApi} from './assets/apam-v4/demo.js';console.log(JSON.stringify({me:await demoApi('me'),data:await demoApi('data'),admin:await demoApi('admin')}))"""]))
+def fixture(name):return {**fixtures['me'],'data':fixtures['data']} if name=='start' else fixtures.get(name,{})
 origin='https://apam-v4-preview.pages.dev'
 def route(r):
  name=r.request.url[len(origin)+1:].split('?')[0]
@@ -11,7 +12,7 @@ def route(r):
   calls.append(r.request.post_data_json)
   return r.fulfill(json={'ok':True})
  if name=='api/v4/push/state':return r.fulfill(json={'enabled':action=='existing','publicKey':'AAAA','news':False,'fleet':True})
- if name.startswith('api/v4/'):return r.fulfill(json=fixtures.get(name[7:],{}))
+ if name.startswith('api/v4/'):return r.fulfill(json=fixture(name[7:]))
  if name in ('mon-compte.html','assets/apam-v4/app.js','assets/apam-v4/app.css','assets/apam-v4/icons.js','release.json'):return r.fulfill(path=Path(name))
  return r.abort()
 with sync_playwright() as p:

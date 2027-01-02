@@ -609,3 +609,8 @@ button[aria-busy=true]:not([data-action^="like:"]){cursor:progress;opacity:.78;b
 @media(prefers-reduced-motion:no-preference){
  .tabbar button.queued-tab .nav-icon{animation:loading .5s ease-in-out alternate infinite}
 }
+/* 4.3.1 */
+h1[tabindex="-1"]:focus{outline:none}
+.preflight{margin:10px 4px 0;font-size:.8125rem}
+.row-undo{display:flex;justify-content:flex-end;margin-top:-14px;padding:0 16px}
+.post p a,.detail-text a{color:var(--accent-deep);text-decoration:underline;text-underline-offset:2px}

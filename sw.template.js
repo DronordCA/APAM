@@ -4,7 +4,7 @@ const SHELL=['/mon-compte.html','/assets/apam-v4/app.css?v='+RELEASE,'/assets/ap
 self.addEventListener('install',e=>{e.waitUntil((async()=>{const legacy=(await caches.keys()).some(k=>k.startsWith('apam-cache-'))||Boolean(await caches.match('/assets/pause-v4.js',{ignoreSearch:true}));const c=await caches.open(CACHE);await c.addAll(SHELL.map(u=>new Request(u,{cache:'reload'})));if(legacy)await self.skipWaiting()})())});
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k!==CACHE&&(k.startsWith('apam-cache-')||k.startsWith('apam-v4-')))await caches.delete(k);await self.clients.claim()})()));
 self.addEventListener('message',e=>{if(e.data?.type==='SKIP_WAITING')e.waitUntil(self.skipWaiting());if(e.data?.type==='CLEAR_CACHE')e.waitUntil(caches.delete(CACHE))});
-self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET'||u.origin!==self.location.origin||u.pathname.startsWith('/api/')||u.pathname==='/release.json')return;if(['/mon-compte.html','/mon-compte'].includes(u.pathname)&&r.mode==='navigate'){e.respondWith((async()=>{try{return await fetch(r,{cache:'no-store'})}catch{return (await caches.match('/mon-compte.html',{cacheName:CACHE}))||new Response('APAM : connexion requise.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}})}})());return}if(u.pathname.startsWith('/assets/apam-v4/')&&u.searchParams.get('v')===RELEASE){e.respondWith((async()=>{const c=await caches.open(CACHE);const hit=await c.match(r);return hit||fetch(r)})())}});
+self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET'||u.origin!==self.location.origin||u.pathname.startsWith('/api/')||u.pathname==='/release.json')return;if(['/mon-compte.html','/mon-compte'].includes(u.pathname)&&r.mode==='navigate'){e.respondWith((async()=>{const saved=()=>caches.match('/mon-compte.html',{cacheName:CACHE});const live=fetch(r,{cache:'no-store'});live.catch(()=>{});try{/* Réseau faible au terrain : ouvrir la copie locale après 2,5 s. */const quick=await Promise.race([live,new Promise(ok=>setTimeout(ok,2500))]);return quick||await saved()||await live}catch{return (await saved())||new Response('APAM : connexion requise.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}})}})());return}if(u.pathname.startsWith('/assets/apam-v4/')&&u.searchParams.get('v')===RELEASE){e.respondWith((async()=>{const c=await caches.open(CACHE);const hit=await c.match(r);return hit||fetch(r)})())}});
 
 // Only a validated applicant name may enter the local registration message.
 self.addEventListener('push',event=>{
@@ -12,7 +12,7 @@ self.addEventListener('push',event=>{
  let kind,applicant;
  try{({kind,applicant}=event.data.json())}catch{}
  const name=typeof applicant==='string'&&/^[\p{L}\p{M} ’'.-]{1,70}$/u.test(applicant)?applicant.trim():'';
- const messages={registration:name?name+' a demandé à rejoindre le club.':'Une inscription attend votre validation.',news:'Une nouvelle actualité est disponible.',fleet:'Le statut d’un avion a changé.',test:'Les notifications fonctionnent sur cet appareil.'};
+ const messages={registration:name?name+' a demandé à rejoindre le club.':'Une inscription attend ta validation.',news:'Une nouvelle actualité est disponible.',fleet:'Le statut d’un avion a changé.',test:'Les notifications fonctionnent sur cet appareil.'};
  const safe=Object.hasOwn(messages,kind)?kind:'test';
  event.waitUntil(self.registration.showNotification(self.location.origin==='https://apam-v4-preview.pages.dev'?'APAM Test':'APAM',{
   body:messages[safe],icon:'/icon-192x192.png',...(safe==='registration'?{}:{tag:'apam-'+safe}),data:{kind:safe}
@@ -22,5 +22,9 @@ self.addEventListener('notificationclick',event=>{
  event.notification.close();
  const kind=event.notification.data?.kind;
  const hash=kind==='registration'?'#members':kind==='fleet'?'#fleet':kind==='news'?'#news':'#notifications';
- event.waitUntil(self.clients.openWindow('/mon-compte.html'+hash));
+ event.waitUntil((async()=>{
+  const open=(await self.clients.matchAll({type:'window'})).find(c=>new URL(c.url).pathname.startsWith('/mon-compte'));
+  if(!open)return self.clients.openWindow('/mon-compte.html'+hash);
+  await open.focus();open.postMessage({type:'OPEN',hash});
+ })());
 });
