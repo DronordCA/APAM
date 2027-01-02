@@ -181,13 +181,13 @@ test('Revue design : contraste des textes secondaires et actions principales opa
  assert.match(css,/\.actions button\.liked svg \{ animation:apam-like-pop \.18s ease-out; \}/);
 });
 
-test('Compte 4.7.0 affiche Notifications en premier sur chaque origine stable',async()=>{
+test('Compte 4.7.1 affiche Notifications en premier sur chaque origine stable',async()=>{
  const fixture=await demoApi('data'),current=await demoApi('me');
  for(const hostname of ['apam-v4-preview.pages.dev','apam-v4-production.pages.dev','www.aeroclubapam.fr','aeroclubapam.fr']){
   const ctx=vm.createContext({document:{querySelector:()=>({addEventListener(){},setAttribute(){}}),documentElement:{dataset:{}},addEventListener(){}},location:{hostname},window:{matchMedia:()=>({matches:false})},localStorage:{getItem:()=>null},I:()=>'',fixture,current,Intl,Date,URLSearchParams});
   vm.runInContext(source,ctx);
   const html=vm.runInContext("pilot=false;user=current.user;data=fixture;tab='account';account()",ctx);
-  assert.match(html,/data-action="push".*Notifications.*data-action="appearance".*Version 4\.7\.0/s);
+  assert.match(html,/data-action="push".*Notifications.*data-action="appearance".*Version 4\.7\.1/s);
  }
 });
 test('Inscription et renvoi sans promesse de livraison',()=>{
@@ -281,4 +281,13 @@ test('Graphiques de la cuve : stock reconstruit, plein annulé exclu, jours de F
  assert.deepEqual(read('[niceScale(1716),niceScale(90)].map(s=>s.top)'),[2000,100]);
  h.run("data.fuel=[];data.tank.stock_ml=null");
  assert.equal(read('usageCards()'),'');assert.deepEqual(read('tankHistory()'),[]);assert.match(h.run('stockCard()'),/—/);
+});
+
+test('Saisie décimale : virgule, point et espaces compris, formats douteux refusés',()=>{
+ const h=harness(),valid=/^\d+(\.\d{1,3})?$/;
+ for(const [typed,value] of [['12,5','12.5'],['12.5','12.5'],['1 250','1250'],['1 250,25','1250.25'],['40','40']])assert.equal(h.run(`decimal(${JSON.stringify(typed)})`),value);
+ for(const typed of ['1.250,5','1,2,3','-5','12,','abc','','1e5'])assert.doesNotMatch(h.run(`decimal(${JSON.stringify(typed)})`),valid,typed);
+ h.run("data={aircraft:[{reg:'F-GHKE',model:'Cessna 152'}]}");
+ assert.doesNotMatch(h.run("fuelForm('flight')"),/type="number"|name="sign"/);
+ assert.match(h.run("fuelForm('adjustment')"),/name="sign".*Retirer de la cuve.*inputmode="decimal"/s);
 });

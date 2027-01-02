@@ -38,6 +38,10 @@ Base : version officielle 4.2.3, reprise d'inscription de la 4.3.0 et correction
 - Connexion et inscription redessinées : affichage seulement, mêmes champs, mêmes appels et mêmes règles. Bouton pour voir le mot de passe, remasqué avant l'envoi.
 - Corrige un débordement de la 4.6.0 et versions précédentes : commentaires ouverts, photo et bouton d'envoi dépassaient de la carte. Contrôle ajouté à `tests/browser.py`.
 
+## 4.7.1 · Saisie du carburant
+- Quantités et montants dans un champ texte à clavier décimal : virgule et point acceptés quelle que soit la langue de l'appareil. Avant, « 12,5 » pouvait devenir 125 sur un appareil non réglé en français (la confirmation affichait la valeur).
+- Régularisation : choix « Ajouter » ou « Retirer », le clavier décimal d'iOS n'ayant pas de signe moins.
+
 ## Base de données
 Aucune migration manuelle. L'index `audit_target` est créé à la prochaine connexion d'un responsable.
 

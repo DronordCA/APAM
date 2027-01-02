@@ -5,10 +5,10 @@
   Strict-Transport-Security: max-age=31536000
 /mon-compte.html
   Cache-Control: no-cache, must-revalidate
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-Yzt3XIpnJPgFwDVMKgRa+C1Ga5UOhcR4Qk4DAkFNjfw='; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; worker-src 'self'; manifest-src 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-+t3q7x3ytbvNWnyfmzXgsmbsPfooK7FR5NRxjH5ls+g='; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; worker-src 'self'; manifest-src 'self'
 /mon-compte
   Cache-Control: no-cache, must-revalidate
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-Yzt3XIpnJPgFwDVMKgRa+C1Ga5UOhcR4Qk4DAkFNjfw='; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; worker-src 'self'; manifest-src 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-+t3q7x3ytbvNWnyfmzXgsmbsPfooK7FR5NRxjH5ls+g='; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; worker-src 'self'; manifest-src 'self'
 /sw.js
   Cache-Control: no-store
 /release.json
