@@ -40,7 +40,7 @@ with sync_playwright() as pw:
  def fits():assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
  p.fill('[name=email]',address)
  act('login:register')
- p.fill('[name=name]','Essai')
+ p.fill('[name=first]','Camille');p.fill('[name=last]','Essai')
  submit()
  p.locator('dialog').get_by_text('Annuler').click()
  assert 'register' not in calls

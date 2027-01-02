@@ -181,13 +181,13 @@ test('Revue design : contraste des textes secondaires et actions principales opa
  assert.match(css,/\.actions button\.liked svg \{ animation:apam-like-pop \.18s ease-out; \}/);
 });
 
-test('Compte 4.7.0 affiche Notifications en premier sur chaque origine stable',async()=>{
+test('Compte 1.0.0 affiche Notifications en premier sur chaque origine stable',async()=>{
  const fixture=await demoApi('data'),current=await demoApi('me');
  for(const hostname of ['apam-v4-preview.pages.dev','apam-v4-production.pages.dev','www.aeroclubapam.fr','aeroclubapam.fr']){
   const ctx=vm.createContext({document:{querySelector:()=>({addEventListener(){},setAttribute(){}}),documentElement:{dataset:{}},addEventListener(){}},location:{hostname},window:{matchMedia:()=>({matches:false})},localStorage:{getItem:()=>null},I:()=>'',fixture,current,Intl,Date,URLSearchParams});
   vm.runInContext(source,ctx);
   const html=vm.runInContext("pilot=false;user=current.user;data=fixture;tab='account';account()",ctx);
-  assert.match(html,/data-action="push".*Notifications.*data-action="appearance".*Version 4\.7\.0/s);
+  assert.match(html,/data-action="push".*Notifications.*data-action="appearance".*Version 1\.0\.0/s);
  }
 });
 test('Inscription et renvoi sans promesse de livraison',()=>{
@@ -237,7 +237,7 @@ test('Même version dans la PWA, la page, le diagnostic et le générateur de ve
 });
 test('Publications : liens sûrs, texte hostile jamais interprété',()=>{
  const h=harness(),f=t=>h.run('linked('+JSON.stringify(t)+')');
- assert.match(f('Voir https://aeroclubapam.fr/a?b=1&c=2.'),/href="https:\/\/aeroclubapam\.fr\/a\?b=1&amp;c=2" target="_blank" rel="noopener noreferrer">[^<]+<\/a>\./);
+ assert.match(f('Voir https://example.org/a?b=1&c=2.'),/href="https:\/\/example\.org\/a\?b=1&amp;c=2" target="_blank" rel="noopener noreferrer">[^<]+<\/a>\./);
  assert.match(f('Tél 02 33 24 21 52'),/href="tel:0233242152"/);
  assert.match(f('a@b.fr'),/href="mailto:a@b\.fr"/);
  for(const t of ['<img src=x onerror=alert(1)>','https://x.fr/"onclick="alert(1)','javascript:alert(1)','https://x.fr/<script>'])
@@ -281,4 +281,35 @@ test('Graphiques de la cuve : stock reconstruit, plein annulé exclu, jours de F
  assert.deepEqual(read('[niceScale(1716),niceScale(90)].map(s=>s.top)'),[2000,100]);
  h.run("data.fuel=[];data.tank.stock_ml=null");
  assert.equal(read('usageCards()'),'');assert.deepEqual(read('tankHistory()'),[]);assert.match(h.run('stockCard()'),/—/);
+});
+
+test('Saisie décimale : virgule, point et espaces compris, formats douteux refusés',()=>{
+ const h=harness(),valid=/^\d+(\.\d{1,3})?$/;
+ for(const [typed,value] of [['12,5','12.5'],['12.5','12.5'],['1 250','1250'],['1 250,25','1250.25'],['40','40']])assert.equal(h.run(`decimal(${JSON.stringify(typed)})`),value);
+ for(const typed of ['1.250,5','1,2,3','-5','12,','abc','','1e5'])assert.doesNotMatch(h.run(`decimal(${JSON.stringify(typed)})`),valid,typed);
+ h.run("data={aircraft:[{reg:'F-GHKE',model:'Cessna 152'}]}");
+ assert.doesNotMatch(h.run("fuelForm('flight')"),/type="number"|name="sign"/);
+ assert.match(h.run("fuelForm('adjustment')"),/name="sign".*Retirer de la cuve.*inputmode="decimal"/s);
+});
+
+test('Prénom : ancien et nouvel ordre, majuscules, prénoms composés',()=>{
+ const h=harness(),first=n=>h.run(`nameParts(${JSON.stringify(n)})[0]`);
+ for(const [name,expected] of [['Pierre DUPONT','Pierre'],['DUPONT Pierre','Pierre'],['Dupont Pierre','Pierre'],['Pierre Dupont','Pierre'],['dupont pierre','Pierre'],['DUPONT PIERRE','Pierre'],['Martin Camille','Camille'],['Camille Martin','Camille'],['Jean-Christophe Delacroix','Jean-Christophe'],['DE LA ROCHE Anne Marie','Anne Marie'],['Kylian PAUL','Kylian'],['Xyz Abc','Xyz'],['Frédéric R','Frédéric'],['Éloïse','Éloïse'],['','']])assert.equal(first(name),expected,name);
+ assert.equal(h.run("fullName(' jean-pierre ','de la Roche')"),'Jean-Pierre DE LA ROCHE');
+ assert.equal(first(h.run("fullName('Martin','Pierre')")),'Martin');
+});
+test('Aucun lien vers le site public du club dans l’application',()=>{
+ const h=harness();h.run("user={uid:'t',name:'Camille MARTIN',email:'c@example.invalid',role:'admin',state:'active'};data={posts:[],aircraft:[],contacts:[],docs:[],fuel:[],tank:{stock_ml:null}};window.matchMedia=()=>({matches:true})");
+ const pages=['home()','news()','club()','account()',...['contacts','help','links','privacy','about','profile','security','changes'].map(d=>`(detail='${d}',details())`),...['login','register','reset','resend','verify'].map(m=>`(loginMode='${m}',login())`)];
+ for(const page of pages)for(const [,href] of h.run(page).matchAll(/href="([^"]*)"/g))assert.ok(/^(tel:|mailto:|#)|^https:\/\/(openflyers\.com|aviation\.meteo\.fr|www\.sia\.aviation-civile|sofia-briefing\.aviation-civile|www\.cloudflare\.com|firebase\.google\.com|www\.brevo\.com|www\.cnil\.fr)/.test(href),page+' '+href);
+ assert.doesNotMatch(h.run("linked('Voir https://aeroclubapam.fr/tarifs ou www.aeroclubapam.fr.')"),/<a /);
+ assert.match(h.run("linked('https://aeroclubapam.fr.exemple.org/x')"),/<a /);
+});
+test('Confidentialité : même texte dans l’application et sur le site',()=>{
+ const words=t=>t.replace(/<[^>]+>/g,' ').replace(/[—\s]+/g,' ').replace(/ ([.,])/g,'$1').trim();
+ const page=fs.readFileSync(new URL('../confidentialite.html',import.meta.url),'utf8').match(/<div class="legal-body">([\s\S]*?)<\/section>\s*<\/div>\s*<\/div>/)[1].replace(/ Voir la <a href="cookies.html">page Cookies<\/a>\./,'');
+ assert.equal(words(harness().run('privacyText').replace(/^<p class="muted">[^<]*<\/p>/,'')),words(page));
+});
+test('Prévenir les membres : coché d’office, sans compter comme une modification',()=>{
+ assert.match(source,/name="notify" value="yes" checked/);assert.match(source,/\['visibility','notify'\]\.includes\(k\)/);
 });
