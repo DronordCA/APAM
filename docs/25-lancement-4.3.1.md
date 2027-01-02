@@ -28,6 +28,12 @@ Base : version officielle 4.2.3, reprise d'inscription de la 4.3.0 et correction
 - Un plein annulé est exclu des litres avitaillés. Le niveau passé lu au doigt s'efface dès qu'on relâche.
 - Chiffres arrondis : police du système Apple, remplacée par la police normale sur Android.
 
+## 4.6.0 · Compte, gestion et fluidité
+- Compte : raccourcis de gestion sous le nom pour les responsables, avec le nombre d'inscriptions à valider.
+- Gestion, notifications et commentaires : l'écran s'affiche tout de suite, les données arrivent ensuite. Données de gestion relues au plus toutes les 20 secondes en naviguant, chaque minute depuis Compte.
+- Photos déjà chargées réutilisées pendant la session (30 minutes), toujours absentes du cache du navigateur.
+- Zoom de la page installée : toujours bloqué. L'écouteur tactile bloquant n'existe plus que pendant un geste à deux doigts.
+
 ## Base de données
 Aucune migration manuelle. L'index `audit_target` est créé à la prochaine connexion d'un responsable.
 

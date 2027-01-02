@@ -36,13 +36,15 @@ with sync_playwright() as p:
  assert h.get('origin')==origin and 'referer' not in h and 'cookie' not in h and json.loads(body)=={'page':'contact'},views
  page.goto(origin+'/mon-compte.html')
  for a in ['account','admin','admin:traffic']:page.locator('[data-action="'+a+'"]:visible').first.click()
- page.wait_for_selector('.view-totals')
- assert page.locator('.view-totals strong').all_inner_texts()==['35','194','470']
+ page.wait_for_selector('[data-chart=views] .bar')
+ assert [page.locator('[data-views]').inner_text(),*page.locator('.tiles .number').all_inner_texts()]==['470','35','194']
  for w in [1440,1024,768,430,390,375,320]:
   page.set_viewport_size({'width':w,'height':800})
   page.emulate_media(color_scheme='dark' if w%3 else 'light')
   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),w
-  assert page.locator('progress').count()==7
+  page.wait_for_timeout(150);plot=page.locator('[data-chart=views] svg').bounding_box();card=page.locator('[data-chart=views]').bounding_box()
+  assert abs(plot['width']-card['width'])<2,w
+  if w==390:page.screenshot(path='/tmp/traffic390.png')
  assert not errors,errors
  print('OK stats, origine, cookies exclus, cumul et affichage 320–1440')
  page.route('**/app.js*',lambda route:route.abort())
