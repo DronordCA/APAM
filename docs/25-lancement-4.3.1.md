@@ -18,6 +18,10 @@ Base : version officielle 4.2.3, reprise d'inscription de la 4.3.0 et correction
 - Un abonnement refusé (400, 403, 404, 410) est retiré du serveur au lieu d'être gardé sans effet.
 - Une alerte reçue actualise l'application ouverte. Toucher l'alerte ouvre la rubrique et recharge les données, avec trois essais au réveil. Application ouverte : actualisation chaque minute, ou en touchant l'onglet actif.
 
+## 4.4.0 · Barre en verre et réactions à jour
+- Barre translucide avec pastille glissante sur téléphone et tablette. Imitation CSS : pas de réfraction, indisponible sur le web iOS.
+- Ouvrir Actualités, Accueil ou une publication relit les données, au plus une fois toutes les 5 secondes.
+
 ## Base de données
 Aucune migration manuelle. L'index `audit_target` est créé à la prochaine connexion d'un responsable.
 
