@@ -191,3 +191,19 @@ test('La suite couvre toute nouvelle page publique ajoutée à la compilation',(
  assert.match(radio,/126\.855 MHz/);
  assert.match(radio.replace(/<[^>]+>/g,''),/126\.855 MHz/);
 });
+
+test('Pages légales : informations obligatoires présentes, aucun texte provisoire',()=>{
+ for(const name of ['mentions-legales.html','confidentialite.html','cgu.html','cookies.html'])
+  assert.doesNotMatch(read(name),/Document de travail|préproduction|version de test|avant la mise en ligne|reste à valider|doit encore/i,name);
+ const mentions=read('mentions-legales.html'),privacy=read('confidentialite.html');
+ assert.match(mentions,/Directeur de la publication : <strong>/);
+ assert.match(mentions,/Cloudflare, Inc\.[\s\S]*101 Townsend St[\s\S]*Tél : \+1 650 319 8930/);
+ assert.equal((privacy.match(/<strong>Durée :<\/strong>/g)||[]).length,6);
+ assert.equal((privacy.match(/<strong>Pourquoi :<\/strong>/g)||[]).length,6);
+});
+test('Site public : HTTPS imposé et scripts tiers bloqués sur chaque page',()=>{
+ const headers=read('_headers');
+ assert.match(headers,/Strict-Transport-Security: max-age=31536000/);
+ for(const path of ['','activite','devenir-pilote','tarifs','contact','install','mentions-legales','confidentialite','cgu','cookies'])
+  assert.ok(headers.includes('\n/'+path+"\n  Content-Security-Policy: default-src 'self'; script-src 'self';"),path);
+});
