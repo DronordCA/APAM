@@ -80,6 +80,22 @@ async function waitingList(db){
    (SELECT 1 FROM members m WHERE m.uid=w.uid OR m.email=w.email COLLATE NOCASE) ORDER BY w.seen DESC LIMIT 100`);
  }catch{return null}
 }
+// Only after password authentication and Firebase identity lookup.
+// Reconstruct the previous attempt without keeping credentials or resending mail.
+async function resumeVerification(db,email,uid){
+ const key='verify:'+await hash(email);
+ const last=await first(db,'SELECT bucket FROM rate_limits WHERE key=?',key);
+ const retryAfter=Math.max(0,Math.min(60,(last?.bucket||0)+60-now()));
+ let previous;
+ try{
+  if(await first(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='registration_mail'"))
+   previous=await first(db,'SELECT outcome,attempted FROM registration_mail WHERE uid=?',uid);
+ }catch{ /* Missing history cannot grant access or trigger a send. */ }
+ const recent=previous?.outcome==='accepted'&&previous.attempted>=now()-300&&previous.attempted>=last?.bucket;
+ const error=recent?'Firebase a accepté la demande de vérification. Vérifie aussi tes spams. Aucun nouvel e-mail demandé.':
+ 'Adresse à vérifier. Si le lien est déjà arrivé, ouvre-le puis reconnecte-toi. Sinon, demande un renvoi.';
+ return json({code:'verify_required',error,retryAfter,verificationSent:recent},403);
+}
 async function verification(db,env,idToken,email,created,uid){
  const record=async outcome=>{
   try{
@@ -89,10 +105,11 @@ async function verification(db,env,idToken,email,created,uid){
   }catch{console.warn('APAM mail tracking unavailable')}
  };
  const prefix=created?'Compte créé. ':'';
+ let reserved=false;
  const pending=async(reason,message)=>{
   await record(reason);
   console.warn('APAM verification',reason);
-  return json({verificationSent:false,message:prefix+message});
+  return json({verificationSent:false,retryAfter:reserved?60:0,message:prefix+message});
  };
  try{
   if(!idToken)return pending('token','Envoi non confirmé. Utilise le renvoi avec tes identifiants.');
@@ -103,6 +120,7 @@ async function verification(db,env,idToken,email,created,uid){
    const retryAfter=Math.max(1,(last?.bucket??now())+60-now());
    return json({verificationSent:false,retryAfter,message:prefix+'Demande récente. Aucun nouvel envoi. Réessaie dans '+retryAfter+' s.'});
   }
+  reserved=true;
   const result=await firebase(env,'sendOobCode',{requestType:'VERIFY_EMAIL',idToken});
   if(result?.email?.toLowerCase()!==email)return pending('unexpected_response','Envoi non confirmé. Vérifie ta boîte mail avant de réessayer dans une minute.');
   await record('accepted');
@@ -270,7 +288,7 @@ export async function onRequest({request:req,env,waitUntil}){try{
  const rosterAvailable=async()=>!previewHost||!!await first(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy_roster'");
  if(path==='health'&&method==='GET'){
   await first(db,'SELECT id FROM tank WHERE id=1');
-  return json({ok:true,version:'4.2.3',registration:await rosterAvailable()?'standard':'manual'});
+  return json({ok:true,version:'4.3.0',registration:await rosterAvailable()?'standard':'manual'});
  }
  // One counter per public page and Paris calendar day. Keep the original slots, then assign a distinct slot per new calendar day.
  const reportingDays=()=>{
@@ -302,6 +320,7 @@ export async function onRequest({request:req,env,waitUntil}){try{
   if(path==='reset'){try{await firebase(env,'sendOobCode',{requestType:'PASSWORD_RESET',email})}catch(e){if(e.status===503||e.status===429)throw e}return json({message:'Si un compte existe, un e-mail de réinitialisation sera envoyé.'})}
   const password=b.password;if(typeof password!=='string'||!password.length||password.length>128)fail(400,'Mot de passe invalide.');if(path==='register'){
    const name=str(b.name,100);if(password.length<12)fail(400,'12 caractères minimum.');const j=await firebase(env,'signUp',{email,password,displayName:name,returnSecureToken:true});
+   if(typeof j?.localId!=='string'||!j.localId.trim()||(j.email!==undefined&&j.email?.toLowerCase()!==email))fail(503,'Création non confirmée. Essaie de te connecter avant de recommencer.');
    await trackRegistration(db,j.localId,email,name);
    return await verification(db,env,j.idToken,email,true,j.localId);
   }
@@ -313,7 +332,7 @@ export async function onRequest({request:req,env,waitUntil}){try{
     return await knownMemberLogin(db,account.localId,email);
    if(!pilot)await trackRegistration(db,j.localId,email,account.displayName);
    if(path==='resend')return await verification(db,env,j.idToken,email,false,j.localId);
-   return json({code:'verify_required',error:'Adresse à vérifier. Ouvre le lien reçu puis reconnecte-toi. Aucun nouvel e-mail n’a été demandé.'},403);
+   return await resumeVerification(db,email,j.localId);
   }
   if(pilot&&path==='resend')return json({alreadyVerified:true,message:'Adresse déjà vérifiée. Tu peux te connecter.'});
   if(pilot){
