@@ -26,6 +26,7 @@ with sync_playwright() as p:
  b=p.chromium.launch(executable_path=os.getenv('APAM_CHROMIUM'),args=['--no-sandbox'])
  ctx=b.new_context(service_workers='block',viewport={'width':1440,'height':900})
  ctx.route('**/*',intercept)
+ ctx.add_init_script("""localStorage.setItem('apam:guide:v2:demo-user:admin','read');localStorage.setItem('apam:guide:v2:other:admin','read')""")
  ctx.add_cookies([dict(name='fixture',value='test',url=origin)])
  page=ctx.new_page();page.set_default_timeout(4000)
  page.on('pageerror',lambda e:errors.append(str(e)))
@@ -35,7 +36,7 @@ with sync_playwright() as p:
  h,body=views[0]
  assert h.get('origin')==origin and 'referer' not in h and 'cookie' not in h and json.loads(body)=={'page':'contact'},views
  page.goto(origin+'/mon-compte.html')
- for a in ['account','admin','admin:traffic']:page.locator('[data-action="'+a+'"]:visible').first.click()
+ for a in ['side:admin:traffic']:page.locator('[data-action="'+a+'"]:visible').first.click()
  page.wait_for_selector('[data-chart=views] .bar')
  assert [page.locator('[data-views]').inner_text(),*page.locator('.tiles .number').all_inner_texts()]==['470','35','194']
  for w in [1440,1024,768,430,390,375,320]:

@@ -24,6 +24,11 @@ const join={icon:'users',tone:'orange',title:'Valider une inscription',steps:[
  'Vérifie que tu reconnais la personne : nom et adresse e-mail.',
  'Touche « Valider l’inscription ». La personne se reconnecte et entre dans l’application.'],
  tip:'« E-mail à confirmer » veut dire que la personne n’a pas encore ouvert le lien reçu par e-mail. Elle doit le faire elle-même. Dis-lui de regarder aussi dans ses spams.',go:open('admin:members','Ouvrir les membres')};
+const asks={icon:'mail',tone:'purple',title:'Répondre aux demandes du site',steps:[
+ 'Ouvre « Demandes ». Tu y trouves les messages envoyés par le formulaire du site : vol découverte, formation, tarifs, adhésion.',
+ 'Touche « Répondre » pour écrire un e-mail, ou « Appeler » si la personne a laissé son numéro.',
+ 'Touche « Marquer traitée » une fois la réponse partie. Les autres responsables voient que c’est fait.'],
+ tip:'La même demande arrive aussi dans la boîte e-mail du club. Regarde si quelqu’un a déjà répondu.',go:open('admin:requests','Ouvrir les demandes')};
 const access=given=>({icon:'shield',tone:'green',title:'Changer le rôle ou l’accès',steps:[
  'Ouvre Membres et touche la personne.',
  `Choisis son rôle : ${given}.`,
@@ -63,34 +68,52 @@ const relay={icon:'refresh',tone:'blue',title:'Prendre le relais',steps:[
  'Un écran qui ne répond plus : la personne ouvre Compte, puis « Mise à jour ».',
  'Le problème continue : note le nom, le téléphone utilisé, l’écran et l’heure, puis préviens l’administrateur.'],
  tip:'Garde pour l’administrateur : une panne générale, une évolution de l’application, un changement de président ou d’adjoint.'};
+const nominate={icon:'users',tone:'purple',title:'Nommer le président ou un adjoint',steps:[
+ 'Ouvre Membres et touche la personne.',
+ 'Choisis « Président » ou « Administrateur adjoint ».',
+ 'Touche « Enregistrer les modifications », puis confirme.',
+ 'La personne se reconnecte : son guide lui est proposé.'],
+ tip:'Pour changer de président, nomme d’abord le nouveau, puis redonne à l’ancien le rôle qui lui convient.',go:open('admin:members','Ouvrir les membres')};
+const away={icon:'calendar',tone:'blue',title:'Avant de t’absenter',steps:[
+ 'Vérifie dans Membres qu’un adjoint est nommé et que son accès est actif.',
+ 'Ouvre « Diagnostic » : aucun message rouge, aucune synchronisation en attente.',
+ 'Donne tes dates à l’adjoint et au président, avec un moyen de te joindre en cas de panne.']};
 const alerts=office=>['Active les notifications',office?'Compte, « Notifications ». Coche aussi « Demandes d’inscription »':'Compte, puis « Notifications »'];
 const guides={
+ admin:{role:'Administrateur',intro:'Tu gardes la main sur l’application et tu nommes ceux qui la font vivre.',
+  start:[alerts(true),['Nomme le président','Membres, touche la personne, puis son rôle'],['Nomme un administrateur adjoint','Une personne de confiance, pour tes absences']],
+  topics:[nominate,away,check,join,asks,access('Membre, Instructeur ou Gestionnaire'),report,news(true),fleet,tank,contacts,edit(true),docs(true)],
+  limits:['Changer ton propre rôle','Retirer le dernier administrateur']},
  instructor:{role:'Instructeur',intro:'Tu informes les membres et tu partages les documents utiles.',
   start:[alerts(),['Parcours les actualités','Pour voir ce que lisent les membres'],['Publie ta première actualité','Quand tu as quelque chose à annoncer']],
   topics:[news(false),edit(false),docs(false)],
   limits:['Publier sur le site public','Valider ou modifier des membres','Modifier la flotte ou les mouvements exceptionnels de la cuve']},
  staff:{role:'Gestionnaire',intro:'Tu fais vivre le club au quotidien.',
   start:[alerts(),['Regarde les inscriptions à valider','Compte, tuile Membres'],['Contrôle la flotte et la cuve','Compte, tuiles Flotte et Cuve']],
-  topics:[join,news(true),fleet,tank,edit(true),access('Membre ou Instructeur'),docs(true)],
+  topics:[join,asks,news(true),fleet,tank,edit(true),access('Membre ou Instructeur'),docs(true)],
   limits:['Modifier un gestionnaire, le président ou un administrateur','Ouvrir le tableau de bord, les statistiques et l’historique','Modifier les contacts du bureau']},
  president:{role:'Président',intro:'Tu diriges le club et tu choisis qui t’aide à le gérer.',
   start:[alerts(true),['Vérifie les contacts du bureau','Ce sont ceux que voient les membres'],['Nomme tes gestionnaires','Une ou deux personnes de confiance suffisent']],
-  topics:[join,access('Membre, Instructeur ou Gestionnaire'),news(true),report,fleet,tank,contacts,edit(true),docs(true)],
+  topics:[join,asks,access('Membre, Instructeur ou Gestionnaire'),news(true),report,fleet,tank,contacts,edit(true),docs(true)],
   limits:['Modifier un administrateur ou un autre président','Ouvrir le diagnostic technique']},
  admin2:{role:'Administrateur adjoint',intro:'Tu fais tourner l’application quand l’administrateur est absent.',
   start:[alerts(true),['Ouvre le diagnostic une première fois','Pour savoir à quoi ressemble une situation normale'],['Lis « Prendre le relais »','C’est le cœur de ton rôle']],
-  topics:[relay,check,join,access('Membre, Instructeur ou Gestionnaire'),report,news(true),fleet,tank,contacts,edit(true),docs(true)],
+  topics:[relay,check,join,asks,access('Membre, Instructeur ou Gestionnaire'),report,news(true),fleet,tank,contacts,edit(true),docs(true)],
   limits:['Nommer ou remplacer le président','Modifier un administrateur ou un autre adjoint','Accéder au code et à l’hébergement']}
 };
 const map=[
  {key:'admin',tone:'purple',role:'Administrateur',line:'Conçoit et maintient l’application',can:['Tous les droits, sur tous les comptes','Seul à nommer le président et un adjoint','Garde le code et l’hébergement']},
- {key:'admin2',tone:'blue',role:'Administrateur adjoint',line:'Prend le relais en son absence',can:['Tout ce que fait le président','Diagnostic et suivi des e-mails'],not:'Ne touche ni au président, ni aux administrateurs'},
+ {key:'admin2',tone:'blue',role:'Administrateur adjoint',line:'Prend le relais en l’absence de l’administrateur',can:['Tout ce que fait le président','Diagnostic et suivi des e-mails'],not:'Ne touche ni au président, ni aux administrateurs'},
  {key:'president',tone:'green',role:'Président',line:'Dirige le club',can:['Tout ce que fait le gestionnaire','Nomme les gestionnaires','Contacts du bureau','Bilans, statistiques et historique'],not:'Ne touche pas aux administrateurs'},
- {key:'staff',tone:'teal',role:'Gestionnaire',line:'Fait vivre le club au quotidien',can:['Tout ce que fait l’instructeur','Publie sur le site public et modère','Gère les membres et les instructeurs','Met à jour la flotte et la cuve'],not:'Ne touche pas aux rôles supérieurs'},
+ {key:'staff',tone:'teal',role:'Gestionnaire',line:'Fait vivre le club au quotidien',can:['Tout ce que fait l’instructeur','Publie sur le site public et modère','Gère les membres et les instructeurs','Répond aux demandes du site','Met à jour la flotte et la cuve'],not:'Ne touche pas aux rôles supérieurs'},
  {key:'instructor',tone:'orange',role:'Instructeur',line:'Informe et partage',can:['Tout ce que fait le membre','Publie des actualités aux membres','Corrige ses propres publications','Lit et ajoute les documents internes'],not:'Ne gère ni membres, ni flotte, ni cuve'},
  {key:'member',tone:'slate',role:'Membre',line:'Suit la vie du club',can:['Lit, aime et commente les actualités','Répond aux sondages et événements','Note le carburant de ses vols','Consulte flotte, cuve et contacts']}
 ];
-// L'administrateur relit tous les guides ; les autres reçoivent seulement le leur.
+// Chacun reçoit son guide et ceux des rôles qu'il gère. La carte suit la hiérarchie du club :
+// l'administrateur voit tout ; le président et l'adjoint voient tout sauf lui ; les autres, leur rôle et ceux du dessous.
+const team={admin:['admin2','president','staff','instructor'],admin2:['staff','instructor'],president:['staff','instructor'],staff:['instructor'],instructor:[]};
+const seen={admin:map.map(r=>r.key),admin2:['admin2','president','staff','instructor','member'],staff:['staff','instructor','member'],instructor:['instructor','member']};
+seen.president=seen.admin2;
 // Espaces et tirets insécables : pas de guillemet ni de « e- » seul en fin de ligne.
 const tidy=v=>JSON.parse(JSON.stringify(v).replace(/« /g,'«\u00a0').replace(/ ([»:?;])/g,'\u00a0$1').replace(/([Ee])-mail/g,'$1\u2011mail'));
-export const guidesFor=role=>tidy({guides:role==='admin'?guides:{[role]:guides[role]},map});
+export const guidesFor=role=>tidy({own:role,guides:Object.fromEntries([role,...team[role]].map(r=>[r,guides[r]])),map:map.filter(r=>seen[role].includes(r.key))});

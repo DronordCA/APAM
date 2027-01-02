@@ -142,15 +142,30 @@ if (contact) {
     data.set("_replyto", String(data.get("email")));
     const controller = new AbortController();
     const deadline = setTimeout(() => controller.abort(), 15000);
-    try {
+    // Deux chemins indépendants : l’e-mail du club et l’espace de gestion de l’application.
+    const field = name => String(data.get(name) || "").trim();
+    contact.dataset.request ||= crypto.randomUUID?.() || "";
+    const byMail = async () => {
       const response = await fetch("https://formsubmit.co/ajax/apam61@orange.fr", {
         method: "POST", headers: { Accept: "application/json" }, body: data, signal: controller.signal
       });
       if (!response.ok) throw Error("Envoi non confirmé");
       const result = await response.json();
       if (result.success !== true && result.success !== "true") throw Error("Envoi non confirmé");
+    };
+    const toApp = async () => {
+      const response = await fetch("/api/v4/public/request", {
+        method: "POST", headers: { "Content-Type": "application/json" }, credentials: "omit", signal: controller.signal,
+        body: JSON.stringify({ id: contact.dataset.request, subject: field("subject"), name: field("name"), email: field("email"), phone: field("phone"), message: field("message"), honey: field("_honey") })
+      });
+      if (!response.ok || (await response.json()).ok !== true) throw Error("Envoi non confirmé");
+    };
+    try {
+      const results = await Promise.allSettled([byMail(), toApp()]);
+      if (!results.some(result => result.status === "fulfilled")) throw Error("Envoi non confirmé");
       contact.reset();
-      status.textContent = "Votre demande a été acceptée par le service d’envoi. Merci !";
+      delete contact.dataset.request;
+      status.textContent = "Votre demande a bien été transmise au club. Merci !";
     } catch {
       status.dataset.error = "";
       status.textContent = "L’envoi n’a pas pu être confirmé. Vous pouvez aussi écrire directement à apam61@orange.fr.";

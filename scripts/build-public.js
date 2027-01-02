@@ -10,6 +10,7 @@ files.push('qr-install-simple.png','icon-72x72.png','icon-96x96.png','icon-128x1
  'assets/apam-v4/icons.js','assets/fonts/Swiss911-ExtraCompressed.otf',
  'assets/fonts/Helvetica Neue LT Pro 93 Black Extended.otf','assets/images/qr-preview.svg',
  ...['C172','TB200M','FGHKE2','apam-logo2','image1','imagehist1','imagehist2','imagehist3'].map(name=>'assets/images/'+name+'.png'));
+files.push(...['avion-F-GBQH','avion-F-GHKE','avion-F-GSZA','vol'].map(name=>'assets/images/'+name+'.webp'));
 function stripMetadata(bytes){
  // Quatre photos historiques portent une extension PNG, mais sont encodées en JPEG.
  if(bytes.readUInt16BE(0)===0xffd8){

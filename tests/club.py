@@ -23,6 +23,7 @@ with sync_playwright() as pw:
  p=b.new_page(is_mobile=True,has_touch=True,viewport={'width':390,'height':844},service_workers='block')
  p.set_default_timeout(12000)
  p.route('**/*',intercept);p.on('pageerror',lambda e:errors.append(str(e)))
+ p.add_init_script("""const read=Storage.prototype.getItem;Storage.prototype.getItem=function(k){return String(k).startsWith('apam:guide:')?'read':read.call(this,k)}""")
  p.add_init_script("Object.defineProperty(Notification,'permission',{value:'denied'})")
  def act(a):
   p.locator('[data-action="'+a+'"]:visible').first.click()
@@ -119,7 +120,7 @@ with sync_playwright() as pw:
  shot('dash42')
  p.fill('[name=month]','2024-01')
  p.get_by_text('janvier 2024',exact=True).wait_for()
- act('admin:traffic');p.get_by_text('Historique mensuel').wait_for()
+ act('side:admin:traffic');p.get_by_text('Historique mensuel').wait_for()
  assert not errors,errors
  print('OK drafts / poll / RSVP / diagnostics / dashboard / archive')
  b.close()

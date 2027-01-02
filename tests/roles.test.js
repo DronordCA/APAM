@@ -32,6 +32,7 @@ const actions={
  'changer un avion':[managers,()=>['fleet',{reg:'F-GHKE',status:'clear',note:''}]],
  'livraison de la cuve':[managers,()=>['fuel',{id:id(),kind:'delivery',litres:1,note:'Livraison'}]],
  'corriger la cuve':[managers,()=>['fuel',{id:id(),kind:'adjustment',litres:1,note:'Correction'}]],
+ 'lire les demandes du site':[managers,()=>['requests']],
  'voir les membres':[managers,()=>['admin']],
  'seuil d’alerte':[directors,()=>['threshold',{litres:100}]],
  'coordonnées du bureau':[directors,()=>['settings',{key:'contacts',value:[{title:'Bureau',detail:'Test'}]}]],

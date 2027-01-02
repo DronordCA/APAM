@@ -4,7 +4,7 @@ import re,json
 root=Path('dist-public');assert (root/'CNAME').read_text()=='aeroclubapam.fr'
 n=0
 for f in root.rglob('*'):
- if f.is_dir() or f.suffix in ('.png','.otf'):continue
+ if f.is_dir() or f.suffix in ('.png','.webp','.otf'):continue
  t=f.read_text()
  checked=t.replace('href="https://apam-v4-production.pages.dev/mon-compte.html"','') if f.suffix=='.html' else t
  if f==root/'assets/pause-v4.js':checked=checked.replace("const destination='https://apam-v4-production.pages.dev/mon-compte.html';",'')

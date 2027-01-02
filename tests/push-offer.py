@@ -2,7 +2,7 @@
 import json,os,subprocess
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-fixtures=json.loads(subprocess.check_output(['node','--input-type=module','-e',"""import {demoApi} from './assets/apam-v4/demo.js';import {guidesFor} from './server/guides.js';console.log(JSON.stringify({president:guidesFor('president'),admin2:guidesFor('admin2'),me:await demoApi('me'),data:await demoApi('data'),admin:await demoApi('admin')}))"""]))
+fixtures=json.loads(subprocess.check_output(['node','--input-type=module','-e',"""import {demoApi} from './assets/apam-v4/demo.js';import {guidesFor} from './server/guides.js';console.log(JSON.stringify({g_president:guidesFor('president'),g_admin2:guidesFor('admin2'),g_admin:guidesFor('admin'),me:await demoApi('me'),data:await demoApi('data'),admin:await demoApi('admin')}))"""]))
 def fixture(name):return {**fixtures['me'],'data':fixtures['data']} if name=='start' else fixtures.get(name,{})
 origin='https://apam-v4-preview.pages.dev'
 def route(r):
@@ -12,7 +12,7 @@ def route(r):
   calls.append(r.request.post_data_json)
   return r.fulfill(json={'ok':True})
  if name=='api/v4/push/state':return r.fulfill(json={'enabled':action=='existing','publicKey':'AAAA','news':False,'fleet':True})
- if name=='api/v4/guide':return r.fulfill(json=fixtures[fixtures['me']['user']['role']])
+ if name=='api/v4/guide':return r.fulfill(json=fixtures['g_'+fixtures['me']['user']['role']])
  if name.startswith('api/v4/'):return r.fulfill(json=fixture(name[7:]))
  if name in ('mon-compte.html','assets/apam-v4/app.js','assets/apam-v4/app.css','assets/apam-v4/icons.js','release.json'):return r.fulfill(path=Path(name))
  return r.abort()
@@ -42,10 +42,10 @@ with sync_playwright() as p:
   else:
    dialog=page.locator('dialog')
    dialog.wait_for()
-   if role in ['president','admin2']:
+   if role!='member':
     # Le guide du rôle passe avant la question sur les notifications.
     assert 'Bienvenue' in dialog.inner_text() and page.locator('dialog').count()==1
-    if role=='president':dialog.get_by_text('Plus tard').click()
+    if role!='admin2':dialog.get_by_text('Plus tard').click()
     else:
      dialog.get_by_text('Ouvrir mon guide').click()
      page.locator('.guide-topic').first.wait_for()
