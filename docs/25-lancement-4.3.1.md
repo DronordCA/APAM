@@ -42,6 +42,12 @@ Base : version officielle 4.2.3, reprise d'inscription de la 4.3.0 et correction
 - Quantités et montants dans un champ texte à clavier décimal : virgule et point acceptés quelle que soit la langue de l'appareil. Avant, « 12,5 » pouvait devenir 125 sur un appareil non réglé en français (la confirmation affichait la valeur).
 - Régularisation : choix « Ajouter » ou « Retirer », le clavier décimal d'iOS n'ayant pas de signe moins.
 
+## 1.0.0 · Première version publiée aux membres
+- Décision de Pierre, 2 janvier 2027 : la numérotation repart à 1.0.0 (suite de la 4.7.1). La mise à jour se fonde sur l'empreinte de publication, pas sur ce numéro.
+- Alerte aux membres cochée d'office pour une actualité et pour un changement de statut d'avion.
+- Inscription et profil : Prénom et Nom séparés, enregistrés « Prénom NOM ». Anciens comptes : prénom reconnu au mieux, corrigeable dans Mes informations.
+- Aucun lien vers le site public dans l'application. Confidentialité intégrée, même texte que `confidentialite.html` (test de concordance).
+
 ## Base de données
 Aucune migration manuelle. L'index `audit_target` est créé à la prochaine connexion d'un responsable.
 
