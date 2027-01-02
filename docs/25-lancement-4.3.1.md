@@ -7,11 +7,16 @@ Base : version officielle 4.2.3, reprise d'inscription de la 4.3.0 et correction
 - **Carburant :** l'auteur d'un plein peut l'annuler pendant 24 heures. Le registre reste immuable : une écriture inverse « Annulation » est ajoutée et déduite du rapport. Une quantité supérieure à 150 L (F-GHKE), 215 L (F-GSZA) ou 210 L (F-GBQH) affiche une alerte non bloquante. Valeurs constructeur maximales, à ajuster dans `tankMax` si besoin.
 - **Démarrage :** un seul appel `GET /api/v4/start`. Les anciennes versions continuent d'utiliser `me` et `data`. Sur réseau faible, la copie locale s'ouvre après 2,5 s.
 - **Retour Android et iOS :** une entrée d'historique par niveau d'écran.
-- **Notifications :** valables 24 h. Le serveur envoie les 4 premières, puis l'application de tout membre actif envoie la suite.
+- **Notifications :** valables 24 h. Le serveur envoie les 4 premières (8 si aucun des 4 téléphones n'accepte). Depuis la 4.3.2, chaque téléphone qui reçoit une alerte fait partir les suivantes depuis son service worker, application fermée. L'ouverture de l'application par un membre reste un secours.
 - **Sessions :** la première connexion après un changement de mot de passe ferme les anciennes sessions. Bouton « Déconnecter mes autres appareils » dans Sécurité du compte.
 - **Noms :** un nom déjà porté est refusé. Chaque changement figure dans l'historique.
 - **Suppression de compte :** la demande apparaît dans Gestion du club. L'effacement reste manuel, dans D1 et Firebase.
 - **Compteur de visites :** 2 000 vues par page et par jour au maximum.
+
+## 4.3.2 · Abonnements et actualités
+- L'ancienne application (OneSignal) a pu laisser dans le téléphone un abonnement créé avec une autre clé, refusé à l'envoi. L'application le détecte, le remplace à l'ouverture, et « Recevoir un test » répare puis réessaie.
+- Un abonnement refusé (400, 403, 404, 410) est retiré du serveur au lieu d'être gardé sans effet.
+- Une alerte reçue actualise l'application ouverte. Toucher l'alerte ouvre la rubrique et recharge les données, avec trois essais au réveil. Application ouverte : actualisation chaque minute, ou en touchant l'onglet actif.
 
 ## Base de données
 Aucune migration manuelle. L'index `audit_target` est créé à la prochaine connexion d'un responsable.

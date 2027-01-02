@@ -30,7 +30,7 @@ with sync_playwright() as p:
   window.PushManager=class {};
   window.permissionsCalled=0;
   window.Notification={permission:'STATE',requestPermission:async()=>{if(!navigator.userActivation.isActive)throw Error('missing user gesture');window.permissionsCalled++;return 'granted'}};
-  """.replace('EXISTING',"({toJSON:()=>({endpoint:'known'})})" if action=='existing' else 'null').replace('STATE','granted' if action=='existing' else 'denied' if action=='denied' else 'default'))
+  """.replace('EXISTING',"({options:{applicationServerKey:new Uint8Array(3).buffer},toJSON:()=>({endpoint:'known'})})" if action=='existing' else 'null').replace('STATE','granted' if action=='existing' else 'denied' if action=='denied' else 'default'))
   page.goto(origin+'/mon-compte.html'+('#members' if action=='link' else ''))
   page.wait_for_selector('#main')
   assert page.evaluate('permissionsCalled')==0

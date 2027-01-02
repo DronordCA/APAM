@@ -176,13 +176,13 @@ test('Revue design : contraste des textes secondaires et actions principales opa
  assert.match(css,/\.actions button\.liked svg \{ animation:apam-like-pop \.18s ease-out; \}/);
 });
 
-test('Compte 4.3.1 affiche Notifications en premier sur chaque origine stable',async()=>{
+test('Compte 4.3.2 affiche Notifications en premier sur chaque origine stable',async()=>{
  const fixture=await demoApi('data'),current=await demoApi('me');
  for(const hostname of ['apam-v4-preview.pages.dev','apam-v4-production.pages.dev','www.aeroclubapam.fr','aeroclubapam.fr']){
   const ctx=vm.createContext({document:{querySelector:()=>({addEventListener(){},setAttribute(){}}),documentElement:{dataset:{}},addEventListener(){}},location:{hostname},window:{matchMedia:()=>({matches:false})},localStorage:{getItem:()=>null},I:()=>'',fixture,current,Intl,Date,URLSearchParams});
   vm.runInContext(source,ctx);
   const html=vm.runInContext("pilot=false;user=current.user;data=fixture;tab='account';account()",ctx);
-  assert.match(html,/data-action="push".*Notifications.*data-action="appearance".*Version 4\.3\.1/s);
+  assert.match(html,/data-action="push".*Notifications.*data-action="appearance".*Version 4\.3\.2/s);
  }
 });
 test('Inscription et renvoi sans promesse de livraison',()=>{
@@ -244,4 +244,14 @@ test('Zéro litre sans signe moins et alerte de quantité inhabituelle',()=>{
  assert.equal(h.run('litres(-0)'),'0 L');
  assert.equal(h.run("unusual({kind:'flight',reg:'F-GHKE',litres:450})"),true);
  assert.equal(h.run("unusual({kind:'flight',reg:'F-GHKE',litres:95})"),false);
+});
+test('Abonnement : ancienne clé, adresse remplacée ou absence jamais considérés comme actifs',()=>{
+ const h=harness();
+ h.context.btoa=btoa;h.context.atob=atob;
+ h.run("var pk=btoa(String.fromCharCode(...Array.from({length:65},(_,i)=>i))).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');var good=new Uint8Array(65).map((_,i)=>i).buffer");
+ const usable=code=>h.run('usable('+code+')');
+ assert.equal(usable("{endpoint:'a',options:{applicationServerKey:good}},{publicKey:pk,endpoint:'a'}"),true);
+ assert.equal(usable("{endpoint:'b',options:{applicationServerKey:good}},{publicKey:pk,endpoint:'a'}"),false);
+ assert.equal(usable("{endpoint:'a',options:{applicationServerKey:new Uint8Array(65).buffer}},{publicKey:pk,endpoint:'a'}"),false);
+ assert.equal(usable("null,{publicKey:pk}"),false);
 });

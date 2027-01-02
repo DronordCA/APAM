@@ -1,4 +1,4 @@
-import {I} from './icons.js?v=83192b68af48a11c';
+import {I} from './icons.js?v=03286d11fabc9a1c';
 // Uniquement dans la PWA installée : comportement tactile natif sans grossissement accidentel.
 function configureNativeViewport(win,doc,nav){
  const installed=nav.standalone===true||win.matchMedia?.('(display-mode: standalone)').matches;
@@ -10,16 +10,16 @@ function configureNativeViewport(win,doc,nav){
  for(const type of ['gesturestart','gesturechange','gestureend'])doc.addEventListener(type,stop,{passive:false});
  doc.addEventListener('touchmove',event=>{if(event.touches.length>1)stop(event)},{passive:false});
 }
-const VERSION='4.3.1',RELEASE='83192b68af48a11c';
+const VERSION='4.3.2',RELEASE='03286d11fabc9a1c';
 const productionHost=['apam-v4-production.pages.dev','aeroclubapam.fr','www.aeroclubapam.fr'].includes(location.hostname);
 let pilot=productionHost;
 const demo=['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&new URLSearchParams(location.search).get('demo')==='1';
-const demoModule=demo?await import('./demo.js?v=83192b68af48a11c'):null;
+const demoModule=demo?await import('./demo.js?v=03286d11fabc9a1c'):null;
 const app=document.querySelector('#app');const clubLogo=()=>`<span class="club-brand">${demo?'<span class="club-wordmark">APAM</span>':'<img class="club-logo" src="/icon-180x180.png" alt="APAM">'} </span>`;const nav={home:['Accueil','home'],news:['Actualités','news'],club:['Club','plane'],account:['Compte','user']};const managerRoles=['admin','admin2','president'];const documentRoles=['instructor','staff',...managerRoles];const roles={member:'Membre',instructor:'Instructeur',staff:'Personnel du club',admin2:'Membre du bureau',president:'Président',admin:'Administrateur technique'};
 let user=null,data=null,adminData=null,tab='home',detail='',adminTab='overview',loginMode='login',fuelKind='flight',busy=false,expanded='',comments=[],error='',offline=false,updateAvailable=false,swReg=null,refreshTimer=null,requestId=null,noticeTimer=null,editingPost=null,loginEmail='',authNotice='';
 const E=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const fmt=n=>(Number(n)+0).toLocaleString('fr-FR',{maximumFractionDigits:3});const date=(v,opts={day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})=>v?new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',...opts}).format(new Date(v)):'Non renseigné';const day=v=>date(v,{day:'numeric'});const month=v=>date(v,{month:'short'});const initials=n=>String(n||'').split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase();const manager=()=>managerRoles.includes(user?.role);const docsAllowed=()=>documentRoles.includes(user?.role);const newId=()=>crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),(b,i)=>((i===6?(b&15)|64:i===8?(b&63)|128:b).toString(16).padStart(2,"0"))+(i===3||i===5||i===7||i===9?"-":"")).join("");const url='/api/v4/';
 let writes=0;
-async function api(path,b){if(demo)return demoModule.demoApi(path,b);if(b!==undefined)writes++;const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),['login','register','resend','reset'].includes(path)?30000:path==='start'?8000:12000);try{const r=await fetch(url+path,{method:b===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',signal:ctrl.signal,headers:{...(user?.uid&&!['me','start'].includes(path)?{'X-APAM-Account':user.uid}:{}),...(b===undefined?{}:{'Content-Type':'application/json'})},body:b===undefined?undefined:JSON.stringify(b)});let j;try{j=await r.json()}catch{throw Error('Service indisponible. Réessaie plus tard.')}if(!r.ok){const e=Error(j.error||'Erreur du service.');e.status=r.status;e.code=j.code;e.retryAfter=j.retryAfter;e.verificationSent=j.verificationSent===true;throw e}return j}finally{clearTimeout(timer)}}
+async function api(path,b,wait){if(demo)return demoModule.demoApi(path,b);if(b!==undefined&&!path.startsWith('push/'))writes++;const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),['login','register','resend','reset'].includes(path)?30000:wait||(path==='start'?8000:12000));try{const r=await fetch(url+path,{method:b===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',signal:ctrl.signal,headers:{...(user?.uid&&!['me','start'].includes(path)?{'X-APAM-Account':user.uid}:{}),...(b===undefined?{}:{'Content-Type':'application/json'})},body:b===undefined?undefined:JSON.stringify(b)});let j;try{j=await r.json()}catch{throw Error('Service indisponible. Réessaie plus tard.')}if(!r.ok){const e=Error(j.error||'Erreur du service.');e.status=r.status;e.code=j.code;e.retryAfter=j.retryAfter;e.verificationSent=j.verificationSent===true;throw e}return j}finally{clearTimeout(timer)}}
 const accountTones={appearance:'purple',security:'green',update:'blue',admin:'slate',compose:'blue',contacts:'orange',about:'slate',profile:'blue'};
 const row=(icon,title,sub,action,extra='')=>`<button class="row" data-action="${E(action)}"><span class="symbol${tab==='account'&&accountTones[action]?' tone-'+accountTones[action]:''}">${I(icon)}</span><span class="fill"><strong>${E(title)}</strong>${sub?`<small>${E(sub)}</small>`:''}</span>${extra||I('chev','chev')}</button>`;
 const ext=(icon,title,sub,href)=>`<a class="row" href="${E(href)}" target="_blank" rel="noopener noreferrer"><span class="symbol${tab==='account'?' tone-slate':''}">${I(icon)}</span><span class="fill"><strong>${E(title)}</strong>${sub?`<small>${E(sub)}</small>`:''}</span>${I('arrow','chev')}</a>`;
@@ -99,7 +99,7 @@ async function offerPush(){
   const reg=await navigator.serviceWorker.ready;
   if(reg.waiting||!reg.active||!user||key!==offerKey())return;
   const [state,sub]=await Promise.all([api('push/state',{}),reg.pushManager.getSubscription()]);
-  const enabled=state.enabled&&!!sub;
+  const enabled=state.enabled&&usable(sub,state);
   if(!user||key!==offerKey()||user.state!=='active'||detail||document.hidden||editing()||Notification.permission==='denied'){offered='';return}
   if(enabled&&(!isOfficer()||state.registration))return;
   const dialog=document.createElement('dialog');
@@ -131,13 +131,46 @@ async function offerPush(){
   document.body.append(dialog);dialog.showModal();
  }catch{offered=''} // A missing push service must never block sign-in.
 }
+const pushKey=()=>'apam:push:key:v1',pushChoices=()=>'apam:push:choices:v1:'+user.uid;
+const stored=key=>{try{return localStorage.getItem(key)}catch{return null}};
+function forgetPush(){try{localStorage.removeItem(pushChoices())}catch{}}
+const keyBytes=text=>Uint8Array.from(atob(text.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
+// Un abonnement peut exister dans le téléphone sans être utilisable : créé par l'ancienne
+// application (autre clé), ou remplacé par le système (autre adresse).
+function usable(sub,state){
+ if(!sub)return false;
+ if(state.endpoint&&state.endpoint!==sub.endpoint)return false;
+ const own=sub.options?.applicationServerKey;
+ if(!own)return stored(pushKey())===state.publicKey;
+ const a=new Uint8Array(own),b=keyBytes(state.publicKey);
+ return a.length===b.length&&a.every((x,i)=>x===b[i]);
+}
 async function subscribeDevice(config,choices){
- const key=Uint8Array.from(atob(config.publicKey.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
- const subscription=config.sub||await config.reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key})
+ const key=keyBytes(config.publicKey);
+ let current=config.sub;
+ if(current&&(config.renew||!usable(current,{publicKey:config.publicKey}))){await current.unsubscribe().catch(()=>{});current=null}
+ const subscription=current||await config.reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key})
   .catch(()=>{throw Error('Activation impossible. Vérifie les autorisations de notifications de ton appareil.')});
  await api('push/subscribe',{subscription:subscription.toJSON(),...choices});
  rememberOffer('enabled');
+ try{localStorage.setItem(pushKey(),config.publicKey);localStorage.setItem(pushChoices(),JSON.stringify(choices))}catch{}
  return subscription;
+}
+// À l'ouverture : réparer sans rien demander un abonnement déjà accepté mais devenu inutilisable.
+let healed='';
+async function healPush(){
+ if(!pushEnabled||pilot||offline||user?.state!=='active'||healed===user.uid||!('serviceWorker'in navigator)||!('PushManager'in window)||window.Notification?.permission!=='granted')return;
+ const uid=user.uid;healed=uid;
+ try{
+  const reg=await navigator.serviceWorker.ready;
+  const [state,sub]=await Promise.all([api('push/state',{}),reg.pushManager.getSubscription()]);
+  let wanted=state.enabled?{news:state.news,fleet:state.fleet,registration:state.registration}:JSON.parse(stored(pushChoices())||'null');
+  if(user?.uid!==uid||!wanted)return;
+  if(state.enabled&&usable(sub,state)){try{localStorage.setItem(pushChoices(),JSON.stringify(wanted))}catch{}return}
+  wanted={...wanted,registration:Boolean(wanted.registration&&isOfficer())};
+  if(!wanted.news&&!wanted.fleet&&!wanted.registration)return;
+  await subscribeDevice({...state,reg,sub,renew:true},wanted);
+ }catch{/* Le système peut exiger un appui : la proposition d'activation prend le relais. */}
 }
 function alertPage(){
  const header=back()+intro('Notifications','Sur cet appareil uniquement');
@@ -164,20 +197,27 @@ async function openPush(){
   if(!reg?.active||reg.waiting)throw Error('Ouvre Compte puis Mise à jour avant d’activer les notifications.');
   const state=await api('push/state',{});
   const sub=await reg.pushManager.getSubscription();
-  const enabled=state.enabled&&!!sub;
-  if(state.enabled&&!sub)await api('push/off',{});
+  const enabled=state.enabled&&usable(sub,state);
   alerts={...state,reg,sub,enabled,news:enabled?state.news:true,fleet:enabled?state.fleet:true};
  }
  detail='push';render(true);
 }
 async function changePush(action){
  if(action==='push-test'){
-  await api('push/test',{});toast('Test accepté par le service de notifications.','success');return;
+  try{await api('push/test',{})}catch(e){
+   if(![409,503].includes(e.status))throw e;
+   // Abonnement refusé par Apple ou Google : en créer un neuf, puis réessayer une fois.
+   const choices={news:alerts.news,fleet:alerts.fleet,registration:isOfficer()&&!!alerts.registration};
+   alerts={...alerts,sub:await subscribeDevice({...alerts,renew:true},choices)};
+   await api('push/test',{});
+   toast('Notifications réparées. Un test vient de partir.','success');return;
+  }
+  toast('Test envoyé. Il arrive dans quelques secondes.','success');return;
  }
  if(action==='push-off'){
   await api('push/off',{});
   await alerts.sub?.unsubscribe().catch(()=>{});
-  rememberOffer('dismissed');await openPush();toast('Notifications désactivées.','success');return;
+  rememberOffer('dismissed');forgetPush();await openPush();toast('Notifications désactivées.','success');return;
  }
  const news=app.querySelector('[name=news]').checked,fleet=app.querySelector('[name=fleet]').checked;
  const registration=isOfficer()&&!!app.querySelector('[name=registration]')?.checked;
@@ -233,6 +273,7 @@ function archive(){
 }
 function changes(){
  return back()+intro('Nouveautés','APAM · '+VERSION)+group([
+  ['4.3.2','Notifications','Les alertes arrivent à tous les abonnés, même si personne n’ouvre l’application.'],
   ['4.3.1','Plus fluide','Bouton Retour d’Android, annulation d’un plein pendant 24 h, actualités non lues et liens cliquables.'],
   ['4.3.0','Inscription','Reprends ta demande après une interruption et retrouve le délai avant de pouvoir renvoyer le lien.'],
   ['4.2.3','Navigation tactile','Retour à ta position de lecture, boutons plus faciles à toucher et progression des opérations.'],
@@ -464,6 +505,7 @@ function navigate(next){
  if(!detail)readingPositions[here]=window.scrollY;
  if(next===here&&!detail){
   app.querySelector('.queued-tab')?.classList.remove('queued-tab');
+  void refresh();
   window.scrollTo({top:0,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
   return;
  }
@@ -502,21 +544,32 @@ function goBack(){
  // Écran conservé (saisie à confirmer, chargement) : revenir sur son entrée.
  if(depth()>to){moving=true;window.history.go(depth()-to)}
 }
+// iOS peut perdre le message envoyé à une application endormie : la destination est aussi
+// déposée dans un cache local, lue au réveil puis effacée.
+async function takeTarget(hash=''){
+ try{
+  const box=await caches.open('apam-target'),saved=await box.match('/target');
+  if(saved){await box.delete('/target');const [to,at]=(await saved.text()).split('|');if(!hash&&Date.now()-Number(at)<120000)hash=to}
+ }catch{}
+ if(hash)openTarget(hash);
+}
 function openTarget(hash){
- if(!user||user.state!=='active'||!data||editing())return;
+ if(busy){target=hash;return}
+ if(!user||user.state!=='active'||!data)return;
+ if(editing()){void refresh();return toast('Du nouveau dans l’application. Termine ta saisie pour le voir.')}
  if(hash==='#members'&&manager())return void task(()=>openAdmin('members'));
  if(hash==='#notifications'&&pushEnabled){tab='account';return void task(openPush)}
  if(!['#news','#fleet'].includes(hash))return;
  detail=hash==='#fleet'?'fleet':'';tab=hash==='#fleet'?'club':'news';expanded='';render(true);void refresh();
 }
-function draw(scroll){const y=window.scrollY;if(!user){app.innerHTML=offline&&localProfile?localFlight():login();updateResend();return}if(user.state!=='active'){app.innerHTML=`<main class="login">${intro('Compte en attente','Le bureau doit activer ton accès.')}${installLink()}<p class="notice">Adresse vérifiée. Ta demande est enregistrée et visible du bureau. Après validation, reconnecte-toi pour ouvrir ton espace. Inutile de demander un autre lien.</p><button class="primary" data-action="reload">${I('refresh')} Vérifier mon accès</button><button class="secondary" data-action="logout">Se déconnecter</button></main>`;return}if(!data){app.innerHTML=`<main class="login">${intro('Connexion au club','Les données ne sont pas disponibles.')}<p class="notice error">${E(error||'Vérifie ta connexion.')}</p><button class="primary" data-action="reload">${I('refresh')} Réessayer</button><button class="secondary" data-action="logout">Se déconnecter</button></main>`;return}const inAdmin=detail==='admin'&&manager();app.innerHTML=`<a class="skip" href="#main">Aller au contenu</a>${demo?'<div class="demo-tag">Démonstration locale · Aucune donnée réelle</div>':''}<div class="shell${inAdmin?' admin-mode':''}">${pilot?'<div class="offline" role="status">Vérification administrateur · Lecture seule</div>':''}${offline?'<div class="offline" role="status">Hors ligne · Stock non actualisé. Seuls les avitaillements sont enregistrés sur cet appareil.</div>':''}${inAdmin?admin():`<main id="main" class="content${tab==='account'?' account-page':''}" data-page="${E(detail||tab)}">${detail?details():({home,news,club,account}[tab])()}</main><nav class="tabbar${detail==='compose'?' hidden':''}" aria-label="Navigation principale"><div class="desktop-brand">${clubLogo()}<div>APAM<small>Espace membres</small></div></div><div class="tabbar-glass" data-selected="${tab}">${Object.entries(nav).map(([k,[l,i]])=>`<button type="button" data-action="${k}" class="${k===tab?'active':''}" ${k===tab?'aria-current="page"':''}><span class="nav-icon">${I(i)}</span><span>${l}</span></button>`).join('')}</div></nav>`}</div>`;if(scroll)app.querySelector('main')?.classList?.add('arrive');
+function draw(scroll){undrawn=false;const y=window.scrollY;if(!user){app.innerHTML=offline&&localProfile?localFlight():login();updateResend();return}if(user.state!=='active'){app.innerHTML=`<main class="login">${intro('Compte en attente','Le bureau doit activer ton accès.')}${installLink()}<p class="notice">Adresse vérifiée. Ta demande est enregistrée et visible du bureau. Après validation, reconnecte-toi pour ouvrir ton espace. Inutile de demander un autre lien.</p><button class="primary" data-action="reload">${I('refresh')} Vérifier mon accès</button><button class="secondary" data-action="logout">Se déconnecter</button></main>`;return}if(!data){app.innerHTML=`<main class="login">${intro('Connexion au club','Les données ne sont pas disponibles.')}<p class="notice error">${E(error||'Vérifie ta connexion.')}</p><button class="primary" data-action="reload">${I('refresh')} Réessayer</button><button class="secondary" data-action="logout">Se déconnecter</button></main>`;return}const inAdmin=detail==='admin'&&manager();app.innerHTML=`<a class="skip" href="#main">Aller au contenu</a>${demo?'<div class="demo-tag">Démonstration locale · Aucune donnée réelle</div>':''}<div class="shell${inAdmin?' admin-mode':''}">${pilot?'<div class="offline" role="status">Vérification administrateur · Lecture seule</div>':''}${offline?'<div class="offline" role="status">Hors ligne · Stock non actualisé. Seuls les avitaillements sont enregistrés sur cet appareil.</div>':''}${inAdmin?admin():`<main id="main" class="content${tab==='account'?' account-page':''}" data-page="${E(detail||tab)}">${detail?details():({home,news,club,account}[tab])()}</main><nav class="tabbar${detail==='compose'?' hidden':''}" aria-label="Navigation principale"><div class="desktop-brand">${clubLogo()}<div>APAM<small>Espace membres</small></div></div><div class="tabbar-glass" data-selected="${tab}">${Object.entries(nav).map(([k,[l,i]])=>`<button type="button" data-action="${k}" class="${k===tab?'active':''}" ${k===tab?'aria-current="page"':''}><span class="nav-icon">${I(i)}</span><span>${l}</span></button>`).join('')}</div></nav>`}</div>`;if(scroll)app.querySelector('main')?.classList?.add('arrive');
  fitTank();
  if(detail==='compose')restoreDraft();
  showUpdates();showUnread();updateFuelNotice();if(inAdmin)app.querySelector('.shell').classList.add('wide');if(scroll)window.scrollTo(0,0);else window.scrollTo(0,y)}
 function toast(s,kind='info'){document.querySelector('.toast')?.remove();const el=document.createElement('div');el.className='toast toast-'+kind;el.setAttribute('role',kind==='error'?'alert':'status');el.innerHTML=I(kind==='success'?'check':kind==='error'?'info':'info')+'<span>'+E(s)+'</span>';document.body.append(el);clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>el.remove(),kind==='error'?7000:2600)}
 function clearSessionView(){
  readingPositions=Object.create(null);
- forgetDevice();lastSignal=0;offered='';alerts=null;user=null;data=null;adminData=null;comments=[];expanded='';editingPost=null;detail='';tab='home';adminTab='overview';traffic=null;report=null;diagnosis=null;
+ forgetDevice();lastSignal=0;offered='';healed='';alerts=null;user=null;data=null;adminData=null;comments=[];expanded='';editingPost=null;detail='';tab='home';adminTab='overview';traffic=null;report=null;diagnosis=null;
 }
 async function session(){
  if(!demo)try{const s=await api('start');pilot=false;return s}catch(e){
@@ -529,33 +582,41 @@ async function session(){
 }
 // Actualisation discrète au retour dans l'application : aucun appui n'est bloqué,
 // rien n'est redessiné si rien n'a changé, et une action en cours reste prioritaire.
-let refreshing=false;
+let refreshing=false,again=false,target='',undrawn=false;
+const pause=ms=>new Promise(done=>setTimeout(done,ms));
+// Au réveil, la première requête d'un iPhone échoue souvent : réessayer avant d'annoncer une coupure.
+async function latest(){
+ for(const [wait,limit] of [[0,3500],[700,6000],[2000,8000]]){
+  if(wait)await pause(wait);
+  try{return await api('start',undefined,limit)}catch(e){if(e.status||navigator.onLine===false||limit===8000)throw e}
+ }
+}
 const snapshot=d=>JSON.stringify({...d,asOf:0,alerts:0});
 async function refresh(){
- if(busy||refreshing)return;
- if(demo||pilot||user?.state!=='active'||!data||['report','diagnostic','traffic'].includes(detail==='admin'?adminTab:''))return task(()=>load());
+ if(busy||refreshing){again=true;return}
+ if(demo||pilot||user?.state!=='active'||!data||['report','diagnostic','traffic'].includes(detail==='admin'?adminTab:''))return editing()?undefined:task(()=>load());
  refreshing=true;
  const uid=user.uid,role=user.role,mark=writes,wasOffline=offline,view=detail+':'+adminTab+':'+expanded;
  const stale=()=>!user||user.uid!==uid||busy||writes!==mark;
  try{
-  const next=await api('start');
-  if(stale())return;
+  const next=await latest();
+  if(stale()){again=true;return}
   if(next.user.uid!==uid||next.user.role!==role||!next.data)return void setTimeout(()=>task(()=>load()),0);
   const admin=detail==='admin'&&manager()?await api('admin'):null,talk=expanded?(await api('comments?post='+encodeURIComponent(expanded))).comments:null;
-  if(stale()||view!==detail+':'+adminTab+':'+expanded)return;
-  const changed=wasOffline||offline||snapshot(next.data)!==snapshot(data)||(admin&&JSON.stringify(admin)!==JSON.stringify(adminData))||(talk&&JSON.stringify(talk)!==JSON.stringify(comments));
-  if(changed&&editing())return;
+  if(stale()){again=true;return}
+  const same=view===detail+':'+adminTab+':'+expanded;
+  const changed=undrawn||wasOffline||offline||snapshot(next.data)!==snapshot(data)||(same&&admin&&JSON.stringify(admin)!==JSON.stringify(adminData))||(same&&talk&&JSON.stringify(talk)!==JSON.stringify(comments));
   user=next.user;data=next.data;offline=false;error='';
-  if(admin)adminData=admin;if(talk)comments=talk;
+  if(same&&admin)adminData=admin;if(same&&talk)comments=talk;
   rememberDevice();await queued();
-  if(changed)render();
+  if(changed){if(editing()){undrawn=true;showUnread()}else render()}
   if(buffer.length&&!syncing)void syncFuel();
   if(pushEnabled)pumpAlerts();
  }catch(e){
   if(stale())return;
   if([401,403].includes(e.status))setTimeout(()=>task(()=>load()),0);
   else if(!e.status&&!offline){offline=true;if(!editing())render()}
- }finally{refreshing=false}
+ }finally{refreshing=false;if(again&&!busy){again=false;setTimeout(()=>void refresh(),0)}}
 }
 async function load({renderPage=true}={}){if(!navigator.onLine&&!user&&!demo){offline=true;await offlineStart();if(renderPage)render();return}try{if(user?.state==='active'&&!data&&renderPage&&!demo)app.innerHTML='<main class="boot" role="status"><h1>APAM</h1><p>Ouverture de ton espace…</p><div class="loading-grid" aria-hidden="true"><i></i><i></i><i></i></div></main>';const {user:next,data:fresh}=await session();if(user&&(user.uid!==next.uid||user.role!==next.role||user.state!==next.state)){clearSessionView()}user=next;if(user.state==='active'){
  if(!data)pruneDrafts();
@@ -565,7 +626,7 @@ async function load({renderPage=true}={}){if(!navigator.onLine&&!user&&!demo){of
   else if(!demo&&adminTab==='traffic')traffic=await api('traffic');
   else adminData=await api('admin');
  }if(expanded){if(data.posts.some(p=>p.id===expanded))comments=(await api('comments?post='+encodeURIComponent(expanded))).comments;else{expanded='';comments=[]}}}else data=null;offline=false;error='';if(detail==='admin'&&!manager())detail='';if(detail==='docs'&&!docsAllowed())detail=''}catch(e){if(e.status===401||e.status===403||(pilot&&e.status===503)){if(user?.state==='pending'&&e.status===401){loginEmail=user.email;loginMode='login';authNotice='Reconnecte-toi pour vérifier la décision du bureau. Ta demande reste enregistrée.'}
- clearSessionView();error=e.status===401?'':e.message}else{offline=true;error=e.message;if(!user)error='Service indisponible. '+e.message}}if(!demo&&offline&&!user)await offlineStart();if(renderPage){render();if(!offline&&user?.state==='active')setTimeout(()=>void offerPush(),0)}if(!offline&&buffer.length&&!syncing)void syncFuel()}
+ clearSessionView();error=e.status===401?'':e.message}else{offline=true;error=e.message;if(!user)error='Service indisponible. '+e.message}}if(!demo&&offline&&!user)await offlineStart();if(renderPage){render();if(!offline&&user?.state==='active')setTimeout(async()=>{await healPush();void offerPush()},0)}if(!offline&&buffer.length&&!syncing)void syncFuel()}
 const savedMessages={fuel:'Mouvement enregistré.','fuel/cancel':'Plein annulé. Le stock est corrigé.','account/delete-request':'Demande transmise au bureau.','sessions/close':'Tes autres appareils sont déconnectés.',member:'Accès du membre mis à jour.',fleet:'Statut de l’avion mis à jour.',document:'Document publié.','document/hide':'Document masqué.','comment/hide':'Commentaire masqué.','fuel/settle':'Règlement enregistré.',profile:'Profil mis à jour.',settings:'Paramètres enregistrés.'};
 async function write(path,b){if(navigator.onLine===false&&!demo)throw Error('Connexion indisponible. Réessaie lorsque le réseau est rétabli.');if(path==='fleet')b.notify=pushEnabled&&b.notify==='yes';await api(path,b);if(b.notify)pumpAlerts();await load({renderPage:false});render();if(offline){toast('Opération enregistrée ; actualisation indisponible.');return}if(savedMessages[path])toast(path==='member'&&b.state==='active'?'Accès actif. Le membre doit se reconnecter.':savedMessages[path],'success')}
 // A reaction is a single idempotent write. Preserve the DOM, scroll and comment draft.
@@ -617,6 +678,8 @@ async function task(fn,control){if(busy)return;setBusy(true,control);
  try{await fn()}catch(e){if(e.status===401){clearSessionView();error='Session expirée. Reconnecte-toi avec le même compte.';render()}toast(e.name==='AbortError'?'Réponse non reçue. Vérifie avant de réessayer.':e.name==='TypeError'?'Connexion interrompue. Vérifie le résultat avant de réessayer.':e.message||'Une erreur est survenue.','error')}finally{clearTimeout(delayed);document.querySelector('.wait-status')?.remove();setBusy(false,control);
  const next=pendingTab;
  pendingTab='';allowTabRequest=false;
+ if(target){const hash=target;target='';setTimeout(()=>openTarget(hash),0)}
+ else if(again){again=false;setTimeout(()=>void refresh(),0)}
  if(next&&user?.state==='active'&&data&&detail!=='compose'&&!document.querySelector('dialog[open]'))navigate(next);
  }}
 function confirmDialog(title,description,onYes,runTask=true){const d=document.createElement('dialog');d.className='dialog';d.innerHTML=`<h2>${E(title)}</h2><p class="detail-text section">${E(description)}</p><form class="form" method="dialog"><button class="primary" value="yes">Confirmer</button><button class="secondary" value="no">Annuler</button></form>`;document.body.append(d);d.addEventListener('close',()=>{const yes=d.returnValue==='yes';d.remove();if(yes){if(runTask)task(onYes);else onYes()}},{once:true});d.showModal()}
@@ -813,7 +876,7 @@ app.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b
   const credentials=app.querySelector('form[data-form="auth"]');
   if(credentials)loginEmail=credentials.elements.email.value.trim();
   draftName='';
-  loginMode=a.slice(6);error='';authNotice='';render();return}if(a==='compose'){if(!manager())return;editingPost=null;tab='news';detail='compose';expanded='';render(true);return}if(a.startsWith('editpost:')){const p=data.posts.find(x=>x.id===a.slice(9));if(!canManagePost(p))return;editingPost=p;tab='news';detail='compose';expanded='';render(true);return}if(a.startsWith('hidepost:')){const p=data.posts.find(x=>x.id===a.slice(9));if(!canManagePost(p))return;b.closest('details')?.removeAttribute('open');confirmDialog('Supprimer cette publication ?','Elle disparaîtra du fil et du site public. Cette action sera enregistrée.',async()=>{await api('post/hide',{id:p.id});if(detail==='post:'+p.id){detail='';tab='news'}await load({renderPage:false});render();toast(offline?'Suppression reçue ; actualisation indisponible.':'Publication supprimée.',offline?'info':'success')});return}if(a==='cancel-compose'){const f=app.querySelector('[data-form=post]');const values=f?Object.fromEntries(new FormData(f)):null;const dirty=values&&(f.dataset.dirty==='yes'||(editingPost?values.title!==editingPost.title||values.body!==editingPost.body||values.visibility!==editingPost.visibility||values.event_at!==eventInput(editingPost.event_at)||values.event_place!==(editingPost.event_place||'')||Boolean(values.remove_photo||values.file?.size):[...new FormData(f)].some(([k,v])=>k!=='visibility'&&(typeof v==='string'?v.trim():v.size))));const leave=()=>{discardDraft();editingPost=null;detail='';tab='news';render(true)};if(dirty)confirmDialog(editingPost?'Abandonner les modifications ?':'Abandonner cette actualité ?','Le brouillon enregistré sur cet appareil sera supprimé.',leave);else leave();return}if(a==='exit-admin'){tab='account';detail='';if(['#admin','#members'].includes(location.hash))history.replaceState(history.state,'',location.pathname+location.search);render(true);return}if(a in nav||a==='back'){navigate(a==='back'?tab:a);return}if(a==='admin'||a==='adminfuel'||a.startsWith('admin:')){if(a==='adminfuel'&&fuelKind==='flight')fuelKind='purchase';task(()=>openAdmin(a==='adminfuel'?'fuel':a.startsWith('admin:')?a.slice(6):'overview'),b);return}if(a.startsWith('kind:')){fuelKind=a.slice(5);requestId=null;render();return}if(a.startsWith('theme:')){applyTheme(a.slice(6));render();return}if(a.startsWith('role:')&&demo){user=demoModule.demoRole(a.slice(5));editingPost=null;detail='';task(()=>load());return}if(a==='logout'){confirmDialog('Se déconnecter ?',buffer.length?'Des avitaillements restent sur cet appareil. Reconnecte-toi avec ce compte pour les synchroniser. Les brouillons seront supprimés.':'Ta session sera fermée et tes brouillons locaux seront supprimés.',async()=>{await api('logout',{});if(user)pruneDrafts(true);clearSessionView();error='';render()});return}if(a.startsWith('approve:')){const m=adminData?.members?.find(x=>x.uid===a.slice(8));if(manager()&&m&&m.state==='pending')confirmDialog('Valider cette inscription ?',m.name+' pourra accéder à l’espace membres après reconnexion.'+(adminData.clubMail?' Une confirmation sera demandée par e-mail.':' Aucun e-mail automatique ne sera envoyé.'),()=>write('member',{uid:m.uid,role:m.role,state:'active'}));return}if(a==='reload'){task(()=>load());return}if(a==='update'){task(updateApp,b);return}if(a==='resetself'){task(async()=>{await api('reset',{email:user.email});toast('Si le compte existe, un e-mail sera envoyé.')});return}if(a==='exportfuel'){exportFuel();return}if(a==='demodoc'){toast('Document fictif : aucun fichier réel.');return}if(a.startsWith('likers:')){showLikers(a.slice(7));return}if(a.startsWith('like:')){const p=data.posts.find(x=>x.id===a.slice(5));if(p)task(()=>toggleLike(p),b);return}if(a.startsWith('comments:')){const id=a.slice(9);if(expanded===id){expanded='';comments=[];render();return}task(async()=>{comments=(await api('comments?post='+encodeURIComponent(id))).comments;expanded=id;render()},b);return}for(const [prefix,path,title] of [['hidecomment:','comment/hide','Masquer ce commentaire ?'],['hidedoc:','document/hide','Masquer ce document ?'],['settle:','fuel/settle','Confirmer le règlement ?'],['cancelfuel:','fuel/cancel','Annuler ce plein ?']]){if(a.startsWith(prefix)){confirmDialog(title,'Cette opération sera enregistrée.',()=>write(path,{id:a.slice(prefix.length)}));return}}detail=a;expanded='';requestId=null;render(true)});
+  loginMode=a.slice(6);error='';authNotice='';render();return}if(a==='compose'){if(!manager())return;editingPost=null;tab='news';detail='compose';expanded='';render(true);return}if(a.startsWith('editpost:')){const p=data.posts.find(x=>x.id===a.slice(9));if(!canManagePost(p))return;editingPost=p;tab='news';detail='compose';expanded='';render(true);return}if(a.startsWith('hidepost:')){const p=data.posts.find(x=>x.id===a.slice(9));if(!canManagePost(p))return;b.closest('details')?.removeAttribute('open');confirmDialog('Supprimer cette publication ?','Elle disparaîtra du fil et du site public. Cette action sera enregistrée.',async()=>{await api('post/hide',{id:p.id});if(detail==='post:'+p.id){detail='';tab='news'}await load({renderPage:false});render();toast(offline?'Suppression reçue ; actualisation indisponible.':'Publication supprimée.',offline?'info':'success')});return}if(a==='cancel-compose'){const f=app.querySelector('[data-form=post]');const values=f?Object.fromEntries(new FormData(f)):null;const dirty=values&&(f.dataset.dirty==='yes'||(editingPost?values.title!==editingPost.title||values.body!==editingPost.body||values.visibility!==editingPost.visibility||values.event_at!==eventInput(editingPost.event_at)||values.event_place!==(editingPost.event_place||'')||Boolean(values.remove_photo||values.file?.size):[...new FormData(f)].some(([k,v])=>k!=='visibility'&&(typeof v==='string'?v.trim():v.size))));const leave=()=>{discardDraft();editingPost=null;detail='';tab='news';render(true)};if(dirty)confirmDialog(editingPost?'Abandonner les modifications ?':'Abandonner cette actualité ?','Le brouillon enregistré sur cet appareil sera supprimé.',leave);else leave();return}if(a==='exit-admin'){tab='account';detail='';if(['#admin','#members'].includes(location.hash))history.replaceState(history.state,'',location.pathname+location.search);render(true);return}if(a in nav||a==='back'){navigate(a==='back'?tab:a);return}if(a==='admin'||a==='adminfuel'||a.startsWith('admin:')){if(a==='adminfuel'&&fuelKind==='flight')fuelKind='purchase';task(()=>openAdmin(a==='adminfuel'?'fuel':a.startsWith('admin:')?a.slice(6):'overview'),b);return}if(a.startsWith('kind:')){fuelKind=a.slice(5);requestId=null;render();return}if(a.startsWith('theme:')){applyTheme(a.slice(6));render();return}if(a.startsWith('role:')&&demo){user=demoModule.demoRole(a.slice(5));editingPost=null;detail='';task(()=>load());return}if(a==='logout'){confirmDialog('Se déconnecter ?',buffer.length?'Des avitaillements restent sur cet appareil. Reconnecte-toi avec ce compte pour les synchroniser. Les brouillons seront supprimés.':'Ta session sera fermée et tes brouillons locaux seront supprimés.',async()=>{await api('logout',{});if(user){pruneDrafts(true);forgetPush()}clearSessionView();error='';render()});return}if(a.startsWith('approve:')){const m=adminData?.members?.find(x=>x.uid===a.slice(8));if(manager()&&m&&m.state==='pending')confirmDialog('Valider cette inscription ?',m.name+' pourra accéder à l’espace membres après reconnexion.'+(adminData.clubMail?' Une confirmation sera demandée par e-mail.':' Aucun e-mail automatique ne sera envoyé.'),()=>write('member',{uid:m.uid,role:m.role,state:'active'}));return}if(a==='reload'){task(()=>load());return}if(a==='update'){task(updateApp,b);return}if(a==='resetself'){task(async()=>{await api('reset',{email:user.email});toast('Si le compte existe, un e-mail sera envoyé.')});return}if(a==='exportfuel'){exportFuel();return}if(a==='demodoc'){toast('Document fictif : aucun fichier réel.');return}if(a.startsWith('likers:')){showLikers(a.slice(7));return}if(a.startsWith('like:')){const p=data.posts.find(x=>x.id===a.slice(5));if(p)task(()=>toggleLike(p),b);return}if(a.startsWith('comments:')){const id=a.slice(9);if(expanded===id){expanded='';comments=[];render();return}task(async()=>{comments=(await api('comments?post='+encodeURIComponent(id))).comments;expanded=id;render()},b);return}for(const [prefix,path,title] of [['hidecomment:','comment/hide','Masquer ce commentaire ?'],['hidedoc:','document/hide','Masquer ce document ?'],['settle:','fuel/settle','Confirmer le règlement ?'],['cancelfuel:','fuel/cancel','Annuler ce plein ?']]){if(a.startsWith(prefix)){confirmDialog(title,'Cette opération sera enregistrée.',()=>write(path,{id:a.slice(prefix.length)}));return}}detail=a;expanded='';requestId=null;render(true)});
 document.addEventListener('click',e=>{for(const menu of app.querySelectorAll('.post-menu[open]'))if(!menu.contains(e.target))menu.open=false});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){for(const menu of app.querySelectorAll('.post-menu[open]')){menu.open=false;menu.querySelector('summary').focus()}}});
 app.addEventListener('change',e=>{if(e.target.name==='visibility')delete e.target.form.dataset.publicConfirmed;
@@ -871,7 +934,12 @@ if(!demo){
   if(location.hash!==knownHash){knownHash=location.hash;openTarget(knownHash);return}
   goBack();
  });
- navigator.serviceWorker?.addEventListener('message',e=>{if(e.data?.type==='OPEN')openTarget(e.data.hash)});
+ const workers=navigator.serviceWorker;
+ workers?.addEventListener('message',e=>{
+  if(e.data?.type==='OPEN')void takeTarget(e.data.hash);
+  if(e.data?.type==='REFRESH')void refresh();
+ });
+ workers?.startMessages?.();
 }
 
 if((productionHost||!pilot)&&!demo&&'serviceWorker'in navigator){navigator.serviceWorker.addEventListener('controllerchange',()=>{if(productionHost&&pilot&&!busy&&!document.querySelector('form:focus-within,form[data-dirty=yes]'))task(()=>load())});navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(r=>{swReg=r;checkUpdate();r.addEventListener('updatefound',()=>{const w=r.installing;w?.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller){updateAvailable=true;showUpdates()}})})}).catch(()=>{});setInterval(checkUpdate,15*60*1000)}
@@ -885,7 +953,7 @@ window.addEventListener('online',()=>{
  else if(user){toast('Réseau retrouvé. Ta saisie est conservée.');void syncFuel()}
 });
 window.addEventListener('offline',()=>{offline=true;if(!editing())render()});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(!editing())void refresh();checkUpdate()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){void takeTarget();setTimeout(takeTarget,1200);void refresh();checkUpdate()}});
 setInterval(()=>{if(buffer.length&&!document.hidden&&!editing()&&navigator.onLine){if(user)void syncFuel();else task(()=>load())}},60000);
 if(location.hash==='#admin'){detail='admin';tab='account'}
 if(location.hash==='#members'){detail='admin';adminTab='members';tab='account'}
@@ -895,4 +963,6 @@ if(pushEnabled&&location.hash==='#fleet'){tab='club';detail='fleet'}
 await task(()=>load());
 if(pushEnabled&&user?.state==='active'&&location.hash==='#notifications')await task(openPush);
 if(pushEnabled)pumpAlerts();
+// Application ouverte : reprendre les nouveautés chaque minute, sans bloquer l'écran.
+if(!demo)setInterval(()=>{if(!document.hidden&&!busy&&user&&data&&detail!=='admin')void refresh()},60000);
 if(detail==='admin'&&manager()&&!adminData)await openAdmin(adminTab);
