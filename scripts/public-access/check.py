@@ -8,7 +8,9 @@ for f in root.rglob('*'):
  t=f.read_text()
  checked=t.replace('href="https://apam-v4-production.pages.dev/mon-compte.html"','') if f.suffix=='.html' else t
  if f==root/'assets/pause-v4.js':checked=checked.replace("const destination='https://apam-v4-production.pages.dev/mon-compte.html';",'')
- if f==root/'confidentialite.html':checked=checked.replace('Firebase Authentication (Google)','').replace('Cloudflare Pages et D1','')
+ # Liens des prestataires, cités volontairement dans les pages légales.
+ if f.name in ('confidentialite.html','mentions-legales.html'):
+  for link in ('https://www.cloudflare.com/','https://firebase.google.com/support/privacy'):checked=checked.replace(link,'')
  assert not re.search(r'\.pages\.dev|firebase|cloudflare|script\.google|BEGIN [^ ]*PRIVATE|AIza[A-Za-z0-9_-]{35}|__PAUSE_RELEASE__|(?i:préproduction)|document de travail|__Host-apam_session',checked),(f,'info')
  if f.suffix=='.html':
   assert '/api/' not in t and 'name="password"' not in t
