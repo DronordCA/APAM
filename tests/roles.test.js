@@ -26,6 +26,7 @@ const actions={
  'noter un vol':[all,()=>['fuel',{id:id(),kind:'flight',reg:'F-GHKE',litres:1}]],
  'publier aux membres':[publishers,()=>['post',post()]],
  'publier sur le site':[managers,()=>['post',post('public')]],
+ 'lire un guide':[publishers,()=>['guide']],
  'ajouter un document':[publishers,()=>['document',{id:id(),title:'Fiche',category:'Interne',content:pdf}]],
  'masquer un document':[managers,()=>['document/hide',{id:id()}]],
  'changer un avion':[managers,()=>['fleet',{reg:'F-GHKE',status:'clear',note:''}]],
@@ -46,7 +47,7 @@ test('Droits : chaque action est ouverte aux rôles prévus et refusée aux autr
  }
 });
 test('Droits : chacun ne modifie et n’attribue que les rôles situés sous le sien',async()=>{
- const grants={member:[],instructor:[],staff:['member','instructor'],president:['member','instructor','staff'],admin2:['member','instructor','staff','president'],admin:all};
+ const grants={member:[],instructor:[],staff:['member','instructor'],president:['member','instructor','staff'],admin2:['member','instructor','staff'],admin:all};
  add('cible','member');
  for(const actor of all)for(const from of all)for(const to of all){
   db.prepare("UPDATE members SET role=?,state='active' WHERE uid='cible'").run(from);

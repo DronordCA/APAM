@@ -65,8 +65,9 @@ Rétablir le déploiement précédent dans Cloudflare Pages. Les annulations dé
 | Instructeur | `instructor` | + publier pour les membres, documents internes |
 | Gestionnaire | `staff` | + site public, modération, flotte, cuve, membres et instructeurs |
 | Président | `president` | + gestionnaires, coordonnées et textes, tableau de bord, statistiques, historique, seuil |
-| Administrateur adjoint | `admin2` | + diagnostic, suivi des e-mails, nommer ou remplacer le président |
-| Administrateur | `admin` | Tous les comptes ; seul à nommer un adjoint ou un administrateur |
+| Administrateur adjoint | `admin2` | + diagnostic, suivi des e-mails |
+| Administrateur | `admin` | Tous les comptes ; seul à nommer le président, un adjoint ou un administrateur |
 
 Chacun ne modifie et n’attribue que les rôles situés sous le sien. `tests/roles.test.js` vérifie chaque rôle sur chaque action.
+Chaque rôle, sauf Membre, a son guide (`server/guides.js`, envoyé par `GET guide` selon le rôle) : Compte → Ton guide. Un message le propose à la première ouverture ; la carte des rôles est en bas du guide.
 Avant la fusion : les comptes déjà « Personnel du club » deviennent Gestionnaire, et « Membre du bureau » devient Administrateur adjoint. Les vérifier dans Membres.

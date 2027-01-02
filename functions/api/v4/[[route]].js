@@ -1,5 +1,6 @@
 import {enabled as mailEnabled,sendNotice,history as mailHistory,inspect as inspectMail} from '../../../server/mail.js';
 import {handlePush,enqueue,notifyRegistration,deliver} from '../../../server/push.js';
+import {guidesFor} from '../../../server/guides.js';
 import {verifyProductionFirebase,PROD_ID} from '../../../scripts/verify-production-firebase.js';
 // Cloudflare Pages Functions + D1. No legacy PIN, anonymous Firebase or browser database access.
 const roles=['member','instructor','staff','admin2','president','admin'];
@@ -9,8 +10,8 @@ const directors=['president',...technical];
 const managers=['staff',...directors];
 const publishers=['instructor',...managers];
 const docRoles=publishers;
-// Rôles que chacun peut modifier et attribuer. Le compte administrateur et ses adjoints restent à l'administrateur.
-const grants={staff:['member','instructor'],president:['member','instructor','staff'],admin2:['member','instructor','staff','president'],admin:roles};
+// Rôles que chacun peut modifier et attribuer. Le président et les adjoints restent à l'administrateur.
+const grants={staff:['member','instructor'],president:['member','instructor','staff'],admin2:['member','instructor','staff'],admin:roles};
 const encoder=new TextEncoder();
 const cookieName='__Host-apam_session';
 const sessionTTL=30*24*3600;
@@ -454,6 +455,7 @@ export async function onRequest({request:req,env,waitUntil}){try{
  if(path==='comments'&&method==='GET'){const post=id(url.searchParams.get('post'));if(!await first(db,'SELECT id FROM posts WHERE id=? AND hidden=0',post))fail(404,'Publication introuvable.');return json({comments:await all(db,'SELECT c.id,c.body,c.created_at,(c.uid=?) is_author,m.name author FROM comments c JOIN members m ON m.uid=c.uid WHERE c.post_id=? AND c.hidden=0 ORDER BY c.created_at LIMIT 200',u.uid,post)})}
  if(path.startsWith('photo/')&&method==='GET'){const p=await first(db,'SELECT photo,photo_mime FROM posts WHERE id=? AND hidden=0',id(path.split('/').pop()));if(!p?.photo)fail(404,'Image introuvable.');return binary(p.photo,p.photo_mime)}
  if(path.startsWith('document/')&&method==='GET'){checkRole(u,docRoles);const d=await first(db,'SELECT content FROM documents WHERE id=? AND hidden=0',id(path.split('/').pop()));if(!d)fail(404,'Document introuvable.');return binary(d.content,'application/pdf','document-apam.pdf')}
+ if(path==='guide'&&method==='GET'){checkRole(u,publishers);return json(guidesFor(u.role))}
  if(path==='admin'&&method==='GET'){checkRole(u,managers);return json({clubMail:mailEnabled(env,host)&&!pilot,waiting:await waitingList(db),members:await all(db,'SELECT uid,name,email,role,state,created_at,('+manualIdentity+') AS temporary,EXISTS(SELECT 1 FROM audit WHERE target=members.uid AND action=\'member.delete-request\') AS leaving FROM members ORDER BY state,name'),audit:!directors.includes(u.role)?[]:await all(db,'SELECT a.action,a.target,a.detail,a.created_at,m.name actor FROM audit a JOIN members m ON m.uid=a.actor ORDER BY a.id DESC LIMIT 100'),site:!directors.includes(u.role)?{}:JSON.parse((await first(db,"SELECT value FROM settings WHERE key IN ('site_draft','site') ORDER BY key='site_draft' DESC LIMIT 1"))?.value||'{}')})}
  if(method!=='POST')fail(404,'Action inconnue.');await rate(db,'write:'+u.uid,120,60);const b=await body(req);
 
