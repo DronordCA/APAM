@@ -1,4 +1,4 @@
-import {I} from './icons.js?v=03286d11fabc9a1c';
+import {I} from './icons.js?v=8184d6ec378ec4b6';
 // Uniquement dans la PWA installée : comportement tactile natif sans grossissement accidentel.
 function configureNativeViewport(win,doc,nav){
  const installed=nav.standalone===true||win.matchMedia?.('(display-mode: standalone)').matches;
@@ -10,11 +10,11 @@ function configureNativeViewport(win,doc,nav){
  for(const type of ['gesturestart','gesturechange','gestureend'])doc.addEventListener(type,stop,{passive:false});
  doc.addEventListener('touchmove',event=>{if(event.touches.length>1)stop(event)},{passive:false});
 }
-const VERSION='4.3.2',RELEASE='03286d11fabc9a1c';
+const VERSION='4.4.0',RELEASE='8184d6ec378ec4b6';
 const productionHost=['apam-v4-production.pages.dev','aeroclubapam.fr','www.aeroclubapam.fr'].includes(location.hostname);
 let pilot=productionHost;
 const demo=['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&new URLSearchParams(location.search).get('demo')==='1';
-const demoModule=demo?await import('./demo.js?v=03286d11fabc9a1c'):null;
+const demoModule=demo?await import('./demo.js?v=8184d6ec378ec4b6'):null;
 const app=document.querySelector('#app');const clubLogo=()=>`<span class="club-brand">${demo?'<span class="club-wordmark">APAM</span>':'<img class="club-logo" src="/icon-180x180.png" alt="APAM">'} </span>`;const nav={home:['Accueil','home'],news:['Actualités','news'],club:['Club','plane'],account:['Compte','user']};const managerRoles=['admin','admin2','president'];const documentRoles=['instructor','staff',...managerRoles];const roles={member:'Membre',instructor:'Instructeur',staff:'Personnel du club',admin2:'Membre du bureau',president:'Président',admin:'Administrateur technique'};
 let user=null,data=null,adminData=null,tab='home',detail='',adminTab='overview',loginMode='login',fuelKind='flight',busy=false,expanded='',comments=[],error='',offline=false,updateAvailable=false,swReg=null,refreshTimer=null,requestId=null,noticeTimer=null,editingPost=null,loginEmail='',authNotice='';
 const E=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const fmt=n=>(Number(n)+0).toLocaleString('fr-FR',{maximumFractionDigits:3});const date=(v,opts={day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})=>v?new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',...opts}).format(new Date(v)):'Non renseigné';const day=v=>date(v,{day:'numeric'});const month=v=>date(v,{month:'short'});const initials=n=>String(n||'').split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase();const manager=()=>managerRoles.includes(user?.role);const docsAllowed=()=>documentRoles.includes(user?.role);const newId=()=>crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),(b,i)=>((i===6?(b&15)|64:i===8?(b&63)|128:b).toString(16).padStart(2,"0"))+(i===3||i===5||i===7||i===9?"-":"")).join("");const url='/api/v4/';
@@ -273,6 +273,7 @@ function archive(){
 }
 function changes(){
  return back()+intro('Nouveautés','APAM · '+VERSION)+group([
+  ['4.4.0','Barre en verre','Nouvelle barre de navigation translucide, avec une pastille qui glisse d’un onglet à l’autre.'],
   ['4.3.2','Notifications','Les alertes arrivent à tous les abonnés, même si personne n’ouvre l’application.'],
   ['4.3.1','Plus fluide','Bouton Retour d’Android, annulation d’un plein pendant 24 h, actualités non lues et liens cliquables.'],
   ['4.3.0','Inscription','Reprends ta demande après une interruption et retrouve le délai avant de pouvoir renvoyer le lien.'],
@@ -562,10 +563,21 @@ function openTarget(hash){
  if(!['#news','#fleet'].includes(hash))return;
  detail=hash==='#fleet'?'fleet':'';tab=hash==='#fleet'?'club':'news';expanded='';render(true);void refresh();
 }
-function draw(scroll){undrawn=false;const y=window.scrollY;if(!user){app.innerHTML=offline&&localProfile?localFlight():login();updateResend();return}if(user.state!=='active'){app.innerHTML=`<main class="login">${intro('Compte en attente','Le bureau doit activer ton accès.')}${installLink()}<p class="notice">Adresse vérifiée. Ta demande est enregistrée et visible du bureau. Après validation, reconnecte-toi pour ouvrir ton espace. Inutile de demander un autre lien.</p><button class="primary" data-action="reload">${I('refresh')} Vérifier mon accès</button><button class="secondary" data-action="logout">Se déconnecter</button></main>`;return}if(!data){app.innerHTML=`<main class="login">${intro('Connexion au club','Les données ne sont pas disponibles.')}<p class="notice error">${E(error||'Vérifie ta connexion.')}</p><button class="primary" data-action="reload">${I('refresh')} Réessayer</button><button class="secondary" data-action="logout">Se déconnecter</button></main>`;return}const inAdmin=detail==='admin'&&manager();app.innerHTML=`<a class="skip" href="#main">Aller au contenu</a>${demo?'<div class="demo-tag">Démonstration locale · Aucune donnée réelle</div>':''}<div class="shell${inAdmin?' admin-mode':''}">${pilot?'<div class="offline" role="status">Vérification administrateur · Lecture seule</div>':''}${offline?'<div class="offline" role="status">Hors ligne · Stock non actualisé. Seuls les avitaillements sont enregistrés sur cet appareil.</div>':''}${inAdmin?admin():`<main id="main" class="content${tab==='account'?' account-page':''}" data-page="${E(detail||tab)}">${detail?details():({home,news,club,account}[tab])()}</main><nav class="tabbar${detail==='compose'?' hidden':''}" aria-label="Navigation principale"><div class="desktop-brand">${clubLogo()}<div>APAM<small>Espace membres</small></div></div><div class="tabbar-glass" data-selected="${tab}">${Object.entries(nav).map(([k,[l,i]])=>`<button type="button" data-action="${k}" class="${k===tab?'active':''}" ${k===tab?'aria-current="page"':''}><span class="nav-icon">${I(i)}</span><span>${l}</span></button>`).join('')}</div></nav>`}</div>`;if(scroll)app.querySelector('main')?.classList?.add('arrive');
+// La pastille de verre glisse depuis l'onglet précédent, l'écran étant redessiné à chaque changement.
+let lensAt=-1;
+function moveLens(){
+ const lens=app.querySelector('.tab-lens'),to=Object.keys(nav).indexOf(tab);
+ if(!lens?.style)return;
+ const from=lensAt<0?to:lensAt;lensAt=to;
+ lens.style.setProperty('--i',from);
+ if(from===to)return;
+ void lens.offsetWidth;
+ lens.classList.add('moving');lens.style.setProperty('--i',to);
+}
+function draw(scroll){undrawn=false;const y=window.scrollY;if(!user){app.innerHTML=offline&&localProfile?localFlight():login();updateResend();return}if(user.state!=='active'){app.innerHTML=`<main class="login">${intro('Compte en attente','Le bureau doit activer ton accès.')}${installLink()}<p class="notice">Adresse vérifiée. Ta demande est enregistrée et visible du bureau. Après validation, reconnecte-toi pour ouvrir ton espace. Inutile de demander un autre lien.</p><button class="primary" data-action="reload">${I('refresh')} Vérifier mon accès</button><button class="secondary" data-action="logout">Se déconnecter</button></main>`;return}if(!data){app.innerHTML=`<main class="login">${intro('Connexion au club','Les données ne sont pas disponibles.')}<p class="notice error">${E(error||'Vérifie ta connexion.')}</p><button class="primary" data-action="reload">${I('refresh')} Réessayer</button><button class="secondary" data-action="logout">Se déconnecter</button></main>`;return}const inAdmin=detail==='admin'&&manager();app.innerHTML=`<a class="skip" href="#main">Aller au contenu</a>${demo?'<div class="demo-tag">Démonstration locale · Aucune donnée réelle</div>':''}<div class="shell${inAdmin?' admin-mode':''}">${pilot?'<div class="offline" role="status">Vérification administrateur · Lecture seule</div>':''}${offline?'<div class="offline" role="status">Hors ligne · Stock non actualisé. Seuls les avitaillements sont enregistrés sur cet appareil.</div>':''}${inAdmin?admin():`<main id="main" class="content${tab==='account'?' account-page':''}" data-page="${E(detail||tab)}">${detail?details():({home,news,club,account}[tab])()}</main><nav class="tabbar${detail==='compose'?' hidden':''}" aria-label="Navigation principale"><div class="desktop-brand">${clubLogo()}<div>APAM<small>Espace membres</small></div></div><div class="tabbar-glass" data-selected="${tab}"><i class="tab-lens" aria-hidden="true"></i>${Object.entries(nav).map(([k,[l,i]])=>`<button type="button" data-action="${k}" class="${k===tab?'active':''}" ${k===tab?'aria-current="page"':''}><span class="nav-icon">${I(i)}</span><span>${l}</span></button>`).join('')}</div></nav>`}</div>`;if(scroll)app.querySelector('main')?.classList?.add('arrive');
  fitTank();
  if(detail==='compose')restoreDraft();
- showUpdates();showUnread();updateFuelNotice();if(inAdmin)app.querySelector('.shell').classList.add('wide');if(scroll)window.scrollTo(0,0);else window.scrollTo(0,y)}
+ moveLens();showUpdates();showUnread();updateFuelNotice();if(inAdmin)app.querySelector('.shell').classList.add('wide');if(scroll)window.scrollTo(0,0);else window.scrollTo(0,y)}
 function toast(s,kind='info'){document.querySelector('.toast')?.remove();const el=document.createElement('div');el.className='toast toast-'+kind;el.setAttribute('role',kind==='error'?'alert':'status');el.innerHTML=I(kind==='success'?'check':kind==='error'?'info':'info')+'<span>'+E(s)+'</span>';document.body.append(el);clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>el.remove(),kind==='error'?7000:2600)}
 function clearSessionView(){
  readingPositions=Object.create(null);
