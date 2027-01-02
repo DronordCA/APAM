@@ -30,3 +30,11 @@ test('Guides : les boutons d’un guide mènent à des écrans permis au rôle, 
  const app=read('assets/apam-v4/app.js');
  for(const phrase of ['Prend le relais en son absence','Mesure la cuve avant toute régularisation'])assert.ok(!app.includes(phrase));
 });
+test('Avions : un dessin par appareil, sans script ni ressource extérieure',()=>{
+ for(const reg of ['F-GBQH','F-GHKE','F-GSZA']){
+  const svg=read('assets/images/avion-'+reg+'.svg');
+  assert.match(svg,/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="44 262 1424 492"/);
+  assert.doesNotMatch(svg,/<script|<image|<text|href=|https?:(?!\/\/www\.w3\.org\/2000\/svg)/);
+  assert.ok(svg.length<40000);
+ }
+});

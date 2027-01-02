@@ -1,4 +1,4 @@
-import {I} from './icons.js?v=ab2899b95bb4bc8f';
+import {I} from './icons.js?v=a284b44bd763d79e';
 // Uniquement dans la PWA installée : comportement tactile natif sans grossissement accidentel.
 function configureNativeViewport(win,doc,nav){
  const installed=nav.standalone===true||win.matchMedia?.('(display-mode: standalone)').matches;
@@ -13,11 +13,11 @@ function configureNativeViewport(win,doc,nav){
  doc.addEventListener('touchstart',event=>{if(event.touches.length>1)doc.addEventListener('touchmove',pinch,{passive:false})},{passive:true});
  for(const type of ['touchend','touchcancel'])doc.addEventListener(type,event=>{if(event.touches.length<2)doc.removeEventListener('touchmove',pinch)},{passive:true});
 }
-const VERSION='1.0.0',RELEASE='ab2899b95bb4bc8f';
+const VERSION='1.0.0',RELEASE='a284b44bd763d79e';
 const productionHost=['apam-v4-production.pages.dev','aeroclubapam.fr','www.aeroclubapam.fr'].includes(location.hostname);
 let pilot=productionHost;
 const demo=['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&new URLSearchParams(location.search).get('demo')==='1';
-const demoModule=demo?await import('./demo.js?v=ab2899b95bb4bc8f'):null;
+const demoModule=demo?await import('./demo.js?v=a284b44bd763d79e'):null;
 const app=document.querySelector('#app');const clubLogo=()=>`<span class="club-brand">${demo?'<span class="club-wordmark">APAM</span>':'<img class="club-logo" src="/icon-180x180.png" alt="APAM">'} </span>`;const nav={home:['Accueil','home'],news:['Actualités','news'],club:['Club','plane'],account:['Compte','user']};const technicalRoles=['admin2','admin'],directorRoles=['president',...technicalRoles],managerRoles=['staff',...directorRoles],documentRoles=['instructor',...managerRoles];const roles={member:'Membre',instructor:'Instructeur',staff:'Gestionnaire',president:'Président',admin2:'Administrateur adjoint',admin:'Administrateur'};
 // Même règle que le serveur, qui décide : rôles que chacun peut modifier et attribuer.
 const grants={staff:['member','instructor'],president:['member','instructor','staff'],admin2:['member','instructor','staff'],admin:Object.keys(roles)};
@@ -128,7 +128,7 @@ function openSide(to){
  tab='home';detail=to;expanded='';requestId=null;render(true);freshen();
 }
 const columns=(main,aside)=>`<div class="desk-grid"><div class="desk-main">${main}</div><aside class="desk-side">${aside}</aside></div>`;
-const planeArt=a=>['F-GBQH','F-GHKE','F-GSZA'].includes(a.reg)?`<img class="plane-art" src="/assets/images/avion-${a.reg}.webp" alt="">`:'';
+const planeArt=a=>['F-GBQH','F-GHKE','F-GSZA'].includes(a.reg)?`<img class="plane-art" src="/assets/images/avion-${a.reg}.svg" width="1424" height="492" alt="">`:'';
 const comingEvents=()=>data.posts.filter(p=>p.event_at&&new Date(p.event_at)>new Date()).sort((a,b)=>a.event_at.localeCompare(b.event_at));
 const comingCard=n=>{const list=comingEvents().slice(0,n);return section('À venir',group(list.length?list.map(eventrow).join(''):empty('Aucun événement annoncé.')))};
 const headline=(head,actions)=>`<div class="desk-head">${head}<div class="desk-actions">${actions}</div></div>`;
