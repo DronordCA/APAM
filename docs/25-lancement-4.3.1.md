@@ -34,6 +34,10 @@ Base : version officielle 4.2.3, reprise d'inscription de la 4.3.0 et correction
 - Photos déjà chargées réutilisées pendant la session (30 minutes), toujours absentes du cache du navigateur.
 - Zoom de la page installée : toujours bloqué. L'écouteur tactile bloquant n'existe plus que pendant un geste à deux doigts.
 
+## 4.7.0 · Connexion et finitions
+- Connexion et inscription redessinées : affichage seulement, mêmes champs, mêmes appels et mêmes règles. Bouton pour voir le mot de passe, remasqué avant l'envoi.
+- Corrige un débordement de la 4.6.0 et versions précédentes : commentaires ouverts, photo et bouton d'envoi dépassaient de la carte. Contrôle ajouté à `tests/browser.py`.
+
 ## Base de données
 Aucune migration manuelle. L'index `audit_target` est créé à la prochaine connexion d'un responsable.
 
