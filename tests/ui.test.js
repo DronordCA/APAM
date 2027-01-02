@@ -83,18 +83,18 @@ test('Design Nacho : accueil personnalisé, quatre onglets et tuiles de réglage
  assert.match(h.app.innerHTML,/data-action="update"/);
  assert.match(h.app.innerHTML,/data-action="admin"/);
  h.run("tab='home';detail='fuel';realRender()");
- assert.match(h.app.innerHTML,/card glass-card hero-card/);
+ assert.match(h.app.innerHTML,/card hero-card/);
  assert.match(h.app.innerHTML,/data-form="fuel"/);
 });
 test('Design Nacho : tokens clair/sombre, échelle, capsules et palette bleue',()=>{
  const css=fs.readFileSync(new URL('../assets/apam-v4/app.css',import.meta.url),'utf8');
- for(const token of ['--bg:#F7F6F2','--bg:#0C0C0E','--card:#FFFFFF','--card:#19191D','--card2:#F2F0EB','--text:#1B1A18','--text:#F4F4F2','--card-radius:22px','--glass-radius:24px','--hero-radius:26px','--page-gutter:20px','font-size:2rem;font-weight:800;letter-spacing:-.4px','font-size:1.0625rem;font-weight:700;letter-spacing:-.2px','calc(140px + var(--app-safe-bottom))','width:28px;height:28px;border-radius:7px','width:300px;height:300px','width:260px;height:260px','blur(20px) saturate(180%)','.tabbar button.active .nav-icon{background:var(--accent-soft)}','--accent:#216BC1','--accent:#6EA8F0']){
+ for(const token of ['--bg:#F2F2F7','--bg:#000000','--card:#FFFFFF','--card:#1C1C1E','--text:#000000','--text:#FFFFFF','--card-radius:22px','--page-gutter:20px','.intro h1{font-size:2.125rem;font-weight:700','.section-head h2{font-size:1.375rem;font-weight:700','ui-rounded','calc(140px + var(--app-safe-bottom))','width:28px;height:28px;border-radius:7px','blur(20px) saturate(180%)','--accent:#0A6AD6','--accent:#4DA3FF']){
   assert.ok(css.includes(token),token);
  }
  assert.doesNotMatch(css,/#C79232|#E9BC4F|#8A6410|#F7EEDA/i);
  const manifest=JSON.parse(fs.readFileSync(new URL('../manifest.json',import.meta.url),'utf8'));
- assert.equal(manifest.background_color,'#F7F6F2');
- assert.equal(manifest.theme_color,'#F7F6F2');
+ assert.equal(manifest.background_color,'#F2F2F7');
+ assert.equal(manifest.theme_color,'#F2F2F7');
 });
 
 test('PWA : le fond des halos se fond sous la zone système, sans bande de couleur fixe',()=>{
@@ -176,13 +176,13 @@ test('Revue design : contraste des textes secondaires et actions principales opa
  assert.match(css,/\.actions button\.liked svg \{ animation:apam-like-pop \.18s ease-out; \}/);
 });
 
-test('Compte 4.4.0 affiche Notifications en premier sur chaque origine stable',async()=>{
+test('Compte 4.5.0 affiche Notifications en premier sur chaque origine stable',async()=>{
  const fixture=await demoApi('data'),current=await demoApi('me');
  for(const hostname of ['apam-v4-preview.pages.dev','apam-v4-production.pages.dev','www.aeroclubapam.fr','aeroclubapam.fr']){
   const ctx=vm.createContext({document:{querySelector:()=>({addEventListener(){},setAttribute(){}}),documentElement:{dataset:{}},addEventListener(){}},location:{hostname},window:{matchMedia:()=>({matches:false})},localStorage:{getItem:()=>null},I:()=>'',fixture,current,Intl,Date,URLSearchParams});
   vm.runInContext(source,ctx);
   const html=vm.runInContext("pilot=false;user=current.user;data=fixture;tab='account';account()",ctx);
-  assert.match(html,/data-action="push".*Notifications.*data-action="appearance".*Version 4\.4\.0/s);
+  assert.match(html,/data-action="push".*Notifications.*data-action="appearance".*Version 4\.5\.0/s);
  }
 });
 test('Inscription et renvoi sans promesse de livraison',()=>{
@@ -254,4 +254,26 @@ test('Abonnement : ancienne clé, adresse remplacée ou absence jamais considér
  assert.equal(usable("{endpoint:'b',options:{applicationServerKey:good}},{publicKey:pk,endpoint:'a'}"),false);
  assert.equal(usable("{endpoint:'a',options:{applicationServerKey:new Uint8Array(65).buffer}},{publicKey:pk,endpoint:'a'}"),false);
  assert.equal(usable("null,{publicKey:pk}"),false);
+});
+
+test('Graphiques de la cuve : stock reconstruit, plein annulé exclu, jours de France',()=>{
+ const h=harness();
+ h.run(`{const ago=d=>new Date(Date.now()-d*86400000).toISOString();
+ user={uid:'t',role:'member',name:'Camille'};span=30;
+ data={posts:[],aircraft:[{reg:'F-GHKE',model:'Cessna 152'},{reg:'F-GSZA',model:'TB200'}],tank:{stock_ml:900000},fuel:[
+  {id:'e',kind:'flight',reg:'F-GSZA',delta_ml:-60000,created_at:ago(1)},
+  {id:'d',kind:'adjustment',reg:'F-GHKE',delta_ml:500000,created_at:ago(2)},
+  {id:'c',kind:'flight',reg:'F-GHKE',delta_ml:-500000,cancelled:true,created_at:ago(2.1)},
+  {id:'b',kind:'flight',reg:'F-GHKE',delta_ml:-40000,created_at:ago(5)},
+  {id:'a',kind:'adjustment',reg:'',delta_ml:1000000,created_at:ago(10)}]}}`);
+ const read=code=>JSON.parse(h.run('JSON.stringify('+code+')'));
+ assert.deepEqual(read('tankHistory().map(p=>p.after)'),[1000000,960000,460000,960000,900000]);
+ assert.equal(read('tankHistory()[0].before'),0);
+ const u=read('usage(30)');
+ assert.equal(u.total,100);assert.equal(u.pleins,2);assert.equal(u.previous,null);assert.ok(u.since);
+ assert.deepEqual(u.planes.map(p=>[p.reg,p.l]),[['F-GSZA',60],['F-GHKE',40]]);
+ assert.equal(u.bars.length,30);assert.equal(u.bars.reduce((a,b)=>a+b.l,0),100);
+ assert.deepEqual(read('[niceScale(1716),niceScale(90)].map(s=>s.top)'),[2000,100]);
+ h.run("data.fuel=[];data.tank.stock_ml=null");
+ assert.equal(read('usageCards()'),'');assert.deepEqual(read('tankHistory()'),[]);assert.match(h.run('stockCard()'),/—/);
 });

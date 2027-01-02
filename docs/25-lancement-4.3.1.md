@@ -22,6 +22,12 @@ Base : version officielle 4.2.3, reprise d'inscription de la 4.3.0 et correction
 - Barre translucide avec pastille glissante sur téléphone et tablette. Imitation CSS : pas de réfraction, indisponible sur le web iOS.
 - Ouvrir Actualités, Accueil ou une publication relit les données, au plus une fois toutes les 5 secondes.
 
+## 4.5.0 · Style Santé
+- Direction visuelle demandée par Pierre le 2 janvier 2027 : style du code actuel de Nacho (gris du système, chiffres arrondis, en-têtes de carte colorés), à la place du fond crème.
+- Cuve : évolution du stock, litres avitaillés et répartition par avion, calculés dans l'application à partir des mouvements déjà reçus. Aucune requête ni donnée supplémentaire. Limite : les 100 derniers mouvements ; l'écran indique alors la date de départ.
+- Un plein annulé est exclu des litres avitaillés. Le niveau passé lu au doigt s'efface dès qu'on relâche.
+- Chiffres arrondis : police du système Apple, remplacée par la police normale sur Android.
+
 ## Base de données
 Aucune migration manuelle. L'index `audit_target` est créé à la prochaine connexion d'un responsable.
 
