@@ -224,3 +224,9 @@ test('Reprise après interruption sans confirmation fictive et délai lié à la
  assert.equal(h.run('loginMode'),'verifyFailed');
  assert.doesNotMatch(h.run('login()'),/Demande acceptée/);
 });
+test('Même version dans la PWA, la page, le diagnostic et le générateur de version',()=>{
+ const version=source.match(/const VERSION='([0-9.]+)'/)[1];
+ for(const [file,prefix] of [['mon-compte.html','APP_VERSION='],['functions/api/v4/[[route]].js','version:'],['scripts/release.js','version:']]){
+  assert.ok(fs.readFileSync(new URL('../'+file,import.meta.url),'utf8').includes(prefix+"'"+version+"'"),file);
+ }
+});
