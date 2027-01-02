@@ -219,3 +219,39 @@ test('Parcours complet de courrier simulé, uniquement sur les deux transitions 
  const session=(await call('login',p)).headers.get('set-cookie').split(';')[0];
  assert.equal((await call('mail/status',{ref:info.mail.rows[0].ref},session)).status,403);
 });
+test('Reprise de vérification : rejet, coupure, succès, limite et connexion sans renvoi',async t=>{
+ const {db,call}=setup();
+ db.prepare("INSERT INTO members(uid,email,name,role,state) VALUES(?,?,?,'admin','active')").run(uid,email,'Admin');
+ db.prepare("INSERT INTO audit(actor,action,target,detail) VALUES(?,'admin.bootstrap',?,'verified-pilot')").run(uid,uid);
+ const p={...payload,email:'retry@example.invalid',name:'Test'};
+ let sent=0,valid=false,complete=false;
+ t.mock.method(globalThis,'fetch',async url=>{
+  const path=new URL(url).pathname;
+  if(path==='/v1/projects')return Response.json({projectId:'555049301732'});
+  if(path.endsWith(':lookup'))return Response.json({users:[{localId:'retry',email:p.email,emailVerified:false}]});
+  if(path.endsWith(':sendOobCode')){
+   sent++;
+   if(!valid)throw Error('network');
+   return Response.json({email:p.email});
+  }
+  return Response.json(complete?{localId:'retry',idToken:'test'}:{});
+ });
+ assert.equal((await call('register',p)).status,503);
+ assert.equal(sent,0);
+ complete=true;
+ const initial=await (await call('register',p)).json();
+ assert.equal(initial.verificationSent,false);assert.equal(initial.retryAfter,60);
+ for(const success of [false,true]){
+  const r=await call('login',p),j=await r.json();
+  assert.equal(r.status,403);assert.equal(r.headers.get('set-cookie'),null);
+  assert.equal(j.verificationSent,success);assert.ok(j.retryAfter>0&&j.retryAfter<=60);
+  assert.equal((await (await call('resend',p)).json()).verificationSent,false);
+  assert.equal(sent,success?2:1);
+  if(!success){
+   db.exec("UPDATE rate_limits SET bucket=0 WHERE key LIKE 'verify:%'");
+   valid=true;await call('resend',p);
+  }
+ }
+ assert.equal(db.prepare('SELECT count(*) n FROM members').get().n,1);
+ db.close();
+});
